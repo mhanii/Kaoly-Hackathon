@@ -32,7 +32,7 @@ import type {
 import { useProduct, normalize, Filter } from "./common";
 import { equipment } from "./language";
 import { Scramble, maskParts } from "./Scramble";
-import { Trace, SourceRow } from "./Trace";
+import { Trace, SourceRow, Steps } from "./Trace";
 import { Fixes } from "./Fixes";
 import { readInvestigation } from "./stream";
 import { prepareDocument } from "./prepare";
@@ -48,6 +48,28 @@ type Directory = {
 type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
 type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
 type ModelInput = { seen: string; masked: number };
+
+/** Show only whole sentences. Never trim a qualification or turn a decimal into two amounts. */
+function Conclusion({result}:{result: InvestigateResultEvent}) {
+  const headline=result.headline.trim();
+  const text=result.story.trim();
+  const sentences=text===headline?[]:text.split(/(?<=[.!?])\s+(?=[A-Z0-9“€])|\n+/).map(s=>s.trim()).filter(s=>s && s!==headline);
+  const shown:string[]=[];
+  for (const sentence of sentences) {
+    if(shown.length===3 || sentence.length>175) break;
+    shown.push(sentence);
+  }
+  const longHeading=headline.length>140;
+  return <>
+    <h2>{longHeading ? (result.question && !result.question.answered?"A decision is needed":result.contradiction?"The records disagree":"Investigation findings") : headline}</h2>
+    {shown.map((line,i)=><p key={i}>{line}</p>)}
+    {(longHeading || sentences.length>shown.length) && <details>
+      <summary><ChevronDown size={16}/>Full conclusion</summary>
+      {longHeading && <p>{headline}</p>}
+      {sentences.slice(shown.length).map((line,i)=><p key={i}>{line}</p>)}
+    </details>}
+  </>;
+}
 
 function ModelView({ inputs }: { inputs: ModelInput[] }) {
   const { t } = useProduct();
@@ -455,7 +477,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
     void investigate();
   }
   useEffect(() => {
-    if (!result) return;
+    if (!result && phase!=="running") return;
     const focus = window.document.querySelector(
       result.question?.answered ? ".i-story" : ".i-trace",
     );
@@ -466,7 +488,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
           ? "auto"
           : "smooth",
       });
-  }, [result]);
+  }, [result,phase]);
   const available = !!current;
   const showMasked = mask && showMask;
   const inputs = result?.inputs ?? [];
@@ -489,7 +511,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
         {directory && <CasePicker cases={directory.cases} />}
       </nav>
       <h1>{title}</h1>
-      <div className={"i-layout" + (lead ? " i-with-phone" : "")}>
+      <div className={"i-layout" + (lead || steps.length ? " i-with-rail" : "")}>
         <article className="i-paper fil-card">
           <header className="i-letter">
             <div className="p-between">
@@ -691,8 +713,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
           {result && (
             <>
               <div className="i-story" data-blocked={result.contradiction}>
-                <h2>{result.headline}</h2>
-                {result.story !== result.headline && <p>{result.story}</p>}
+                <Conclusion result={result}/>
                 {question?.answered && (
                   <Link className="p-link" href="/brain#coverage">
                     {t("Décision mémorisée", "Remembered decision")} ·{" "}
@@ -797,7 +818,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
             </>
           )}
         </article>
-        {lead && <Phone host={host} />}
+        {(lead || steps.length>0) && <div className="i-rail">{lead && <Phone host={host} />}<Steps steps={steps}/></div>}
       </div>
     </main>
   );

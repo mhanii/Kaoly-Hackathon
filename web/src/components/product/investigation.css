@@ -20,8 +20,8 @@
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
 }
-.i-with-phone {
-  grid-template-columns: minmax(0, 1fr) 238px;
+.i-with-rail {
+  grid-template-columns: minmax(0, 1fr) minmax(254px, 27%);
 }
 .i-paper.fil-card {
   border-radius: 22px;
@@ -214,9 +214,8 @@
   padding: 0 22px;
   box-shadow: inset 0 -3px #0004;
 }
+.i-rail { position:sticky; top:16px; display:grid; gap:14px; min-width:0; }
 .i-phone {
-  position: sticky;
-  top: 20px;
   text-align: center;
   padding: 28px 20px;
   border-radius: 20px;
@@ -264,7 +263,7 @@
   justify-content: center;
 }
 .i-feed {
-  max-height: 44vh;
+  max-height: 26vh;
   overflow: auto;
   margin: 16px 0 6px;
 }
@@ -374,7 +373,6 @@
   color: #1c1209;
 }
 .i-lookup,
-.i-log,
 .i-story,
 .i-question,
 .i-fixes,
@@ -390,20 +388,23 @@
     transform: translateY(5px);
   }
 }
-.i-log {
-  padding-block: 2px 10px;
-}
-.i-log details {
-  border-top: 1px solid var(--line);
-  padding: 8px 0;
-}
-.i-log > details > summary span {
-  flex: auto;
-}
-.i-log details > p {
-  font-size: 14px;
-  padding: 5px 0 10px;
-}
+.i-log { border: 1px solid var(--line); background:#141413; border-radius:20px; padding:20px 0 12px; min-width:0; }
+.i-log h2,.i-log > small { padding-inline: 20px; }
+.i-log h2 { font-size: 18px; margin-bottom:4px; }
+.i-log ol { list-style:none; max-height:76svh; overflow:auto; scrollbar-width:thin; padding:0 16px; margin-top:10px; }
+.i-phone + .i-log ol { max-height:clamp(180px,calc(100svh - 515px),500px); }
+.i-log li { position: relative; animation: lookup .4s ease-out; }
+.i-log li:not(:last-child)::before { content:''; position:absolute; left:13px; top:38px; bottom:-11px; width:1px; background:#724226; }
+.i-log li > details > summary { align-items:flex-start; font-size:13px; line-height:1.45; padding-block:11px; }
+.i-log li > details > summary code { flex:none; width:27px; height:27px; border-radius:50%; background:var(--tint); color:var(--accent); display:grid; place-items:center; font-size:11px; }
+.i-log li:last-child > details > summary code { background:var(--orange); color:#17120c; }
+.i-log li > details > summary strong {display:block; font-size:14px; margin-bottom:3px;}
+.i-log li > details > summary span {flex:1;}
+.i-log li > details > summary svg {margin-top:4px;}
+.i-log li > details > :not(summary) { margin-left:26px; font-size:13px; }
+.i-log .i-source summary { flex-wrap: wrap; padding:8px 0; font-size:12px; }
+.i-log .i-source code { margin:0; max-width:none; }
+.i-log .i-source summary span { flex:1 0 75%; }
 .i-case .i-source {
   font-size: 13px;
   padding: 3px 0;
@@ -753,8 +754,8 @@
   text-wrap: pretty;
 }
 @media (max-width: 960px) {
-  .i-with-phone {
-    grid-template-columns: minmax(0, 1fr) 195px;
+  .i-with-rail {
+    grid-template-columns: minmax(0, 1fr) 232px;
     gap: 16px;
   }
   .i-phone {
@@ -769,11 +770,13 @@
   }
 }
 @media (max-width: 800px) {
-  .i-with-phone {
+  .i-with-rail {
     display: flex;
     flex-direction: column;
     align-items: stretch;
   }
+  .i-rail { position:static; }
+  .i-rail .i-log ol {max-height:none;}
   .i-phone {
     position: static;
     padding: 20px;

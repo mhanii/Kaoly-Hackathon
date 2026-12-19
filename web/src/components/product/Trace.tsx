@@ -182,35 +182,35 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
           )}
         </div>
       )}
-      <details className="i-log">
-        <summary>
-          <ChevronDown size={16} />
-          {steps.length} {t("recherches", "lookups")} ·{" "}
-          {
-            new Set(
-              steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
-            ).size
-          }{" "}
-          {t("lignes sources", "source rows")} · Translated from the source
-        </summary>
-        {steps.map((step) => (
-          <details key={step.n}>
-            <summary>
-              <code>{step.n}</code>
-              <span>
-                {mapping[step.system]?.[1]} · {step.why}
-              </span>
-              <ChevronDown size={15} />
-            </summary>
-            <p>{step.found}</p>
-            {step.rows.map((row, i) => (
-              <SourceRow row={row} key={row.rowId + i} />
-            ))}
-          </details>
-        ))}
-      </details>
+
     </section>
   );
+}
+
+export function Steps({steps}: Pick<TraceProps, "steps">) {
+  const {t}=useProduct();
+  const mapping=systems(t);
+  const list=useRef<HTMLOListElement>(null);
+  useEffect(()=>{
+    const rail=list.current;
+    if(rail && !rail.querySelector("details[open]")) rail.scrollTop=rail.scrollHeight;
+  },[steps.length]);
+  if (!steps.length) return null;
+  return <section className="i-log" aria-label="Investigation steps">
+    <h2>Churro’s steps</h2>
+    <small>{steps.length} lookups · {new Set(steps.flatMap(s=>s.rows.map(r=>r.file+":"+r.rowId))).size} source rows</small>
+    <ol ref={list}>{steps.map((step,index)=><li key={step.n}>
+      <details>
+        <summary>
+          <code>{String(index+1).padStart(2,"0")}</code>
+          <span><strong>{mapping[step.system]?.[1] ?? step.system}</strong>{step.why}</span>
+          <ChevronDown size={15}/>
+        </summary>
+        <p>{step.found}</p>
+        {step.rows.map((row,i)=><SourceRow row={row} key={row.rowId+i}/>)}
+      </details>
+    </li>)}</ol>
+  </section>;
 }
 
 function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
