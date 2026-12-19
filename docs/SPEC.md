@@ -1,22 +1,32 @@
-# SPEC: Le Fil (working name), one live thread per breakdown
+# SPEC v2: controlled AI agents on top of your CRM
 
-Decided by Pablo (issue #1) and Hani, 19 Dec 2026. Build window 11:15 to 12:15. Story and offer: `docs/PITCH_AND_OFFER.md`. Facts: `bottlenecks_found.md`.
+Version 2, 19 Dec 2026, 11:50. Follows Pablo's decision (issue #2, `docs/PITCH_AND_OFFER.md`) with Hani's go: voice stays as one small way in, not the product. Feature freeze **12:30**.
 
-**Promise:** a technician speaks for ten seconds in French. AI only reads. Rules in code decide. A human approves money and cancellations. Everyone sees the same thread.
+**One sentence:** controlled AI agents on top of your CRM, fixing the bottlenecks your own data proves, for companies with separate teams or branches. Brévane (Paris + Lyon) is the live proof.
 
-## People and screens (French first, FR/EN switch for judges)
-| Route | For | Must do |
+**The loop, always visible in this order:** source row -> company rule -> agent's draft -> one click by a human -> audit log.
+
+**English first**, FR switch. Customer letters stay in French, since the customers are French.
+
+## Screens
+| Route | What | Owner |
 |---|---|---|
-| `/` | Dispatcher | The real plan of 1-5 December: 190 jobs, problems first. Headline states the finding, main action opens the first blocked job (Pizzeria Fratelli, PLAN-2026-0008). Filters by day, agency, problem |
-| `/fil/[id]` | Dispatcher, office | The thread: call, visit, part, return, invoice, plan, on one line of time. Next to it, what the system proposes, with the rule, the source rows and Approve / Refuse |
-| `/technicien` | Technician, phone | Choose today's job, hold one big button and talk (or tap a sample note, or type). See in plain French what was understood, what is missing, and what happens next. One hand, cold fingers, weak network |
-| `/journal` | CEO, auditor | Every reading, rule, approval and refusal, exportable |
+| `/` | **The queue.** Five bottlenecks with euros, then real cases to approve. Humans and agents share it: each item shows which agent prepared it and who must decide | `phone` agent |
+| `/case/[id]` or `/fil/[id]` | One case: source rows, rule, draft, Approve / Refuse | `phone` agent |
+| `/brain` | **Company brain.** Write a change in plain words; see the rule change and what it does to real cases; approve; it applies at once everywhere | `engine2` agent |
+| `/planning`, `/journal` | Plan of the week, audit log | as built |
+| `/technicien` | Kept, linked from a case as "Add a voice note". Not in the main navigation | as built |
+| `/walkthrough.html` | Scroll-driven film of the solution | `walk` agent |
 
-## Demo, 90 seconds
-1. `/` shows Fratelli flagged: the compressor was fitted on 26 November (INT-IDF-2026-18135) and invoiced (FA2026-013806, 718.11 EUR). Approve cancelling; a customer confirmation message is drafted.
-2. `/technicien`: a voice note says the job is done and the old cabinet should be replaced. The thread fills live in the other tab and a quote draft appears (today: 0 of 340 such notes became a quote).
-3. A Lyon contract customer: the draft invoice would charge covered work. The rule blocks it and shows the correct amount.
-4. Break it: send the same note twice, or approve twice. Second one is refused and logged. A note with no part named asks a question instead of inventing one.
+## The agents (small, each with a fixed permission list shown in the UI)
+Dispatch guard, Quote drafter, Billing guard, Renewal agent, Reminder agent, and the Brain keeper. Each says what it may read, what it may draft, and what it can never do (send, cancel, spend, change a rule alone). They are workflows with rules and an optional language model; do not call them autonomous.
+
+## Company brain
+- Rules live as typed, versioned settings with owner, reason, date and source: approval limit, who receives which invoice or case, reminder delay, renewal notice, warranty window, response promise by contract.
+- "Invoices above 4,000 euros go to the CFO, not 3,000" or "send Lyon disputes to Paris accounting instead of the branch" -> one proposed change: before, after, and **impact on real cases** ("7 cases now need the CFO, 12 no longer do"), computed by running the rules twice.
+- A human approves; a new version is logged; undo restores the previous one. Unclear or contradictory wording gets a question. Contract terms and legal duties are locked and say why.
+- Text never becomes code. The model only fills a schema; unknown settings are refused.
+- Our starting values that are not in Brévane's documents (for example the approval limit) are labelled "example setting".
 
 ## API (Next.js route handlers, zod on every input, errors `{error}` in French, no stack traces)
 - `GET /api/plan` -> `{ jobs: PlanJob[]; summary: { total; flagged; byKind } }`
