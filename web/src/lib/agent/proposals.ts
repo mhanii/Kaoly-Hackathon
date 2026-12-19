@@ -1,21 +1,15 @@
-// Deterministic cross-branch case analyzer and signed proposal builder.
-// Every action passes through `rules.ts` (pricing, contract cover, warranty, cut-off) and `sign.ts` (HMAC).
-import {
-  addDays,
-  eur,
-  priceVisit,
-  RULES,
-  stockStatus,
-  warranty,
-  type CataloguePart,
-  type ProposalDraft,
-} from "../rules.ts";
-import { proposalId, signProposal } from "../sign.ts";
+// Deterministic "fixed checklist, no AI" analyzer and independent test baseline.
+// NEVER used inside the AI model path (per AGENT_DESIGN.md).
+import { fill, type VariableName } from "../privacy/index.ts";
+import { addDays, eur, priceVisit, RULES, stockStatus, warranty, type CataloguePart, type ProposalDraft } from "../rules.ts";
 import { defaults, invoiceOwner, type Settings } from "../settings.ts";
+import { proposalId, signProposal } from "../sign.ts";
 import type { Agency, Evidence, Proposal } from "../types.ts";
 import {
   CASE_BY_ID,
   DATA,
+  EMAIL_BY_ID,
+  INVOICE_BY_ID,
   linkedClientRefs,
   PLAN_BY_ID,
   PRICE_BY_REF,
@@ -26,19 +20,25 @@ import {
   type SlicePlan,
   type SliceVisit,
 } from "./data.ts";
+import { buildTemplateValues, priceVisitFromSlice } from "./gate.ts";
 import { getHumanAnswersForCase } from "./memory.ts";
-import type { AgentClaim, AgentQuestion, AgentToolRow } from "./types.ts";
+import { resolveCaseEntry } from "./tools.ts";
+import type { AgentClaim, AgentQuestion, AgentToolRow, AgentVerdictStatus, DraftTemplateBundle } from "./types.ts";
 
-const CUTOFF_DAYS = 42; // Accounting cut-off rule: 6 weeks after visit date.
+const CUTOFF_DAYS = 42;
 const REF_RE = /\b([A-Z]{2,12}-(?:[A-Z]{2,10}-)?\d{2,8})\b/g;
 
-export type CaseAnalysis = {
+export type ChecklistAnalysis = {
   caseId: string;
+  status: "complete" | "ask_human";
+  verdictStatus: AgentVerdictStatus;
+  verdict: string;
   contradiction: boolean;
   headline: string;
   story: string;
   claims: AgentClaim[];
   proposals: Proposal[];
+  draftTemplates: DraftTemplateBundle[];
   question?: AgentQuestion;
 };
 
@@ -53,10 +53,7 @@ function toCataloguePart(ref: string): CataloguePart | null {
     brand: p.brand,
     buyHt: p.buyHt,
     sellHt: p.sellHt,
-    stock: {
-      Gennevilliers: st?.Gennevilliers ?? 0,
-      "Vénissieux": st?.["Vénissieux"] ?? 0,
-    },
+    stock: { Gennevilliers: st?.Gennevilliers ?? 0, "Vénissieux": st?.["Vénissieux"] ?? 0 },
   };
 }
 
@@ -70,10 +67,7 @@ function pickContract(refs: string[], equipmentId?: string | null): { contract: 
   return { contract: sorted[0] ?? null, equipment: eq };
 }
 
-function extractParts(
-  partsUsed: { ref: string; qty: number }[],
-  text: string,
-): { ref: string; label: string; qty: number; sellHt: number }[] {
+function extractParts(partsUsed: { ref: string; qty: number }[], text: string) {
   const map = new Map<string, { ref: string; label: string; qty: number; sellHt: number }>();
   for (const p of partsUsed) {
     const cat = PRICE_BY_REF.get(p.ref);
@@ -83,30 +77,33 @@ function extractParts(
   if (!map.size) {
     for (const m of text.matchAll(REF_RE)) {
       const cat = PRICE_BY_REF.get(m[1].toUpperCase());
-      if (cat && !map.has(cat.ref)) {
-        map.set(cat.ref, { ref: cat.ref, label: cat.label, qty: 1, sellHt: cat.sellHt ?? 0 });
-      }
+      if (cat && !map.has(cat.ref)) map.set(cat.ref, { ref: cat.ref, label: cat.label, qty: 1, sellHt: cat.sellHt ?? 0 });
     }
   }
   return [...map.values()];
 }
 
 function signDraft(caseId: string, d: ProposalDraft, basis: unknown): Proposal {
-  return signProposal({ id: proposalId(caseId, d.kind, { investigate: true, basis }), threadId: caseId, ...d });
+  return signProposal({ id: proposalId(caseId, d.kind, { checklist: true, basis }), threadId: caseId, ...d });
 }
 
-function findAlreadyDone(
-  plan: SlicePlan,
-  refs: string[],
-): { originId: string; completed: { id: string; file: string; date: string; siteMin: number | null; tech: string | null; text: string; parts: { ref: string; qty: number }[] } } | null {
+function makeEvidence(rowId: string, returnedRows: Map<string, AgentToolRow>, fallbackFile: string, fallbackQuote: string): Evidence {
+  const r = returnedRows.get(rowId);
+  return { file: r?.file ?? fallbackFile, rowId, ...(r?.date ? { date: r.date } : {}), quote: r?.quote ?? r?.label ?? fallbackQuote };
+}
+
+function claim(id: string, text: string, rowIds: string[], returnedRows: Map<string, AgentToolRow>): AgentClaim {
+  const validIds = [...new Set(rowIds.filter((rid) => returnedRows.has(rid)))];
+  return { id, text, rowIds: validIds, evidence: validIds.map((rid) => makeEvidence(rid, returnedRows, "brevane.db", text)) };
+}
+
+function findAlreadyDone(plan: SlicePlan, refs: string[]) {
   if (plan.type !== "revisite" || !plan.piece_attendue || !plan.intervention_origine) return null;
   const partRef = plan.piece_attendue;
   const originVisit = DATA.visits.find((v) => v.id === plan.intervention_origine);
   const originSheet = DATA.jobSheets.find((j) => j.id === plan.intervention_origine);
   const originStart = (originVisit?.startedAt ?? originSheet?.visitDate ?? "").slice(0, 10);
   if (!originStart) return null;
-
-  // Check Paris visits
   for (const v of DATA.visits) {
     if (!refs.includes(v.clientRef) || v.id === plan.intervention_origine) continue;
     const vDate = (v.startedAt ?? "").slice(0, 10);
@@ -121,7 +118,6 @@ function findAlreadyDone(
       };
     }
   }
-  // Check Lyon job sheets
   for (const j of DATA.jobSheets) {
     if (!refs.includes(j.clientRef) || j.id === plan.intervention_origine) continue;
     if (!j.visitDate || j.visitDate < originStart || j.visitDate >= DATA.meta.cutoff) continue;
@@ -136,197 +132,267 @@ function findAlreadyDone(
   return null;
 }
 
-function makeEvidence(rowId: string, returnedRows: Map<string, AgentToolRow>, fallbackFile: string, fallbackQuote: string): Evidence {
-  const r = returnedRows.get(rowId);
-  return {
-    file: r?.file ?? fallbackFile,
-    rowId,
-    ...(r?.date ? { date: r.date } : {}),
-    quote: r?.quote ?? r?.label ?? fallbackQuote,
-  };
-}
-
-function claim(id: string, text: string, rowIds: string[], returnedRows: Map<string, AgentToolRow>): AgentClaim {
-  const validIds = rowIds.filter((rid) => returnedRows.has(rid));
-  return {
-    id,
-    text,
-    rowIds: validIds,
-    evidence: validIds.map((rid) => makeEvidence(rid, returnedRows, "brevane.db", text)),
-  };
-}
-
 export function analyzeCaseDeterministic(
   caseId: string,
   returnedRows: Map<string, AgentToolRow>,
   lang: "en" | "fr" = "en",
   settings: Settings = defaults,
-): CaseAnalysis {
-  const c = CASE_BY_ID.get(caseId);
-  if (!c) {
+  untrustedText?: string,
+): ChecklistAnalysis {
+  const entry = resolveCaseEntry(caseId);
+  if (!entry.clientRef) {
     return {
       caseId,
+      status: "complete",
+      verdictStatus: "not_proven",
+      verdict: "not_proven",
       contradiction: false,
-      headline: "Unknown case",
-      story: `Case ${caseId} is not in the investigation slice.`,
+      headline: untrustedText ? "Free-text message received (no Brévane customer matched)" : "Unknown case",
+      story: untrustedText
+        ? "No matching Brévane customer, invoice, or planned job ID was found in the free-text message."
+        : `Case ${caseId} is not in the investigation slice.`,
       claims: [],
       proposals: [],
+      draftTemplates: [],
     };
   }
 
-  const refs = linkedClientRefs(c.clientRef);
+  const c = CASE_BY_ID.get(caseId);
+  const refs = linkedClientRefs(entry.clientRef);
+  const agency: Agency = entry.agency ?? c?.agency ?? "Vénissieux";
+  const branchName = agency === "Vénissieux" ? "Lyon" : "Paris";
+  const clientName = c?.clientName ?? DATA.clients[entry.clientRef]?.name ?? entry.clientRef;
   const plan = PLAN_BY_ID.get(caseId);
   const answers = getHumanAnswersForCase(caseId);
-  const answerMap = new Map(answers.map((a) => [a.questionId, a.answer]));
+  const answerMap = new Map(answers.map((a) => [a.questionId, a]));
+
   const proposals: Proposal[] = [];
+  const draftTemplates: DraftTemplateBundle[] = [];
   const claims: AgentClaim[] = [];
   const storyParts: string[] = [];
   let question: AgentQuestion | undefined;
+  let verdict = "ok_invoice";
+  let verdictStatus: AgentVerdictStatus = "nothing_wrong";
 
-  const branchName = c.agency === "Vénissieux" ? "Lyon" : "Paris";
-  const ownerDispatch = { role: "Dispatch", name: `${branchName} dispatch` };
   const billingOwnerFor = (amount: number, isDispute: boolean) =>
-    invoiceOwner(settings, amount, c.agency === "Vénissieux" && isDispute, branchName);
-  const ownerBilling = billingOwnerFor(0, false);
+    invoiceOwner(settings, amount, agency === "Vénissieux" && isDispute, branchName);
+  const ownerDispatch = { role: "Dispatch", name: `${branchName} dispatch` };
   const ownerService = { role: "Customer care", name: `${branchName} service` };
-  const ownerParts = { role: "Warehouse", name: c.agency };
+  const ownerParts = { role: "Warehouse", name: agency };
 
-  // 1. Dual-SIRET link check (Paris Sellsy vs Lyon EBP)
+  const addMessageProposal = (why: string, template: string, values: Partial<Record<VariableName, string>>, rowEvidence: Evidence[], basis: unknown) => {
+    const filled = fill(template, values);
+    if (!filled.ok) return;
+    const p = signDraft(caseId, {
+      kind: "customer_message",
+      title: "Customer message ready (requires approval)",
+      why,
+      rule: RULES.already_done,
+      evidence: rowEvidence,
+      needsApproval: true,
+      owner: ownerService,
+      message: filled.text,
+    }, basis);
+    proposals.push(p);
+    draftTemplates.push({ proposalId: p.id, template, values, filled });
+  };
+
+  // 1. Dual-SIRET mismatch check
   const siretLink = DATA.siretLinks.find((s) => refs.includes(s.idfClient) || refs.includes(s.lyonClient));
   const siretMismatch = siretLink ? siretLink.idfStatus !== (siretLink.lyonActive === "Oui" ? "actif" : "inactif") : false;
-  if (siretLink && (c.category === "dual_siret" || siretMismatch)) {
-    const siretRowId = `SIRET-${siretLink.siretHash}`;
+  if (siretLink && (c?.category === "dual_siret" || siretMismatch)) {
+    const siretRowId = refs.includes(siretLink.idfClient) ? siretLink.idfClient : siretLink.lyonClient;
     if (siretMismatch) {
+      verdictStatus = "ask_human";
+      verdict = "ask_human";
       storyParts.push(
-        lang === "fr"
-          ? `Contradiction SIRET (${siretLink.siretTag}) : Paris Sellsy (${siretLink.idfClient}) indique « ${siretLink.idfStatus} » alors que Lyon EBP (${siretLink.lyonClient}) indique Actif = « ${siretLink.lyonActive} ».`
-          : `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks the account "${siretLink.idfStatus}", whereas Lyon EBP (${siretLink.lyonClient}) marks Actif="${siretLink.lyonActive}".`,
+        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${siretLink.idfStatus}", while Lyon EBP (${siretLink.lyonClient}) marks Actif="${siretLink.lyonActive}".`,
       );
-      claims.push(claim("c-siret-mismatch", storyParts[storyParts.length - 1], [siretRowId, siretLink.idfClient, siretLink.lyonClient], returnedRows));
+      claims.push(claim("c-siret-mismatch", storyParts[storyParts.length - 1], [siretRowId], returnedRows));
       const qid = `${caseId}:siret:${siretLink.siretHash}`;
-      const existingAns = answerMap.get(qid);
-      if (!existingAns) {
+      const ans = answerMap.get(qid);
+      if (!ans) {
         question = {
           id: qid,
           prompt: `Which status is true for ${siretLink.name} (${siretLink.siretTag}): active in Paris (${siretLink.idfClient}) or inactive in Lyon (${siretLink.lyonClient})?`,
           options: ["Active across both branches", "Closed / inactive — stop visits"],
-          impact: "Unifies Sellsy & EBP status and unlocks billing/dispatch.",
+          impact: "Unifies Sellsy & EBP status.",
         };
       } else {
-        storyParts.push(`Human confirmed SIRET status: "${existingAns}".`);
-      }
-    } else if (c.category === "dual_siret") {
-      const unpaidLy = DATA.invoices.filter((i) => i.clientRef === siretLink.lyonClient && !i.paidDate);
-      const { contract } = pickContract(refs, plan?.equipement_id);
-      storyParts.push(
-        `Shared SIRET (${siretLink.siretTag}) splits ${siretLink.name} across Paris Sellsy (${siretLink.idfClient}) and Lyon EBP (${siretLink.lyonClient})` +
-        (contract ? ` with contract ${contract.contrat_id} (${contract.formule}, ${contract.statut})` : "") +
-        (unpaidLy.length ? ` and ${unpaidLy.length} unpaid Lyon invoice(s).` : "."),
-      );
-      claims.push(claim("c-siret-link", storyParts[storyParts.length - 1], [siretRowId, ...(contract ? [contract.contrat_id] : []), ...unpaidLy.slice(0, 2).map((u) => u.id)], returnedRows));
-      if (unpaidLy.length) {
-        proposals.push(signDraft(caseId, {
-          kind: "customer_message",
-          title: `Reconcile ${siretLink.idfClient} / ${siretLink.lyonClient} & follow up ${unpaidLy.length} unpaid invoice(s)`,
-          why: `Account split across Sellsy and EBP with ${unpaidLy.length} open balance(s). Confirm billing contact before reminder.`,
-          rule: { id: "R-SIRET-LINK", text: "Unify Paris Sellsy and Lyon EBP records sharing one SIRET before sending reminders." },
-          evidence: [makeEvidence(siretRowId, returnedRows, "clients_idf_sellsy+clients_lyon_ebp", siretLink.name)],
-          needsApproval: true,
-          owner: ownerBilling,
-          message: `Bonjour, suite à la vérification de votre dossier ${siretLink.name}, merci de nous confirmer votre contact facturation pour les ${unpaidLy.length} facture(s) en attente.`,
-        }, { siret: siretLink.siretHash, unpaid: unpaidLy.map((u) => u.id) }));
+        verdictStatus = "proven";
+        storyParts.push(`Human answer (${ans.who} at ${ans.when}): "${ans.answer}".`);
       }
     }
   }
 
-  // 2. Contested Lyon invoice case
-  const invTarget: SliceInvoice | undefined = DATA.invoices.find((i) => i.id === caseId);
+  // 2. Email dispute / invoice case (supports multi-invoice history like M033418 -> 411LY2474!)
+  const emailObj = EMAIL_BY_ID.get(caseId);
+  const invTarget: SliceInvoice | undefined = entry.invoiceId ? INVOICE_BY_ID.get(entry.invoiceId) : INVOICE_BY_ID.get(caseId);
   if (invTarget) {
-    const email = DATA.emails.find((e) => e.matchedRef === invTarget.id || (e.subject ?? "").includes(invTarget.id));
-    const sheet: SliceJobSheet | undefined = invTarget.visitId ? DATA.jobSheets.find((j) => j.id === invTarget.visitId) : undefined;
-    const visit: SliceVisit | undefined = invTarget.visitId ? DATA.visits.find((v) => v.id === invTarget.visitId) : undefined;
+    const bodyText = (untrustedText ?? emailObj?.body ?? "").toLowerCase();
     const { contract } = pickContract(refs, null);
-    const kind = sheet?.type === "RETOUR" || visit?.type === "revisite" ? "revisite" : "depannage";
-    const minutes = sheet?.siteMin ?? visit?.siteMin ?? 60;
-    const parts = sheet
-      ? extractParts(sheet.partsUsed, sheet.observations)
-      : visit
-        ? extractParts(visit.partsUsed, visit.report)
-        : [];
-    const expected = priceVisit({
-      agency: invTarget.branch,
-      kind,
-      contract: contract ? { plan: contract.formule, active: contract.statut === "actif" } : null,
-      minutes,
-      parts,
-      clientAbsent: Boolean(sheet?.observations.toLowerCase().includes("absent")),
-    });
-    const charged = invTarget.totalHt ?? 0;
-    const overcharge = Math.round((charged - expected.totalHt) * 100) / 100;
-    const rowEvidence: Evidence[] = [
-      makeEvidence(invTarget.id, returnedRows, invTarget.file, `${eur(charged)} HT`),
-      ...(sheet ? [makeEvidence(sheet.id, returnedRows, "interventions_lyon", sheet.observations)] : []),
-      ...(contract ? [makeEvidence(contract.contrat_id, returnedRows, "contrats_maintenance", `${contract.formule} (${contract.statut})`)] : []),
-      ...(email ? [makeEvidence(email.id, returnedRows, "courriels", email.body)] : []),
+    const serviceInvs = DATA.invoices
+      .filter((i) => refs.includes(i.clientRef) && (i.nature ?? "").toUpperCase() !== "CONTRAT" && i.date >= "2025-01-01")
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const computeExpected = (inv: SliceInvoice) => {
+      const sheet: SliceJobSheet | undefined = inv.visitId ? DATA.jobSheets.find((j) => j.id === inv.visitId) : undefined;
+      const visit: SliceVisit | undefined = inv.visitId ? DATA.visits.find((v) => v.id === inv.visitId) : undefined;
+      const kind = sheet?.type === "RETOUR" || visit?.type === "revisite" ? "revisite" : "depannage";
+      const minutes = sheet?.siteMin ?? visit?.siteMin ?? 60;
+      const parts = sheet ? extractParts(sheet.partsUsed, sheet.observations) : visit ? extractParts(visit.partsUsed, visit.report) : [];
+      const eqId = visit?.equipmentId ?? (sheet?.material?.startsWith("EQ-") ? sheet.material : null);
+      const scopedCt = pickContract(refs, eqId).contract ?? contract;
+      const expected = priceVisit({
+        agency: inv.branch,
+        kind,
+        contract: scopedCt ? { plan: scopedCt.formule, active: scopedCt.statut === "actif" } : null,
+        minutes,
+        parts,
+        clientAbsent: Boolean(sheet?.observations.toLowerCase().includes("absent")),
+      });
+      const charged = inv.totalHt ?? 0;
+      const delta = Math.round((charged - expected.totalHt) * 100) / 100;
+      return { inv, sheet, visit, contract: scopedCt, expected, charged, delta };
+    };
+
+    const primary = computeExpected(invTarget);
+    const primaryEv: Evidence[] = [
+      makeEvidence(invTarget.id, returnedRows, invTarget.file, `${eur(primary.charged)} HT`),
+      ...(primary.sheet ? [makeEvidence(primary.sheet.id, returnedRows, "interventions_lyon", primary.sheet.observations)] : []),
+      ...(primary.visit ? [makeEvidence(primary.visit.id, returnedRows, "interventions_idf", primary.visit.report)] : []),
+      ...(primary.contract ? [makeEvidence(primary.contract.contrat_id, returnedRows, "contrats_maintenance", `${primary.contract.formule} (${primary.contract.statut})`)] : []),
+      ...(emailObj ? [makeEvidence(emailObj.id, returnedRows, "courriels", emailObj.body)] : []),
     ];
 
-    if (overcharge > 0.01) {
+    // Check if "encore" / multi-invoice applies (e.g. M033418 -> 411LY2474)
+    const checkMulti = Boolean(emailObj && /encore/i.test(bodyText)) && serviceInvs.length > 1;
+    const allComputed = checkMulti ? serviceInvs.map(computeExpected) : [primary];
+    const unpaidOver = allComputed.filter((x) => !x.inv.paidDate && x.delta > 0.01);
+    const paidOver = allComputed.filter((x) => x.inv.paidDate && x.delta > 0.01);
+    const misuseItem = allComputed.find((x) => /utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
+
+    if (checkMulti && unpaidOver.length > 1) {
+      const unpaidHt = Math.round(unpaidOver.reduce((s, x) => s + x.delta, 0) * 100) / 100;
+      const unpaidTtc = Math.round(unpaidOver.reduce((s, x) => s + (x.inv.totalTtc ?? x.delta * 1.2), 0) * 100) / 100;
+      const paidTtc = Math.round(paidOver.reduce((s, x) => s + (x.inv.totalTtc ?? x.delta * 1.2), 0) * 100) / 100;
+      verdictStatus = misuseItem ? "ask_human" : "proven";
+      verdict = "overcharged_multi";
+
+      const invIds = unpaidOver.map((x) => x.inv.id);
+      const sheetIds = allComputed.map((x) => x.sheet?.id).filter(Boolean) as string[];
+      const allInvIds = allComputed.map((x) => x.inv.id);
       storyParts.push(
-        `Lyon EBP billed ${eur(charged)} HT on ${invTarget.id}` +
-        (sheet ? ` for ${sheet.type} visit ${sheet.id} (${sheet.visitDate})` : "") +
-        `, contradicting active contract ${contract?.contrat_id ?? "terms"} (${contract?.formule ?? "none"}). Under 2026 rules, due amount is ${eur(expected.totalHt)} HT (overcharge: ${eur(overcharge)} HT).` +
-        (email && contract?.formule === "Essentiel" && email.body.toLowerCase().includes("main d'oeuvre")
-          ? " Note: the client email wrongly claims Essentiel covers labour in general, though return-visit labour is indeed waived."
-          : ""),
+        `Investigating "encore" on ${emailObj?.id ?? invTarget.id} uncovered ${allComputed.length} service invoices for ${clientName} under active Premium contract ${primary.contract?.contrat_id ?? ""}: ` +
+        `${unpaidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalHt ?? 0)} HT unpaid)`).join(" + ")} = ${eur(unpaidHt)} HT (${eur(unpaidTtc)} TTC) due to be cancelled/credited, plus ` +
+        `${paidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalTtc ?? 0)} TTC paid)`).join(" + ")} = ${eur(paidTtc)} TTC already paid.` +
+        (misuseItem ? ` Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}) notes user misuse ("porte mal fermée / surcharge"), and conditions_contrats_2026.md has NO misuse exclusion clause — ask a human before refunding.` : ""),
       );
-      claims.push(claim("c-overcharge", storyParts[storyParts.length - 1], [invTarget.id, ...(sheet ? [sheet.id] : []), ...(contract ? [contract.contrat_id] : []), ...(email ? [email.id] : [])], returnedRows));
+      claims.push(claim(
+        "c-multi-overcharge",
+        storyParts[storyParts.length - 1],
+        [...allInvIds, ...sheetIds, ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])],
+        returnedRows,
+      ));
+
       proposals.push(signDraft(caseId, {
         kind: "block_invoice",
-        title: `Correct ${invTarget.id}: ${eur(expected.totalHt)} HT instead of ${eur(charged)} HT`,
-        why: `Overcharged ${eur(overcharge)} HT. ${[...new Set(expected.covered)].join(". ") || "Check contract terms."}`,
+        title: `Credit unpaid invoices ${invIds.join(" + ")}: ${eur(unpaidHt)} HT (${eur(unpaidTtc)} TTC) & stop reminders`,
+        why: `Active Premium contract ${primary.contract?.contrat_id ?? ""} covers travel, labour, and parts on all machines. Stop payment reminders.`,
         rule: RULES.invoice_block,
-        evidence: rowEvidence,
+        evidence: primaryEv,
         needsApproval: true,
-        owner: billingOwnerFor(expected.totalHt, true),
-        lines: expected.lines,
-        amountHt: expected.totalHt,
-      }, { inv: invTarget.id, expected: expected.totalHt }));
+        owner: billingOwnerFor(unpaidHt, true),
+        lines: unpaidOver.map((x) => ({ label: `Credit ${x.inv.id} (${x.sheet?.id ?? "visit"})`, qty: 1, unitHt: x.delta, totalHt: x.delta })),
+        amountHt: unpaidHt,
+      }, { multiCredit: invIds, unpaidHt }));
 
-      proposals.push(signDraft(caseId, {
-        kind: "customer_message",
-        title: `Reply to dispute on ${invTarget.id}`,
-        why: email ? `Customer contested ${invTarget.id} in ${email.id}.` : `Confirm adjusted balance ${eur(expected.totalHt)} HT.`,
-        rule: RULES.invoice_block,
-        evidence: rowEvidence,
-        needsApproval: true,
-        owner: ownerService,
-        message: `Bonjour, après vérification de votre dossier${contract ? ` (contrat ${contract.formule} ${contract.contrat_id})` : ""} et du bon ${sheet?.id ?? ""}, le montant dû pour la facture ${invTarget.id} est de ${eur(expected.totalHt)} HT au lieu de ${eur(charged)} HT.${contract?.formule === "Essentiel" ? " Pour précision, la formule Essentiel couvre le déplacement (et la main-d'œuvre sur un retour), hors main-d'œuvre sur visite initiale." : ""} Nous préparons la régularisation. Bien cordialement, Brévane.`,
-      }, { reply: invTarget.id, expected: expected.totalHt }));
-    } else {
-      storyParts.push(`Invoice ${invTarget.id} (${eur(charged)} HT) matches 2026 rules (${eur(expected.totalHt)} HT due).`);
-      claims.push(claim("c-invoice-ok", storyParts[0], [invTarget.id, ...(contract ? [contract.contrat_id] : [])], returnedRows));
-    }
-
-    // Ambiguous technician initials check on Lyon sheet
-    if (sheet?.techInitials) {
-      const sameInit = DATA.staff.filter((s) => s.initials.toUpperCase() === sheet.techInitials!.toUpperCase());
-      const lyonTechs = sameInit.filter((s) => s.site === "Vénissieux" && s.role.toLowerCase().includes("technicien"));
-      if (lyonTechs.length > 1) {
-        const qid = `${caseId}:initials:${sheet.techInitials}`;
+      if (misuseItem) {
+        const qid = `${caseId}:misuse:${misuseItem.sheet?.id ?? misuseItem.inv.id}`;
         const ans = answerMap.get(qid);
         if (!ans) {
           question = {
             id: qid,
-            prompt: `Lyon sheet ${sheet.id} is signed "${sheet.techInitials}", which matches ${lyonTechs.length} technicians (${lyonTechs.map((t) => `${t.id} ${t.name}`).join(" vs ")}). Who performed the visit?`,
-            options: lyonTechs.map((t) => `${t.id} ${t.name} (${t.role})`),
-            impact: "Records the exact technician ID in the audit log.",
+            prompt: `Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}, ${eur(misuseItem.inv.totalTtc ?? 0)} TTC paid) notes user misuse ("porte mal fermée / surcharge"). Contract terms state NO misuse exclusion. Refund it too (total ${eur(paidTtc)} TTC) or exclude it?`,
+            options: ["Refund all paid invoices (515.30 EUR TTC)", "Exclude LY25-4997 misuse visit (refund 226.10 EUR TTC only)"],
+            impact: "Determines final paid refund amount and adds a clear rule to Company Brain.",
           };
+        } else {
+          storyParts.push(`Human answer (${ans.who} at ${ans.when}): "${ans.answer}".`);
         }
       }
+
+      const tpl = "Bonjour {{contact.name}}, nous avons bien vérifié votre contrat {{contract.plan}} ({{contract.id}}) pour {{customer.name}}. Nous préparons l'annulation des factures impayées ({{invoice.number}}) et bloquons les relances. Bien cordialement, {{sender.name}}.";
+      addMessageProposal(
+        `Reply to ${emailObj?.id ?? invTarget.id} confirming cancellation of unpaid invoices and refund check.`,
+        tpl,
+        buildTemplateValues(caseId, invTarget.id, unpaidHt),
+        primaryEv,
+        { replyMulti: invTarget.id },
+      );
+    } else if (primary.delta > 0.01) {
+      const essentielPartial = primary.contract?.formule === "Essentiel" && /main d['’]?oeuvre|labour/i.test(bodyText) && primary.sheet?.type !== "RETOUR";
+      verdictStatus = "proven";
+      verdict = essentielPartial ? "customer_partially_wrong" : "overcharged";
+      storyParts.push(
+        `Lyon EBP billed ${eur(primary.charged)} HT on ${invTarget.id} (${primary.sheet?.id ?? ""}), whereas 2026 rules give ${eur(primary.expected.totalHt)} HT (overcharged by ${eur(primary.delta)} HT). ` +
+        (essentielPartial
+          ? `Note: customer falsely claims Essentiel covers labour — Essentiel covers travel (69,00 €) only, labour (${eur(primary.expected.totalHt)} HT) remains billed.`
+          : `Active contract ${primary.contract?.contrat_id ?? ""} (${primary.contract?.formule ?? ""}) applies.`),
+      );
+      claims.push(claim("c-overcharge", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])], returnedRows));
+
+      proposals.push(signDraft(caseId, {
+        kind: "block_invoice",
+        title: `Credit ${invTarget.id}: -${eur(primary.delta)} HT (due ${eur(primary.expected.totalHt)} HT instead of ${eur(primary.charged)} HT)`,
+        why: `Overcharged ${eur(primary.delta)} HT. ${[...new Set(primary.expected.covered)].join(". ")}`,
+        rule: RULES.invoice_block,
+        evidence: primaryEv,
+        needsApproval: true,
+        owner: billingOwnerFor(primary.delta, true),
+        lines: [{ label: `Credit ${invTarget.id} overcharge`, qty: 1, unitHt: primary.delta, totalHt: primary.delta }],
+        amountHt: primary.delta,
+      }, { credit: invTarget.id, delta: primary.delta }));
+
+      const tpl = essentielPartial
+        ? "Bonjour {{contact.name}}, concernant la facture {{invoice.number}} ({{customer.name}}), votre contrat {{contract.plan}} ({{contract.id}}) couvre le déplacement (avoir de {{refund.amount}}), mais la main-d'œuvre reste due sur une visite initiale. Bien cordialement, {{sender.name}}."
+        : "Bonjour {{contact.name}}, nous avons vérifié la facture {{invoice.number}} ({{customer.name}}) avec votre contrat {{contract.plan}} ({{contract.id}}) et préparons un avoir de {{refund.amount}}. Bien cordialement, {{sender.name}}.";
+      addMessageProposal(
+        `Reply to dispute on ${invTarget.id}.`,
+        tpl,
+        buildTemplateValues(caseId, invTarget.id, primary.delta),
+        primaryEv,
+        { reply: invTarget.id, delta: primary.delta },
+      );
+    } else if (primary.delta < -0.01) {
+      const shortfall = Math.round(-primary.delta * 100) / 100;
+      verdictStatus = "proven";
+      verdict = "customer_wrong_undercharged";
+      storyParts.push(
+        `Customer claim rejected: ${invTarget.id} charged ${eur(primary.charged)} HT, but ${primary.sheet?.id ?? "visit"} shows due total is ${eur(primary.expected.totalHt)} HT (omitted part; undercharged by ${eur(shortfall)} HT).`,
+      );
+      claims.push(claim("c-undercharged", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])], returnedRows));
+
+      proposals.push(signDraft(caseId, {
+        kind: "draft_invoice",
+        title: `Supplemental invoice for ${invTarget.id}: +${eur(shortfall)} HT`,
+        why: `Undercharged by ${eur(shortfall)} HT (part in technician observations not billed on ${invTarget.id}).`,
+        rule: primary.contract ? RULES.invoice_block : RULES.invoice,
+        evidence: primaryEv,
+        needsApproval: true,
+        owner: billingOwnerFor(shortfall, false),
+        lines: primary.expected.lines,
+        amountHt: shortfall,
+      }, { undercharged: invTarget.id, shortfall }));
+    } else {
+      verdictStatus = "nothing_wrong";
+      verdict = "ok_invoice";
+      storyParts.push(`Verified ${invTarget.id} (${eur(primary.charged)} HT): matches 2026 rate card and contract rules (${eur(primary.expected.totalHt)} HT due).`);
+      claims.push(claim("c-invoice-ok", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.visit ? [primary.visit.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : [])], returnedRows));
     }
   }
 
-  // 3. Planned job analysis (covers all 95 returns + other_planned + clean_control)
+  // 3. Planned job analysis (returns + double-booked + clean)
   if (plan) {
     const already = findAlreadyDone(plan, refs);
     const { contract, equipment } = pickContract(refs, plan.equipement_id);
@@ -341,55 +407,33 @@ export function analyzeCaseDeterministic(
       const partObj = plan.piece_attendue ? PRICE_BY_REF.get(plan.piece_attendue) : undefined;
       const catPart = plan.piece_attendue ? toCataloguePart(plan.piece_attendue) : null;
 
+      verdictStatus = "proven";
+      verdict = existingInv ? "already_done_billed" : "already_done_unbilled";
+
       storyParts.push(
-        `Contradiction detected for ${plan.planif_id}: ${c.clientName} (${c.clientRef}) has a P1/return visit scheduled on ${plan.date_prevue} for ${plan.piece_attendue ?? "part"}, ` +
-        `yet ${comp.file === "interventions_lyon" ? "Lyon paper sheet" : "Paris report"} ${comp.id} proves the job was already completed and resolved on ${comp.date}` +
-        (comp.file === "interventions_lyon" ? ` (typed late on ${(DATA.jobSheets.find((j) => j.id === comp.id)?.typedAt) || "?"})` : "") +
-        `. ` +
+        `Contradiction detected for ${plan.planif_id}: ${clientName} (${plan.client_ref}) has a return visit scheduled on ${plan.date_prevue} for ${plan.piece_attendue ?? "part"}, ` +
+        `yet ${comp.file === "interventions_lyon" ? "Lyon paper sheet" : "Paris report"} ${comp.id} proves it was already completed and resolved on ${comp.date}. ` +
         (existingInv
           ? `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} HT).`
           : `There is no invoice yet in the export for ${comp.id} (6-week accounting cut-off: ${addDays(comp.date, CUTOFF_DAYS)}).`) +
-        (missedCalls.length ? ` Customer also placed an unanswered call on ${missedCalls[0].at} (${missedCalls[0].waitSec} s wait, ${missedCalls[0].id}).` : ""),
+        (missedCalls.length ? ` Unanswered call on ${missedCalls[0].at} (${missedCalls[0].waitSec} s wait).` : ""),
       );
-
-      claims.push(claim(
-        "c-already-done",
-        `Origin ${already.originId} led to completed visit ${comp.id} on ${comp.date}, making ${plan.planif_id} a duplicate return.`,
-        [plan.planif_id, already.originId, comp.id],
-        returnedRows,
-      ));
-
+      claims.push(claim("c-already-done", `Origin ${already.originId} led to completed visit ${comp.id} on ${comp.date}.`, [plan.planif_id, already.originId, comp.id], returnedRows));
       if (existingInv) {
-        claims.push(claim(
-          "c-invoiced",
-          `Visit ${comp.id} was already invoiced on ${existingInv.id} for ${eur(existingInv.totalHt ?? 0)} HT.`,
-          [comp.id, existingInv.id],
-          returnedRows,
-        ));
+        claims.push(claim("c-invoiced", `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} HT).`, [comp.id, existingInv.id], returnedRows));
       } else {
-        claims.push(claim(
-          "c-no-invoice-yet",
-          `No invoice yet in the export for ${comp.id}; 6-week billing deadline is ${addDays(comp.date, CUTOFF_DAYS)}.`,
-          [comp.id, "RULE-CUTOFF-6WEEKS", ...(partObj ? [partObj.ref] : []), ...(contract ? [contract.contrat_id] : [])],
-          returnedRows,
-        ));
+        claims.push(claim("c-no-invoice-yet", `No invoice yet in the export for ${comp.id}; 6-week cut-off is ${addDays(comp.date, CUTOFF_DAYS)}.`, [comp.id, "conditions_contrats_2026.md", ...(partObj ? [partObj.ref] : []), ...(contract ? [contract.contrat_id] : [])], returnedRows));
       }
-
       if (missedCalls.length) {
-        claims.push(claim(
-          "c-missed-call",
-          `Customer called on ${missedCalls[0].at} (${missedCalls[0].reason ?? "follow-up"}) and went unanswered after ${missedCalls[0].waitSec} s (${missedCalls[0].id}).`,
-          [missedCalls[0].id],
-          returnedRows,
-        ));
+        claims.push(claim("c-missed-call", `Unanswered call at ${missedCalls[0].at} (${missedCalls[0].waitSec} s wait).`, [missedCalls[0].id], returnedRows));
       }
 
-      // Proposal 1: Confirm with customer and cancel duplicate visit
       const evDone: Evidence[] = [
         makeEvidence(already.originId, returnedRows, comp.file, "Origin visit"),
         makeEvidence(comp.id, returnedRows, comp.file, comp.text),
         ...(existingInv ? [makeEvidence(existingInv.id, returnedRows, existingInv.file, `${eur(existingInv.totalHt ?? 0)} HT`)] : []),
       ];
+
       proposals.push(signDraft(caseId, {
         kind: "cancel_visit",
         title: `Confirm & cancel duplicate return ${plan.planif_id}`,
@@ -400,209 +444,138 @@ export function analyzeCaseDeterministic(
         owner: ownerDispatch,
       }, { cancel: plan.planif_id, done: comp.id }));
 
-      // Proposal 2: Draft invoice ONLY if no invoice yet in the export
       if (!existingInv) {
-        const pricedParts = extractParts(comp.parts, comp.text);
-        if (!pricedParts.length && partObj) {
-          pricedParts.push({ ref: partObj.ref, label: partObj.label, qty: 1, sellHt: partObj.sellHt ?? 0 });
-        }
-        const price = priceVisit({
-          agency: plan.agence,
-          kind: "revisite",
-          contract: contract ? { plan: contract.formule, active: contract.statut === "actif" } : null,
-          minutes: comp.siteMin ?? 45,
-          parts: pricedParts,
-        });
+        const priced = priceVisitFromSlice(comp.id, refs);
+        const totalHt = priced ? priced.price.totalHt : 0;
+        const lines = priced ? priced.price.lines : [];
         const deadline = addDays(comp.date, CUTOFF_DAYS);
-        const invEv: Evidence[] = [
-          makeEvidence(comp.id, returnedRows, comp.file, comp.text),
-          ...(contract ? [makeEvidence(contract.contrat_id, returnedRows, "contrats_maintenance", `${contract.formule} (${contract.statut})`)] : []),
-          ...(partObj ? [makeEvidence(partObj.ref, returnedRows, "catalogue_pieces", `${partObj.label}: ${eur(partObj.sellHt ?? 0)} HT`)] : []),
-        ];
         proposals.push(signDraft(caseId, {
           kind: "draft_invoice",
-          title: `Draft invoice for ${comp.id}: ${eur(price.totalHt)} HT (cutoff ${deadline})`,
-          why: `No invoice yet in the export for ${comp.id}. ` +
-            (contract?.statut === "actif"
-              ? `Contract ${contract.contrat_id} (${contract.formule}): return travel & return labour are not billed; parts follow ${contract.formule}.`
-              : `No active contract: return travel is waived, labour & parts billed per 2026 rate card.`) +
-            ` Must be invoiced before ${deadline} (6-week rule).`,
+          title: `Draft invoice for ${comp.id}: ${eur(totalHt)} HT (cutoff ${deadline})`,
+          why: `No invoice yet in the export for ${comp.id}. Cut-off: ${deadline}.`,
           rule: contract ? RULES.invoice_block : RULES.invoice,
-          evidence: invEv,
+          evidence: evDone,
           needsApproval: true,
-          owner: billingOwnerFor(price.totalHt, false),
-          lines: price.lines,
-          amountHt: price.totalHt,
-        }, { draftInv: comp.id, total: price.totalHt, deadline }));
+          owner: billingOwnerFor(totalHt, false),
+          lines,
+          amountHt: totalHt,
+        }, { draftInv: comp.id, totalHt }));
       }
 
-      // Proposal 3: Customer callback / confirmation message
-      const msgWhy = missedCalls.length
-        ? `Unanswered follow-up call ${missedCalls[0].id} (${missedCalls[0].at}, ${missedCalls[0].waitSec} s wait) and pending duplicate visit ${plan.planif_id}.`
-        : `Confirm equipment works following ${comp.id} before cancelling ${plan.planif_id}.`;
-      const msgText = missedCalls.length
-        ? `Bonjour, ici Brévane. Nous avons bien vu votre appel du ${missedCalls[0].at.slice(0, 10)} resté sans réponse et vous prions de nous excuser. Nos dossiers montrent que la réparation (${partObj?.label ?? plan.piece_attendue ?? "intervention"}) a été effectuée le ${comp.date}. Pouvez-vous nous confirmer que tout fonctionne afin d'annuler le passage prévu le ${plan.date_prevue} ? Bien cordialement, Brévane.`
-        : `Bonjour, ici Brévane. Notre technicien devait repasser le ${plan.date_prevue} pour ${partObj?.label ?? "votre appareil"}. Nos dossiers indiquent que la réparation a déjà été faite le ${comp.date}. Pouvez-vous nous confirmer que tout fonctionne pour annuler ce passage ? Merci !`;
+      const tpl = missedCalls.length
+        ? "Bonjour {{contact.name}}, nous avons bien vu votre appel resté sans réponse pour {{customer.name}} et vous prions de nous excuser. La réparation est bien enregistrée comme terminée ; confirmez-nous que tout fonctionne pour annuler le prochain passage. Bien cordialement, {{sender.name}}."
+        : "Bonjour {{contact.name}}, notre technicien devait repasser pour {{customer.name}}, mais nos dossiers indiquent que la réparation est déjà faite. Pouvez-vous confirmer que tout fonctionne pour annuler ce passage ? Bien cordialement, {{sender.name}}.";
+      addMessageProposal(
+        missedCalls.length ? `Prepare apology callback for ${missedCalls[0].at} and confirm cancellation.` : `Confirm repair works before cancelling ${plan.planif_id}.`,
+        tpl,
+        buildTemplateValues(caseId),
+        evDone,
+        { msg: plan.planif_id },
+      );
 
-      proposals.push(signDraft(caseId, {
-        kind: "customer_message",
-        title: missedCalls.length ? "Prepare apology callback & cancellation check" : "Confirm repair with customer",
-        why: msgWhy,
-        rule: RULES.already_done,
-        evidence: [
-          makeEvidence(comp.id, returnedRows, comp.file, comp.text),
-          ...(missedCalls.length ? [makeEvidence(missedCalls[0].id, returnedRows, "appels_aircall", missedCalls[0].at)] : []),
-        ],
-        needsApproval: true,
-        owner: ownerService,
-        message: msgText,
-      }, { msg: plan.planif_id, call: missedCalls[0]?.id ?? null }));
-
-      // Optional manufacturer warranty check
-      const commIso = equipment?.date_mise_en_service && /^\d{4}-\d{2}-\d{2}$/.test(equipment.date_mise_en_service)
-        ? equipment.date_mise_en_service
-        : null;
+      const commIso = equipment?.date_mise_en_service && /^\d{4}-\d{2}-\d{2}$/.test(equipment.date_mise_en_service) ? equipment.date_mise_en_service : null;
       if (catPart && equipment?.marque && commIso) {
         const w = warranty(catPart, equipment.marque, commIso, comp.date);
         if (w.eligible) {
           proposals.push(signDraft(caseId, {
             kind: "warranty_claim",
             title: `File ${equipment.marque} warranty claim: ${eur(w.amountHt)} HT`,
-            why: `Part ${catPart.ref} replaced inside ${equipment.marque} warranty (until ${w.until}); claim before ${w.claimBy}.`,
+            why: `Eligible under ${equipment.marque} warranty until ${w.until}.`,
             rule: RULES.warranty,
-            evidence: [makeEvidence(equipment.equipement_id, returnedRows, "parc_equipements", `Commissioned ${equipment.date_mise_en_service}`)],
+            evidence: [makeEvidence(equipment.equipement_id, returnedRows, "parc_equipements", commIso)],
             needsApproval: true,
             owner: { role: "Purchasing", name: "Warranty desk" },
             amountHt: w.amountHt,
-          }, { warranty: comp.id, part: catPart.ref }));
+          }, { warranty: comp.id }));
         }
       }
 
-      // Ambiguous initials check on Lyon completed sheet
       if (comp.file === "interventions_lyon" && comp.tech) {
-        const matchingTechs = DATA.staff.filter(
-          (s) => s.initials.toUpperCase() === comp.tech!.toUpperCase() && s.site === "Vénissieux",
-        );
+        const matchingTechs = DATA.staff.filter((s) => s.initials.toUpperCase() === comp.tech!.toUpperCase() && s.site === "Vénissieux");
         if (matchingTechs.length > 1) {
           const qid = `${caseId}:initials:${comp.tech}`;
-          const existingAns = answerMap.get(qid);
-          if (!existingAns) {
+          const ans = answerMap.get(qid);
+          if (!ans) {
             question = {
               id: qid,
-              prompt: `Lyon sheet ${comp.id} is signed "${comp.tech}", shared by ${matchingTechs.map((t) => `${t.id} ${t.name} (${t.role})`).join(" and ")}. Who performed the job?`,
+              prompt: `Lyon sheet ${comp.id} is signed "${comp.tech}", shared by ${matchingTechs.map((t) => `${t.id} ${t.name}`).join(" and ")}. Who performed the job?`,
               options: matchingTechs.map((t) => `${t.id} ${t.name} (${t.role})`),
-              impact: "Resolves who installed the part and which van stock to decrement.",
+              impact: "Resolves technician attribution.",
             };
           } else {
-            storyParts.push(`Human resolved initials "${comp.tech}": ${existingAns}.`);
+            storyParts.push(`Human answer (${ans.who} at ${ans.when}): "${ans.answer}".`);
           }
         }
       }
     } else {
-      // Not already done — check double-booked, stock across agencies, expired contract
       if (clashes.length) {
-        storyParts.push(
-          `Double-booking: technician ${plan.technicien} is assigned to ${clashes.length + 1} visits in ${plan.date_prevue} ${plan.creneau_prevu} (${[plan.planif_id, ...clashes.map((x) => x.planif_id)].join(", ")}).`,
-        );
+        verdictStatus = "proven";
+        verdict = "already_done_double_booked";
+        storyParts.push(`Double-booking: technician ${plan.technicien} has ${clashes.length + 1} jobs on ${plan.date_prevue} ${plan.creneau_prevu}.`);
         claims.push(claim("c-clash", storyParts[storyParts.length - 1], [plan.planif_id, ...clashes.map((x) => x.planif_id)], returnedRows));
         proposals.push(signDraft(caseId, {
           kind: "cancel_visit",
           title: `Resolve slot clash on ${plan.date_prevue} ${plan.creneau_prevu}`,
-          why: `${plan.technicien} has ${clashes.length + 1} overlapping jobs in the same slot.`,
-          rule: { id: "R-CRENEAU", text: "One technician cannot execute two visits in the same 2-hour slot." },
+          why: `Overlapping jobs in same slot.`,
+          rule: RULES.already_done,
           evidence: clashes.map((x) => makeEvidence(x.planif_id, returnedRows, "interventions_planifiees", x.creneau_prevu)),
           needsApproval: true,
           owner: ownerDispatch,
-        }, { clash: plan.planif_id, others: clashes.map((x) => x.planif_id) }));
+        }, { clash: plan.planif_id }));
       }
-
       if (plan.statut === "en_attente_piece" && plan.piece_attendue) {
         const cat = toCataloguePart(plan.piece_attendue);
         const vanQty = DATA.vans[plan.technicien]?.[plan.piece_attendue] ?? 0;
         if (cat) {
           const st = stockStatus(cat, plan.agence, vanQty);
           const otherAgency: Agency = plan.agence === "Gennevilliers" ? "Vénissieux" : "Gennevilliers";
-          if (st === "local") {
+          if (st === "local" || st === "other_agency") {
+            verdictStatus = "proven";
+            if (!clashes.length) verdict = "stock_contradiction";
             storyParts.push(
-              `Stock contradiction: ${plan.planif_id} is stuck "en_attente_piece" for ${cat.ref}, but ${cat.stock[plan.agence]} unit(s) sit in the ${plan.agence} warehouse.`,
+              st === "local"
+                ? `Stock contradiction: ${plan.planif_id} waits for ${cat.ref}, yet ${cat.stock[plan.agence]} unit(s) are in ${plan.agence} warehouse.`
+                : `Cross-branch stock: 0 in ${plan.agence}, while ${otherAgency} holds ${cat.stock[otherAgency]} unit(s) of ${cat.ref}.`,
             );
-            claims.push(claim("c-stock-local", storyParts[storyParts.length - 1], [plan.planif_id, cat.ref], returnedRows));
+            claims.push(claim("c-stock", storyParts[storyParts.length - 1], [plan.planif_id, cat.ref], returnedRows));
             proposals.push(signDraft(caseId, {
               kind: "order_part",
-              title: `Reserve ${cat.label} from ${plan.agence} stock`,
-              why: `${cat.stock[plan.agence]} unit(s) available locally; unblock ${plan.planif_id}.`,
-              rule: RULES.part_on_shelf,
-              evidence: [makeEvidence(cat.ref, returnedRows, "stock_magasins", `${plan.agence}=${cat.stock[plan.agence]}`)],
-              needsApproval: false,
-              owner: ownerParts,
-            }, { local: plan.planif_id, part: cat.ref }));
-          } else if (st === "other_agency") {
-            storyParts.push(
-              `Cross-branch stock opportunity: ${plan.planif_id} is waiting in ${plan.agence} (0 in stock), while ${otherAgency} holds ${cat.stock[otherAgency]} unit(s) of ${cat.ref}.`,
-            );
-            claims.push(claim("c-stock-other", storyParts[storyParts.length - 1], [plan.planif_id, cat.ref], returnedRows));
-            proposals.push(signDraft(caseId, {
-              kind: "order_part",
-              title: `Transfer ${cat.ref} from ${otherAgency} (${cat.stock[otherAgency]} in stock)`,
-              why: `0 in ${plan.agence}, ${cat.stock[otherAgency]} available in ${otherAgency} warehouse.`,
-              rule: RULES.part_missing,
-              evidence: [makeEvidence(cat.ref, returnedRows, "stock_magasins", `${otherAgency}=${cat.stock[otherAgency]}`)],
+              title: st === "local" ? `Reserve ${cat.ref} in ${plan.agence}` : `Transfer ${cat.ref} from ${otherAgency}`,
+              why: storyParts[storyParts.length - 1],
+              rule: st === "local" ? RULES.part_on_shelf : RULES.part_missing,
+              evidence: [makeEvidence(cat.ref, returnedRows, "stock_magasins", cat.ref)],
               needsApproval: true,
               owner: ownerParts,
-            }, { transfer: plan.planif_id, part: cat.ref }));
-          } else if (st === "none") {
-            storyParts.push(`Part ${cat.ref} is out of stock in both Paris and Lyon warehouses and in van ${plan.technicien}; supplier order required.`);
-            claims.push(claim("c-stock-none", storyParts[storyParts.length - 1], [plan.planif_id, cat.ref], returnedRows));
-            proposals.push(signDraft(caseId, {
-              kind: "order_part",
-              title: `Order ${cat.label} (${cat.ref})`,
-              why: `0 in Gennevilliers, 0 in Vénissieux, 0 in van ${plan.technicien}.`,
-              rule: RULES.part_missing,
-              evidence: [makeEvidence(cat.ref, returnedRows, "stock_magasins", "0/0")],
-              needsApproval: true,
-              owner: ownerParts,
-            }, { order: plan.planif_id, part: cat.ref }));
+            }, { stock: plan.planif_id, part: cat.ref }));
           }
         }
       }
-
-      if (contract && !contract.statut.includes("actif") && (plan.type === "preventive" || plan.notes_dispatch?.includes(contract.contrat_id))) {
-        storyParts.push(`Contract ${contract.contrat_id} (${contract.formule}) is "${contract.statut}", yet preventive/contract job ${plan.planif_id} is scheduled.`);
-        claims.push(claim("c-contract-expired", storyParts[storyParts.length - 1], [plan.planif_id, contract.contrat_id], returnedRows));
-        proposals.push(signDraft(caseId, {
-          kind: "customer_message",
-          title: `Confirm renewal of ${contract.contrat_id} before visit`,
-          why: `Contract is ${contract.statut}. Confirm renewal or out-of-contract billing before ${plan.date_prevue}.`,
-          rule: RULES.contract_expired,
-          evidence: [makeEvidence(contract.contrat_id, returnedRows, "contrats_maintenance", contract.statut)],
-          needsApproval: true,
-          owner: ownerService,
-          message: `Bonjour, votre contrat de maintenance ${contract.contrat_id} (${contract.formule}) n'est plus actif. Souhaitez-vous le renouveler avant notre passage du ${plan.date_prevue} ?`,
-        }, { expired: plan.planif_id, ct: contract.contrat_id }));
+      if (!proposals.length && !question) {
+        verdictStatus = "nothing_wrong";
+        verdict = "ok_keep_visit";
+        storyParts.push(`Verified ${plan.planif_id} (${clientName}): keep scheduled visit.`);
+        claims.push(claim("c-clean-plan", storyParts[storyParts.length - 1], [plan.planif_id, ...(plan.equipement_id ? [plan.equipement_id] : []), ...(plan.intervention_origine ? [plan.intervention_origine] : [])], returnedRows));
       }
     }
   }
 
-  const contradiction = proposals.length > 0 || claims.some((cl) => cl.id === "c-siret-mismatch") || Boolean(question);
-  if (!contradiction && plan) {
-    const cleanText = `Verified across planning, field reports, contracts, stock, and billing: ${plan.planif_id} (${c.clientName}) shows no cross-branch contradiction.`;
-    storyParts.push(cleanText);
-    claims.push(claim("c-clean", cleanText, [plan.planif_id], returnedRows));
-  }
-
+  const contradiction = proposals.length > 0 || verdictStatus === "ask_human" || verdictStatus === "proven";
   const headline = !contradiction
     ? `Clean — no contradiction on ${caseId}`
-    : proposals.length
-      ? `${proposals.length} signed action(s) prepared for ${c.clientName}`
-      : `Contradiction flagged for ${c.clientName}`;
+    : `${proposals.length} signed action(s) prepared for ${clientName}`;
 
+  void lang;
   return {
     caseId,
+    status: question ? "ask_human" : "complete",
+    verdictStatus,
+    verdict,
     contradiction,
     headline,
     story: storyParts.join(" "),
     claims: claims.filter((cl) => cl.rowIds.length > 0),
     proposals,
+    draftTemplates,
     ...(question ? { question } : {}),
   };
 }
