@@ -85,7 +85,8 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
-  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId))) {
+  const isFreeText = p?.threadId === "FREE-TEXT" || String(p?.threadId ?? "").startsWith("PHONE-");
+  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId) && !isFreeText)) {
     return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
   }
   const qExpected = queueIds.has(p.threadId) ? queueDraft(p.threadId, settings) : null;
