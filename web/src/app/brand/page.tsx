@@ -9,8 +9,8 @@ import { AgentMark, agents, iconNames, PixelIcon } from "@/components/brand/Icon
 import s from "./studio.module.css";
 
 const states: HorseState[] = ["idle", "listening", "thinking", "found", "blocked", "approved"];
-const frames = Array.from({ length: 10 }, (_, i) => i * 68);
-const assets = ["mark", "wordmark", "favicon", "app-icon", "social"];
+const frames = Array.from({ length: 10 }, (_, i) => i * 50);
+const assets = ["mark", "wordmark", "wordmark-light", "favicon", "app-icon", "social"];
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribe(update: () => void) {
   const media = matchMedia(motionQuery);
@@ -48,6 +48,7 @@ export default function Studio() {
   const files = [
     t("Symbole", "Mark"),
     t("Signature", "Wordmark"),
+    t("Sur fond noir", "On black"),
     "Favicon",
     t("Icône", "App icon"),
     t("Partage", "Social"),
@@ -66,7 +67,8 @@ export default function Studio() {
         <div className={s.stage}>
           <div className={s.caption}>
             <h1>
-              Le Fil <span>/ {t("Mouvement", "Motion")}</span>
+              <Image src="/brand/wordmark-light.svg" alt="churro.ai" width={154} height={28} unoptimized />
+              <span>/ {t("Mouvement", "Motion")}</span>
             </h1>
             <p aria-live="polite">{labels[state]}</p>
             <div className={s.controls}>
@@ -93,7 +95,7 @@ export default function Studio() {
               paused={paused}
               elapsedMs={still}
               size="100%"
-              label={labels[state]}
+              label={`Churro · ${labels[state]}`}
             />
           </div>
         </div>
@@ -156,12 +158,12 @@ export default function Studio() {
         <div className={s.files}>
           {assets.map((asset, i) => (
             <div key={asset}>
-              <figure>
-                <Image src={`/brand/${asset}.svg`} unoptimized alt={files[i]} width={200} height={100} />
+              <figure data-dark={asset === "wordmark-light"}>
+                <Image src={`/brand/${asset}.svg`} unoptimized alt={`churro.ai · ${files[i]}`} width={200} height={100} />
               </figure>
               <strong>{files[i]}</strong>
               {["svg", "png"].map((ext) => (
-                <a key={ext} download href={`/brand/${asset}.${ext}`} aria-label={`${files[i]} ${ext}`}>
+                <a key={ext} download={`churro.ai-${asset}.${ext}`} href={`/brand/${asset}.${ext}`} aria-label={`churro.ai · ${files[i]} ${ext}`}>
                   {ext.toUpperCase()}
                 </a>
               ))}
