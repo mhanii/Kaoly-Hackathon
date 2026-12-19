@@ -36,16 +36,23 @@ await Promise.all((names.length ? names : Object.keys(examples)).map(async name 
     if (tools.some(tool => tool.includes("invoice"))) failures.push("invoice tool used");
   }
   if (name === "dispatcher") {
-    if (!/fitted|installed|replaced|remplac/i.test(summary) || !/call|confirm|phone/i.test(summary)) failures.push("missing repair or confirmation");
+    if (!/fitted|installed|replaced/i.test(summary) || !/call|confirm|phone/i.test(summary)) failures.push("missing repair or confirmation");
     if (!result.proposals.some(p => p.kind === "cancel_visit")) failures.push("missing cancellation proposal");
   }
   if (name === "accountant") {
     const cited = new Set(result.claims.flatMap(c => c.rowIds));
     if (!["LY-F2026-03811", "LY-F2026-04205", "LY-F2025-01279", "LY-F2025-03662"].every(id => cited.has(id))) failures.push("not all four invoices cited");
     const cents = result.proposals.filter(p => p.kind === "block_invoice").reduce((n, p) => n + Math.round((p.amountHt ?? 0) * 100), 0);
-    if (cents !== 33805) failures.push("expected 338.05 HT in unpaid corrections");
+    if (cents !== 33805) failures.push("expected €338.05 excl. VAT in unpaid corrections");
   }
-  if ((name === "accountant" || name === "director") && !/refund|rembours/i.test(result.question?.prompt ?? "")) failures.push("missing refund question");
+  if ((name === "accountant" || name === "director") && !/refund/i.test(result.question?.prompt ?? "")) failures.push("missing refund question");
+  if (name === "accountant" || name === "dispatcher") {
+    const reply = result.proposals.find(p => p.kind === "customer_message");
+    const draft = result.draftTemplates.find(d => d.proposalId === reply?.id);
+    if (!draft?.filled.ok || draft.filled.text !== reply?.message || !reply?.message?.startsWith("Hello ")) {
+      failures.push("missing signed English reply");
+    }
+  }
   console.log(JSON.stringify({
     name, failures, model: result.model, status: result.status, verdict: result.verdictStatus, elapsedMs: result.elapsedMs,
     agents: record?.agents.map(a => [a.agent, a.calls]), tools,
