@@ -43,3 +43,21 @@ export function verifyProposal(p: Proposal): boolean {
   try { got = Buffer.from(signature, "hex"); } catch { return false; }
   return got.length === want.length && timingSafeEqual(got, want);
 }
+
+/** Separate domain from proposal signatures. Policy cookies contain settings only. */
+export function sealPolicy(value: unknown): string {
+  const payload = Buffer.from(canonical(value)).toString("base64url");
+  const mac = createHmac("sha256",secret()).update("lefil-policy-v1:" + payload).digest("base64url");
+  return payload + "." + mac;
+}
+
+export function openPolicy(token: string): unknown {
+  if (!signingReady() || token.length>4096) return null;
+  const [payload,mac,extra] = token.split(".");
+  if (!payload || !mac || extra!==undefined) return null;
+  const expected=createHmac("sha256",secret()).update("lefil-policy-v1:" + payload).digest("base64url");
+  const got=Buffer.from(mac);
+  if (got.length!==expected.length || !timingSafeEqual(got,Buffer.from(expected))) return null;
+  try { return JSON.parse(Buffer.from(payload,"base64url").toString("utf8")); }
+  catch { return null; }
+}

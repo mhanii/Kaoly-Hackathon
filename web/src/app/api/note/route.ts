@@ -1,3 +1,4 @@
+import { currentBrain } from "@/lib/policy";
 import { z } from "zod";
 import { EngineError, readNote } from "@/lib/engine";
 import { guard, fail, ok, readJson, zodMessage } from "../_util";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
   try {
-    return ok(await readNote(p.data));
+    return ok(await readNote(p.data,currentBrain(req).settings));
   } catch (e) {
     if (e instanceof EngineError) return fail(e.message, e.status);
     return fail("La note n'a pas pu être lue. Réessayez.", 500);
