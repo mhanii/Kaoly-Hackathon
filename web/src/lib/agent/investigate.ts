@@ -35,7 +35,7 @@ import type {
 
 export const AGENT_BUDGET: AgentBudget = {
   maxSteps: 12,
-  maxMs: 45_000,
+  maxMs: 40_000,
   maxCostUsd: 0.05,
 };
 
@@ -98,7 +98,7 @@ Rules:
    - Translate any French email or job note you mention into English; format dates like "1 Dec 2026" and amounts like "€183.05 excl. VAT" / "€219.66 incl. VAT".
    - \`headline\`: concise English summary, at most 12 words.
    - \`story\`: at most 3 short sentences summarizing the verdict; put detailed evidence in \`claims\` and \`invoiceVerdicts\`.
-   - For billing disputes, include one entry in \`invoiceVerdicts\` for EVERY service invoice (exclude annual contract fees). Cite its exact invoice ID, job sheet ID, contract ID and conditions_contrats_2026.md in rowIds. Give a brief standalone reason, stating paid or unpaid and what the contract covers.
+   - For billing disputes, include one entry in \`invoiceVerdicts\` per invoice. Review EVERY service invoice against its own job report. Cite its exact invoice ID, job sheet ID, contract ID and conditions_contrats_2026.md in rowIds. State paid or unpaid and what the plan covers. Label annual fees separately against the contract price; they are not service charges.
    - Judge whether the charge was due, independently of payment or a complaint. Use ask_human first for any unresolved policy question; otherwise proven_wrong for covered charges, correct for justified charges, not_proven for missing evidence. A refund approval is separate from the billing verdict.
    - Propose \`block_invoice\` ONLY for UNPAID wrong invoices (include ALL unpaid wrong invoice IDs together in \`targetIds\` so Gate computes the full unpaid total). Do NOT use \`block_invoice\` for already-paid historical invoices — escalate paid refunds via \`question\` naming exact invoice IDs and € excl. VAT amounts.
    - Propose customer_message when a reply is needed. Cite the trigger email, invoice or visit. Do not write a template. The Writer supplies all wording and variables.
@@ -123,18 +123,22 @@ export function currentInvestigateMode(): { mode: "ai" | "checklist"; modeLabel:
 export function validateClaims(
   rawClaims: { text: string; rowIds: string[] }[],
   returnedRows: Map<string, AgentToolRow>,
-): { claims: AgentClaim[]; dropped: number } {
+) {
   const claims: AgentClaim[] = [];
+  const incomplete = new Set<string>();
   let dropped = 0;
   for (let i = 0; i < rawClaims.length; i++) {
     const c = rawClaims[i];
-    const cleanIds = [...new Set(c.rowIds.map((r) => r.trim()).filter(Boolean))];
-    if (!c.text.trim() || !cleanIds.length || cleanIds.some((id) => !returnedRows.has(id))) {
+    const cited = [...new Set(c.rowIds.map((r) => r.trim()).filter(Boolean))];
+    const cleanIds = cited.filter(id => returnedRows.has(id));
+    if (!c.text.trim() || !cleanIds.length) {
       dropped++;
       continue;
     }
+    const id = `claim-${i + 1}`;
+    if (cleanIds.length !== cited.length) incomplete.add(id);
     claims.push({
-      id: `claim-${i + 1}`,
+      id,
       text: c.text.trim(),
       rowIds: cleanIds,
       evidence: cleanIds.map((id) => {
@@ -143,7 +147,7 @@ export function validateClaims(
       }),
     });
   }
-  return { claims, dropped };
+  return { claims, dropped, incomplete };
 }
 
 // Invoice decisions are claims too. Review them in the same single pass, with
@@ -158,8 +162,7 @@ function groundFindings(output: InvestigatorOutput | undefined, rows: Map<string
   };
   for (const iv of decisions) {
     const invoice = INVOICE_BY_ID.get(iv.invoiceId);
-    const valid = invoice && rows.get(iv.invoiceId)?.file === invoice.file && iv.rowIds.includes(iv.invoiceId)
-      && decisions.filter(other => other.invoiceId === iv.invoiceId).length === 1;
+    const valid = invoice && rows.get(iv.invoiceId)?.file === invoice.file && iv.rowIds.includes(iv.invoiceId);
     findings.push({
       text: `${iv.invoiceId} — ${labels[iv.verdict]}: ${iv.reason}`,
       rowIds: valid ? iv.rowIds : [],
@@ -167,6 +170,30 @@ function groundFindings(output: InvestigatorOutput | undefined, rows: Map<string
     invoices.set(`claim-${findings.length}`, iv);
   }
   return { ...validateClaims(findings, rows), invoices };
+}
+
+// Completeness is a local check, not a model conclusion. Never grant a tool
+// or create evidence for a row the investigator did not read.
+function invoiceCoverage(
+  req: InvestigateRequest, rows: Map<string, AgentToolRow>, decisions: InvoiceVerdict[],
+): InvoiceVerdict[] {
+  const entry = resolveCaseEntry(req.caseId);
+  const tools = req.title ? toolsForTitle(req.title) : TOOLS_BY_ROLE[req.role ?? "investigator"];
+  if (!entry.clientRef || !tools.some(tool => tool === "get_invoices" || tool === "search_client_invoices")) return [];
+  const refs = new Set(linkedClientRefs(entry.clientRef));
+  const billing = entry.invoiceId || entry.emailId;
+  return DATA.invoices.filter(inv => refs.has(inv.clientRef) && (billing || rows.get(inv.id)?.file === inv.file))
+    .map(inv => {
+      const matches = decisions.filter(d => d.invoiceId === inv.id);
+      if (matches.length === 1) return matches[0];
+      const seen = rows.get(inv.id)?.file === inv.file;
+      return {
+        invoiceId: inv.id, rowIds: seen ? [inv.id] : [], verdict: "ask_human", review: "missing",
+        reason: !seen ? "This invoice was not read. Please check it."
+          : matches.length ? "Multiple decisions were returned. Please reconcile them."
+            : "No supported decision was returned. Please review this invoice.",
+      };
+    });
 }
 
 function isTechnicianBillingQuery(req: InvestigateRequest): boolean {
@@ -417,13 +444,15 @@ export async function runInvestigation(
               ? `\nActive job title: DIRECTOR (full approval authority: visits, invoice corrections, refunds, company brain rules). Inspect EVERY service invoice of the customer and its matching job report. Emit \`invoiceVerdicts\` for ALL service invoices. Put ALL unpaid wrong invoice IDs together inside \`block_invoice\` \`targetIds\`, propose a \`customer_message\`, AND whenever already-paid service invoices could merit a refund or contract terms are silent on a job note, emit an explicit \`question\` naming each paid invoice ID, exact € excl. VAT amount, and clear decision options so your answer creates a company brain rule.`
               : "";
     const allowedTools: AgentToolName[] = req.title ? [...toolsForTitle(req.title)] : (TOOLS_BY_ROLE[role] ?? TOOLS_BY_ROLE.investigator);
+    // Both agents share one deadline, including masking and final assembly.
+    const remainingMs = () => Math.max(0, AGENT_BUDGET.maxMs - (Date.now() - t0) - 500);
     const agentRes = await runAgent({
       name: "investigator",
       system: INVESTIGATOR_SYSTEM + titleDirective,
       initialUserMessage: promptPayload,
       tools: toChatToolDefs(allowedTools),
       outputSchema: InvestigatorOutputSchema,
-      budget: AGENT_BUDGET,
+      budget: { ...AGENT_BUDGET, maxMs: remainingMs() },
       run,
       modelConfig: cfg,
       contextCaseId: req.caseId,
@@ -436,7 +465,7 @@ export async function runInvestigation(
     const grounded = groundFindings(agentRes.ok ? agentRes.output : undefined, returnedRows);
     const checked = grounded.claims.length ? await runChecker({
       run, modelConfig: cfg,
-      budget: { maxSteps: 1, maxMs: AGENT_BUDGET.maxMs - (Date.now() - t0), maxCostUsd: AGENT_BUDGET.maxCostUsd - metrics.costUsd },
+      budget: { maxSteps: 1, maxMs: remainingMs(), maxCostUsd: AGENT_BUDGET.maxCostUsd - metrics.costUsd },
     }, grounded.claims, agentRes.steps.flatMap(step => step.rows)) : undefined;
     const agents = checked ? [metrics, checked.metrics] : [metrics];
     const tokens = agents.reduce((sum, m) => ({
@@ -455,25 +484,44 @@ export async function runInvestigation(
       replacements: inputMask.replacements,
     };
 
-    const finished = agentRes.ok && (!checked || checked.ok) && estimatedCostUsd <= AGENT_BUDGET.maxCostUsd
+    const finished = agentRes.ok && estimatedCostUsd <= AGENT_BUDGET.maxCostUsd
       && Date.now() - t0 <= AGENT_BUDGET.maxMs;
     const output = finished ? agentRes.output : undefined;
-    const verdicts: AgentVerdictEvent[] = checked?.ok ? checked.output.verdicts.map((v, i) => ({
-      agent: "checker", claimId: v.claimId, rowIds: grounded.claims[i].rowIds,
-      status: v.verdict === "accept" ? "accepted" : "rejected", reason: unmask(v.reason, run),
-    })) : [];
+    const verdicts = grounded.claims.map(({ id, rowIds }, i): AgentVerdictEvent => {
+      const v = checked?.ok ? checked.output.verdicts[i] : undefined;
+      const base = { agent: "checker" as const, claimId: id, rowIds };
+      if (!v) return { ...base, status: "recheck", reason: "Checker unavailable. Human review required." };
+      const reason = unmask(v.reason, run);
+      if (v.verdict === "reject") return { ...base, status: "rejected", reason: `Checker disagrees: ${reason}` };
+      if (grounded.incomplete.has(id)) return { ...base, status: "recheck", reason: "Some cited rows were missing. Human review required." };
+      return { ...base, status: "accepted", reason };
+    });
     for (const v of verdicts) hooks.onVerdict?.(v);
-    const claims = grounded.claims.filter((_, i) => verdicts[i]?.status === "accepted");
-    const invoiceVerdicts = output ? claims.flatMap(({ id, rowIds }) => {
+    const claims = grounded.claims.map((c, i) => {
+      const v = verdicts[i];
+      const text = unmask(c.text, run);
+      return { ...c, text: v.status === "accepted" ? text : `${text} — ${v.reason}` };
+    });
+    const decisions = claims.flatMap(({ id, rowIds }, i): InvoiceVerdict[] => {
       const iv = grounded.invoices.get(id);
-      return iv ? [{ ...iv, rowIds, reason: unmask(iv.reason, run) }] : [];
-    }) : [];
-    const dropped = grounded.dropped + grounded.claims.length - claims.length;
-    const gate = gateReviewed(req.caseId, output?.actions ?? [], returnedRows, claims, verdicts, run, settings);
+      if (!iv) return [];
+      const v = verdicts[i];
+      const reason = unmask(iv.reason, run);
+      const base = { invoiceId: iv.invoiceId, rowIds, investigatorVerdict: iv.verdict };
+      return v.status === "accepted"
+        ? [{ ...base, verdict: iv.verdict, review: "accepted", reason }]
+        : [{ ...base, verdict: "ask_human", review: v.status === "rejected" ? "disputed" : "unchecked",
+          reason: `${v.reason} Investigator: ${reason}` }];
+    });
+    const invoiceVerdicts = invoiceCoverage(req, returnedRows, decisions);
+    const needsReview = verdicts.some(v => v.status !== "accepted") || invoiceVerdicts.some(iv => iv.verdict === "ask_human");
+    const dropped = grounded.dropped;
+    const gate = gateReviewed(req.caseId, output?.actions ?? [], returnedRows, verdicts, run, settings);
     for (const ref of gate.refused) hooks.onRefused?.({ agent: "gate", refusal: ref });
     for (const draft of gate.draftTemplates) hooks.onDraft?.({ agent: "writer", draft });
 
     const answeredIds = new Set(getHumanAnswersForCase(req.caseId).map((a) => a.questionId));
+    const reviewId = `${req.caseId}:evidence-review`;
     const question: AgentQuestion | undefined = output?.question && !answeredIds.has(output.question.id)
       ? {
           id: output.question.id,
@@ -481,7 +529,11 @@ export async function runInvestigation(
           options: output.question.options?.map((o) => unmask(o, run)),
           impact: unmask(output.question.impact, run),
         }
-      : undefined;
+      : output && needsReview && !answeredIds.has(reviewId) ? {
+          id: reviewId,
+          prompt: "What should we do about the findings flagged for review?",
+          impact: "Check the cited evidence before approving any affected draft.",
+        } : undefined;
 
     const result: InvestigateResultEvent = {
       caseId: req.caseId,
@@ -490,13 +542,14 @@ export async function runInvestigation(
       mode: "ai",
       modeLabel: cfg.modeLabel,
       model: cfg.model,
-      status: !output ? "not_finished" : question ? "ask_human" : "complete",
-      verdictStatus: !output ? "not_proven" : question ? "ask_human" : dropped ? "not_proven" : output.verdictStatus,
+      status: !output ? "not_finished" : question || needsReview ? "ask_human" : "complete",
+      verdictStatus: !output ? "not_proven" : question || needsReview ? "ask_human" : dropped ? "not_proven" : output.verdictStatus,
       verdict: !output ? "not_finished" : dropped ? "not_proven" : unmask(output.verdict, run),
       contradiction: Boolean(output && !dropped && output.contradiction),
-      headline: !output ? "Not finished — review incomplete" : dropped ? "Some claims could not be verified" : unmask(output.headline, run),
-      story: !output || dropped ? claims.slice(0, 3).map(c => unmask(c.text, run)).join(" ") : unmask(output.story, run),
-      claims: claims.map((cl) => ({ ...cl, text: unmask(cl.text, run) })),
+      headline: !output ? "Not finished — review incomplete" : dropped ? "Some claims lacked sources" : unmask(output.headline, run),
+      story: !output || dropped || verdicts.some(v => v.status !== "accepted")
+        ? claims.slice(0, 3).map(c => c.text).join(" ") : unmask(output.story, run),
+      claims,
       droppedClaimsCount: dropped,
       ...(invoiceVerdicts.length ? { invoiceVerdicts } : {}),
       proposals: gate.proposals,
@@ -571,6 +624,7 @@ export async function runInvestigation(
   }
 
   const det = analyzeCaseDeterministic(req.caseId, returnedRows, "en", settings, untrustedText);
+  const invoiceVerdicts = invoiceCoverage(req, returnedRows, det.invoiceVerdicts ?? []);
   const verdicts: AgentVerdictEvent[] = det.claims.map((cl) => ({
     agent: "investigator",
     claimId: cl.id,
@@ -595,7 +649,7 @@ export async function runInvestigation(
     story: det.story,
     claims: det.claims,
     droppedClaimsCount: 0,
-    ...(det.invoiceVerdicts?.length ? { invoiceVerdicts: det.invoiceVerdicts } : {}),
+    ...(invoiceVerdicts.length ? { invoiceVerdicts } : {}),
     proposals: det.proposals,
     refused: [],
     verdicts,

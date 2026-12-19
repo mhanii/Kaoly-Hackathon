@@ -3,10 +3,10 @@ import type { Settings } from "../settings.ts";
 import { applyGate } from "./gate.ts";
 import { INVOICE_BY_ID } from "./data.ts";
 import { resolveCaseEntry } from "./tools.ts";
-import type { AgentClaim, AgentToolRow, AgentVerdictEvent, TypedModelAction } from "./types.ts";
+import type { AgentToolRow, AgentVerdictEvent, TypedModelAction } from "./types.ts";
 import { replyTemplate } from "./writer.ts";
 
-/** Only a checked case record can support a reply. Never reuse the model's
+/** Only a real case record can support a neutral reply. Never reuse the model's
  * rationale, template or extra citations (e.g. an unverified refund or call). */
 function prepareReply(
   action: TypedModelAction, caseId: string, entry: ReturnType<typeof resolveCaseEntry>,
@@ -37,34 +37,37 @@ function prepareReply(
 
 export function gateReviewed(
   caseId: string, actions: TypedModelAction[], rows: Map<string, AgentToolRow>,
-  claims: AgentClaim[], verdicts: AgentVerdictEvent[], run: Run, settings: Settings,
+  verdicts: AgentVerdictEvent[], run: Run, settings: Settings,
 ) {
-  const supported = new Set(claims.flatMap(c => c.rowIds));
-  const accepted = new Map([...rows].filter(([id]) => supported.has(id)));
-  // A rejected interpretation does not invalidate a separately checked invoice
-  // number or visit. For operational actions, shared evidence remains ambiguous.
-  const verified = new Map(accepted);
-  for (const v of verdicts) if (v.status !== "accepted") for (const id of v.rowIds) verified.delete(id);
+  // A disagreement is about a claim, not the existence of the source. Keep
+  // the full tool map for Gate's independent pricing and provenance checks.
+  const disputed = new Set(verdicts.filter(v => v.status !== "accepted").flatMap(v => v.rowIds));
   const entry = resolveCaseEntry(caseId);
-  const reviewed = actions.filter(a => a.action !== "customer_message").map(a => ({ ...a, reason: unmask(a.reason, run) }));
-  const gate = applyGate(caseId, reviewed, verified, settings);
-  const replies: TypedModelAction[] = [];
+  const reviewed: TypedModelAction[] = [];
+  const refused = [];
   for (const action of actions) {
-    if (action.action !== "customer_message") continue;
     const rowIds = [...new Set(action.rowIds.map(id => id.trim()))];
-    const missing = rowIds.filter(id => !rows.has(id));
-    const reply = !missing.length && prepareReply({ ...action, rowIds }, caseId, entry, accepted);
-    if (reply) replies.push(reply);
-    else gate.refused.push({
-      action: action.action, targetIds: action.targetIds, rowIds,
-      reason: missing.length ? `Reply blocked: missing source rows (${missing.join(", ")}).`
-        : "Reply blocked: no matching verified invoice, email or visit for this customer.",
-    });
+    let draft: TypedModelAction = { ...action, rowIds, reason: unmask(action.reason, run) };
+    if (action.action === "customer_message") {
+      const missing = rowIds.filter(id => !rows.has(id));
+      const reply = !missing.length && prepareReply(draft, caseId, entry, rows);
+      if (!reply) {
+        refused.push({
+          action: action.action, targetIds: action.targetIds, rowIds,
+          reason: missing.length ? `Reply blocked: missing source rows (${missing.join(", ")}).`
+            : "Reply blocked: no matching invoice, email or visit for this customer.",
+        });
+        continue;
+      }
+      draft = reply;
+    }
+    if ([...draft.rowIds, ...draft.targetIds].some(id => disputed.has(id))) {
+      draft.reason = `Human review required: check the disputed evidence. ${draft.reason}`;
+    }
+    reviewed.push(draft);
   }
-  const drafts = applyGate(caseId, replies, accepted, settings);
-  gate.proposals.push(...drafts.proposals);
-  gate.refused.push(...drafts.refused);
-  gate.draftTemplates.push(...drafts.draftTemplates);
+  const gate = applyGate(caseId, reviewed, rows, settings);
+  gate.refused.push(...refused);
   // The fill context includes unrelated billing and contact details. Only the
   // substitutions actually shown in this reply belong in the stream and audit.
   for (const draft of gate.draftTemplates) {

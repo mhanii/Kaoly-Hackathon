@@ -130,6 +130,9 @@ export type GateRefusal = {
 export type InvoiceVerdict = {
   invoiceId: string;
   verdict: "proven_wrong" | "not_proven" | "ask_human" | "correct";
+  /** Preserve the original decision in the audit even when review is required. */
+  investigatorVerdict?: InvoiceVerdict["verdict"];
+  review?: "accepted" | "disputed" | "missing" | "unchecked";
   reason: string;
   rowIds: string[];
 };
