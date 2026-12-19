@@ -242,21 +242,26 @@
     const compact = Math.min(cssWidth, cssHeight) < 28;
     const p = (compact ? small : art)(state, Math.max(0, ms));
     const size = compact ? 16 : N;
-    const step = Math.min(w, h) / size,
-      gap = step >= 6 ? 1 : 0;
-    const x0 = (w - step * size) / 2,
-      y0 = (h - step * size) / 2;
+    // Neighbours share a single integer boundary. A transparent gutter
+    // otherwise reads as a cut through the flank on dark backgrounds.
+    const side = Math.min(w, h);
+    const x0 = Math.floor((w - side) / 2),
+      y0 = Math.floor((h - side) / 2);
+    const edges = new Int32Array(size + 1);
+    for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
-      const x = x0 + (i % size) * step,
-        y = y0 + Math.floor(i / size) * step;
+      const col = i % size, row = Math.floor(i / size);
+      const x = x0 + edges[col], y = y0 + edges[row];
+      const width = Math.max(1, edges[col + 1] - edges[col]);
+      const height = Math.max(1, edges[row + 1] - edges[row]);
       ctx.fillStyle = colors[p[i]];
-      ctx.fillRect(
-        Math.round(x),
-        Math.round(y),
-        Math.max(1, Math.round(x + step) - Math.round(x) - gap),
-        Math.max(1, Math.round(y + step) - Math.round(y) - gap),
-      );
+      ctx.fillRect(x, y, width, height);
+      if (side >= 6 * size) {
+        ctx.fillStyle = "rgba(76,20,0,.16)";
+        ctx.fillRect(x, y + height - 1, width, 1);
+        ctx.fillRect(x + width - 1, y, 1, height - 1);
+      }
     }
   }
   function mount(canvas, { state = "idle", paused = false } = {}) {
