@@ -34,7 +34,7 @@ export async function readNoteText(input: ReadInput, job: PlanJob, catalogue: Ca
   const key = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const text = input.text ? maskPersonal(input.text) : "";
-  const instructions = /(?:ignore|oublie|disregard|override).{0,80}(?:instructions?|consignes?|rules?|règles?|previous|précédentes?)|<\/?(?:system|note_du_technicien)>/is;
+  const instructions = /(?:ignore|oublie|disregard|override)[\s\S]{0,80}(?:instructions?|consignes?|rules?|règles?|previous|précédentes?)|<\/?(?:system|note_du_technicien)>/i;
   const clarify = (): ReadOutput => ({
     transcript: text, readBy: "rules",
     facts: { outcome: "unknown", parts: [], missing: ["Pouvez-vous décrire uniquement le travail réalisé ?"] },
