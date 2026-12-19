@@ -8,6 +8,7 @@ import { PixelIcon, type PixelIconName } from "@/components/brand/Icons";
 import { useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
 import { useProduct, type T } from "./common";
+import "./BrainQueue.css";
 import "./records.css";
 const icon: Record<AuditEntry["action"], PixelIconName> = {
   approved: "approve",
@@ -108,7 +109,7 @@ export default function AuditLog({
     }
   }
   return (
-    <main className="product">
+    <main className="product q-desk">
       <header className="p-between p-heading">
         <h1>{t("Journal", "Audit log")}</h1>
         <div className="p-row">

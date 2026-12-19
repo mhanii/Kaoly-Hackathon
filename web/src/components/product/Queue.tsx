@@ -29,6 +29,28 @@ type Row = Pick<QueueCase, "id" | "client" | "agency" | "date" | "amount"> & {
   started?: string;
 };
 type Group = { id: QueueId; amount: number | null; cases: Row[] };
+
+// The same scale for all five groups. One square per pending case, batched
+// into one path so large queues don't add thousands of DOM nodes.
+function CaseField({ count, capacity }: { count: number; capacity: number }) {
+  const rows = Math.max(1, Math.ceil(capacity / 72));
+  const marks = Array.from({ length: count }, (_, i) => {
+    const x = Math.floor(i / rows) * 3;
+    const y = (rows - 1 - (i % rows)) * 3;
+    return `M${x} ${y}h2v2h-2Z`;
+  });
+  return (
+    <svg
+      className="q-field"
+      viewBox={`0 0 216 ${rows * 3}`}
+      aria-hidden
+      preserveAspectRatio="none"
+    >
+      <path d={marks.join("")} fill="currentColor" />
+    </svg>
+  );
+}
+
 export default function Queue({
   groups,
   settings,
@@ -46,6 +68,7 @@ export default function Queue({
   const selected = q.get("group") || q.get("agent");
   const current = groups.find((g) => g.id === selected) ?? groups[0];
   const { id, cases } = current;
+  const capacity = Math.max(...groups.map((group) => group.cases.length));
   const shortNames = {
     dispatch: "Visits",
     quotes: "Quotes",
@@ -154,6 +177,7 @@ export default function Queue({
                             ? " / year"
                             : " due")}
                 </small>
+                <CaseField count={count} capacity={capacity} />
               </Link>
             );
           })}
