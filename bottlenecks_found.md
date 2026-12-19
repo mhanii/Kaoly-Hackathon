@@ -1,6 +1,6 @@
 # Bottlenecks found at Brévane
 
-**Version 2, 19 Dec 2026, 10:45.** Cross-checked by three independent analyses (money, customers, root cause). The operations analysis is still running.
+**Version 3, 19 Dec 2026, 10:50.** Cross-checked by four independent analyses: money, customers, operations and root cause.
 Ideas for what to build: [`solution_ideas.md`](solution_ideas.md).
 
 Source: the Brévane data room, 1 Dec 2024 to 30 Nov 2026. "Last year" means December 2025 to November 2026.
@@ -15,6 +15,7 @@ No tool follows a breakdown from the first call to the payment. What is recorded
 
 - When a technician ticks "quote needed", a linked quote follows **484 times out of 484**. When they only write "old cabinet, plan replacement (quote?)" in a maintenance report, a linked quote follows **0 times out of 340**.
 - **48 of the 95 return visits planned for 1-5 December look already done**: the same part was fitted and the fault closed in late November. The technician's report knows; the plan does not.
+- The same plan puts a technician in two or three places at once **20 times**, so 22 jobs cannot happen as written.
 - A part already in the warehouse takes as long as one ordered from a supplier: about 5.3 days to the return visit. No message records that a part has arrived.
 
 ### B. The calendar is upside down
@@ -69,6 +70,7 @@ flowchart TD
 | 9 | Customers chasing for news | 11,600 calls last year | Time | High |
 | 10 | Lyon charges contract customers | about €25k a year to refund; 421 disputes in two years | Result, trust | High |
 | 11 | Missed manufacturer warranties | about €16k a year | Result | Medium |
+| 12 | Shared technician initials in Lyon | unknown | Data quality | High |
 
 ### 1. Late invoices and no reminders
 **How:** customers owe €1.9M past the due date. Measured on the ledgers, payment takes about 68 days of sales, not the 50 quoted by the CFO. Schools, hospitals and company canteens pay after about 74 days.
@@ -85,6 +87,9 @@ flowchart TD
 ### 4. Repeat visits
 **How:** 69% of breakdowns are fixed first time in Paris, 68% in Lyon. Only 6% of the missing parts named in reports belong to the standard van kit.
 **Why:** the kit dates from 2019; today's missing parts are control boards, valves, pumps and compressors. In 98% of cases a different technician comes back.
+**Stock is bare too:** 76% of part references are at zero in the Paris warehouse and 97% in Lyon.
+**Quick win:** about €9k of well-chosen parts, mostly water valves, could avoid up to 450 return visits a year, about 11% of those caused by a missing part. This fits under the €10k limit.
+**Skills:** junior technicians leave 9.6% of breakdowns unresolved, against 2.3% for seniors.
 
 ### 5. Contracts that lapse in silence
 **How:** 44% of contracts needing a signature were not renewed. 61% of those that lapsed have no renewal email. Many of these customers still call us, and now pay per visit, which offsets part of the loss.
@@ -109,6 +114,10 @@ flowchart TD
 ### 10 and 11. Wrong charges and missed warranties
 **How:** 328 of 612 Lyon invoices checked on contract machines charge more than the contract allows. 142 warranty claims were never filed in time.
 **Why:** the contract and installation date are not in front of the person who needs them.
+
+### 12. Two pairs of Lyon technicians share the same initials
+**How:** 22% of Lyon visits are signed DDE or LMA, and each code covers two people. One LMA repairs refrigeration, the other kitchens.
+**Why it matters:** nobody can say who did the job, whose van the part came from, or who to send back. Cost unknown; using the employee number costs nothing.
 
 ## What people say, and what the data shows
 
