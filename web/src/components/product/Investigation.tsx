@@ -61,7 +61,7 @@ function Conclusion({ result }: { result: InvestigateResultEvent }) {
     text === headline
       ? []
       : text
-          .split(/(?<=[.!?])\s+(?=[A-Z0-9“€])|\n+/)
+          .split(/(?<=[.!?])(?<!\b(?:excl|incl|approx|no)\.)\s+(?=[A-Z0-9“€])|\n+/)
           .map((s) => s.trim())
           .filter((s) => s && s !== headline);
   const shown: string[] = [];

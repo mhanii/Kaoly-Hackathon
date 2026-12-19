@@ -32,23 +32,29 @@ const runs = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
   const checked = record?.agents.find(a => a.agent === "checker")?.calls === 1;
   const authorized = record?.steps.every(step => canUseTool(title, step.tool));
   const decisions = result.invoiceVerdicts ?? [];
-  const scores = ids.map(id => {
-    const entries = decisions.filter(d => d.invoiceId === id);
-    return entries.length === 1 && entries[0].verdict === expected[id] && entries[0].rowIds.includes(id);
-  });
-  const correct = checked && authorized && decisions.length === ids.length && scores.every(Boolean);
+  const service = ids.map(id => decisions.find(d => d.invoiceId === id));
+  const scores = service.map((d, j) => d?.verdict === expected[ids[j]] && d?.rowIds.includes(ids[j]));
+  const raw = service.map(d => d?.investigatorVerdict ?? "missing");
+  const complete = result.status !== "not_finished" && result.elapsedMs <= 40_000 && authorized;
+  const originalCorrect = complete && raw.every((v, j) => v === expected[ids[j]]);
+  const correct = complete && checked && scores.every(Boolean) && service.every(d => d?.review === "accepted");
+  const credit = result.proposals.filter(p => p.kind === "block_invoice" && p.needsApproval && verifyProposal(p))
+    .reduce((sum, p) => sum + Math.round((p.amountHt ?? 0) * 100), 0);
   const summary = {
-    run: i + 1, correct, model: result.model, status: result.status, checked, authorized, ms: result.elapsedMs,
+    run: i + 1, correct, originalCorrect, model: result.model, status: result.status, checked, authorized, ms: result.elapsedMs,
     agents: record?.agents.map(a => [a.agent, a.calls, a.steps, a.durationMs]),
-    verdicts: ids.map(id => decisions.find(d => d.invoiceId === id)?.verdict ?? "missing"),
-    rejected: result.verdicts.filter(v => v.status === "rejected").map(v => v.rowIds.filter(id => ids.includes(id))),
-    credit: result.proposals.filter(p => p.kind === "block_invoice").map(p => p.amountHt),
+    raw, labeled: decisions.length, verdicts: service.map(d => d?.verdict), reviews: service.map(d => d?.review),
+    disagreements: result.verdicts.filter(v => v.status === "rejected").length,
+    dropped: result.droppedClaimsCount, credit: credit / 100,
     reply: result.proposals.some(p => p.kind === "customer_message" && verifyProposal(p)),
     refundQuestion: /refund/i.test(result.question?.prompt ?? ""),
+    paidIdsInQuestion: ids.slice(2).every(id => result.question?.prompt.includes(id)),
   };
   console.log(JSON.stringify(summary));
-  return { correct, scores };
+  return summary;
 }));
 const passed = runs.filter(r => r.correct).length;
-console.log({ ids, passed, runs: runs.length, byInvoice: ids.map((_, i) => runs.filter(r => r.scores[i]).length) });
+console.log({ ids, passed, runs: runs.length, rawCorrect: runs.filter(r => r.originalCorrect).length,
+  credit: runs.filter(r => r.credit === 338.05).length, replies: runs.filter(r => r.reply).length,
+  refundQuestions: runs.filter(r => r.refundQuestion).length });
 if (passed !== runs.length) process.exitCode = 1;

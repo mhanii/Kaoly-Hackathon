@@ -37,8 +37,10 @@ test("validateClaims drops ungrounded or empty claims", () => {
     ],
     returned,
   );
-  assert.equal(res.claims.length, 1);
-  assert.equal(res.dropped, 2);
+  assert.equal(res.claims.length, 2);
+  assert.deepEqual(res.claims[1].rowIds, ["LY26-5536"]);
+  assert.ok(res.incomplete.has(res.claims[1].id));
+  assert.equal(res.dropped, 1);
 });
 
 test("Gate refuses ungrounded rowIds, invented misuse exclusions, and unknown {{variables}}", () => {

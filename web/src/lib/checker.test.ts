@@ -53,7 +53,7 @@ test("English replies contain only locally supplied variable values", () => {
   }
 });
 
-test("the reply cites only the accepted plan even when the call and cancellation are disputed", () => {
+test("a disputed plan still yields signed drafts requiring human approval", () => {
   const plan = "PLAN-2026-0087";
   const job = "LY26-5536";
   const rows = new Map([
@@ -64,16 +64,16 @@ test("the reply cites only the accepted plan even when the call and cancellation
     action: "customer_message", targetIds: [plan], rowIds: [plan, job], reason: "Already cancelled",
   };
   const result = gateReviewed(plan, [action, { ...action, action: "cancel_visit" }], rows,
-    [{ ...claim, text: "Visit planned", rowIds: [plan] }], [
+    [
       { agent: "checker", claimId: "one", status: "accepted", reason: "Scheduled", rowIds: [plan] },
       { agent: "checker", claimId: "two", status: "rejected", reason: "No confirmation", rowIds: [plan, job] },
     ], newRun(), defaults);
-  assert.deepEqual(result.refused.map(r => r.action), ["cancel_visit"]);
-  assert.deepEqual(result.proposals.map(p => p.kind), ["customer_message"]);
-  assert.deepEqual(result.proposals[0].evidence.map(e => e.rowId), [plan]);
-  assert.match(result.proposals[0].message!, /confirm by phone/);
-  assert.doesNotMatch(result.proposals[0].why, /Already cancelled/);
-  assert.ok(verifyProposal(result.proposals[0]));
+  assert.deepEqual(result.refused, []);
+  assert.deepEqual(result.proposals.map(p => p.kind), ["cancel_visit", "customer_message"]);
+  assert.deepEqual(result.proposals[1].evidence.map(e => e.rowId), [plan]);
+  assert.match(result.proposals[1].message!, /confirm by phone/);
+  assert.doesNotMatch(result.proposals[1].why, /Already cancelled/);
+  assert.ok(result.proposals.every(p => p.needsApproval && verifyProposal(p)));
 });
 
 test("email replies use the checked invoice, never missing rows, foreign targets or unchecked values", () => {
@@ -87,7 +87,7 @@ test("email replies use the checked invoice, never missing rows, foreign targets
   };
   const result = gateReviewed(email, [action, { ...action, clientRef: "CLI-foreign" },
     { ...action, invoiceId: "unknown" }, { ...action, rowIds: [invoice, "missing"] }], rows,
-    [{ ...claim, rowIds: [invoice] }], [
+    [
       { agent: "checker", claimId: "one", status: "accepted", reason: "Invoice found", rowIds: [invoice] },
     ], newRun(), defaults);
   assert.equal(result.refused.length, 3);
@@ -105,7 +105,9 @@ test("accountant invoice decisions need their own checked evidence, even when an
   const invoice = "LY-F2026-03811", paid = "LY-F2025-01279";
   const submitted = {
     status: "complete", verdictStatus: "proven", verdict: "overcharged_multi", contradiction: true,
-    headline: "Billing review", story: "All invoices are incorrect.", claims: [], actions: [],
+    headline: "Billing review", story: "All invoices are incorrect.", claims: [],
+    actions: [{ action: "block_invoice", targetIds: [invoice, "LY-F2026-04205"], reason: "Review both",
+      rowIds: [invoice, "LY-F2026-04205"] }],
     invoiceVerdicts: [
       { invoiceId: invoice, verdict: "proven_wrong", reason: "Unpaid invoice.", rowIds: [invoice] },
       { invoiceId: paid, verdict: "correct", reason: "No payment.", rowIds: [paid] },
@@ -119,6 +121,7 @@ test("accountant invoice decisions need their own checked evidence, even when an
     { name: "submit_result", args: { verdicts: [
       { claimId: "claim-2", verdict: "reject", reason: "Payment recorded." },
       { claimId: "claim-1", verdict: "accept", reason: "Payment pending." },
+      { claimId: "claim-4", verdict: "accept", reason: "Invoice found." },
     ] } },
   ];
   t.mock.method(globalThis, "fetch", async () => {
@@ -131,9 +134,21 @@ test("accountant invoice decisions need their own checked evidence, even when an
     });
   });
   const result = await runInvestigation({ caseId: "M033418", title: "accountant" });
-  assert.deepEqual(result.invoiceVerdicts, submitted.invoiceVerdicts.slice(0, 1));
-  assert.equal(result.droppedClaimsCount, 3);
-  assert.equal(result.verdictStatus, "not_proven");
+  const byId = new Map(result.invoiceVerdicts?.map(v => [v.invoiceId, v]));
+  assert.equal(byId.size, 6);
+  assert.equal(byId.get(invoice)?.verdict, "proven_wrong");
+  assert.equal(byId.get(paid)?.verdict, "ask_human");
+  assert.equal(byId.get(paid)?.investigatorVerdict, "correct");
+  assert.match(byId.get(paid)!.reason, /Checker disagrees: Payment recorded/);
+  assert.equal(byId.get("LY-F2025-03662")?.review, "missing");
+  assert.equal(byId.get("LY-F2026-04205")?.review, "unchecked");
+  assert.ok([...byId.values()].every(v => v.invoiceId === invoice || v.verdict === "ask_human"));
+  assert.equal(result.droppedClaimsCount, 1);
+  assert.equal(result.verdictStatus, "ask_human");
+  assert.ok(result.question);
+  assert.equal(result.proposals[0].amountHt, 338.05);
+  assert.ok(result.proposals[0].needsApproval && verifyProposal(result.proposals[0]));
+  assert.equal(result.budget.maxMs, 40_000);
   assert.equal(calls.length, 0);
 });
 
@@ -186,23 +201,21 @@ for (const scenario of ["accepted", "rejected", "invalid verdict", "bad coverage
     assert.doesNotMatch(JSON.stringify(requests[2]), /Private investigator|Bad draft/);
     assert.equal(result.tokens.total, (requests.length - Number(scenario === "model failure")) * 400);
     assert.equal(requests.length, 3);
-    if (scenario === "accepted" || scenario === "shared row") {
-      assert.deepEqual(events, ["read-1", "accepted", ...(scenario === "shared row" ? ["rejected"] : []), "draft"]);
-      assert.equal(result.claims.length, 1);
-      assert.doesNotMatch(result.story, /refunded/);
-      assert.equal(result.proposals.length, 1);
-      assert.ok(verifyProposal(result.proposals[0]));
-      assert.match(result.proposals[0].message!, /^Hello /);
-      assert.equal(result.draftTemplates[0].template, replyTemplate("invoice"));
-      assert.deepEqual(Object.keys(result.draftTemplates[0].values).sort(), ["company.name", "contact.name", "invoice.number"]);
-    } else {
-      assert.deepEqual(result.proposals, []);
-      assert.deepEqual(result.draftTemplates, []);
-      if (scenario === "rejected") {
-        assert.deepEqual(events, ["read-1", "rejected", "refused"]);
-        assert.equal(result.claims.length, 0);
-        assert.doesNotMatch(result.story, /Private investigator/);
-      } else assert.equal(result.status, "not_finished");
+    const expected = scenario === "shared row" ? ["accepted", "rejected"]
+      : [scenario === "accepted" || scenario === "rejected" ? scenario : "recheck"];
+    assert.deepEqual(events, ["read-1", ...expected, "draft"]);
+    assert.equal(result.claims.length, expected.length);
+    assert.equal(result.droppedClaimsCount, 0);
+    assert.equal(result.proposals.length, 1);
+    assert.ok(result.proposals[0].needsApproval && verifyProposal(result.proposals[0]));
+    assert.match(result.proposals[0].message!, /^Hello /);
+    assert.equal(result.draftTemplates[0].template, replyTemplate("invoice"));
+    assert.deepEqual(Object.keys(result.draftTemplates[0].values).sort(), ["company.name", "contact.name", "invoice.number"]);
+    if (scenario !== "accepted") {
+      assert.equal(result.status, "ask_human");
+      assert.ok(result.question);
+      assert.match(result.claims.at(-1)!.text, expected.includes("rejected") ? /Checker disagrees:/ : /Checker unavailable/);
+      assert.doesNotMatch(result.story, /Private investigator/);
     }
   });
 }
