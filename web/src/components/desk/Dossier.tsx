@@ -97,7 +97,23 @@ function Review({ p, entry }: { p: Proposal; entry?: AuditEntry }) {
           </Link>
         </div>
         <h4>{proposalTitle(p, lang)}</h4>
-        <p>{entry.summary}</p>
+        <small>
+          {entry.actor} · {new Date(entry.at).toLocaleString(lang)}
+        </small>
+        {ok && p.kind === "cancel_visit" && (
+          <p>
+            {t(
+              "Retour retiré du planning.",
+              "Return visit removed from the schedule.",
+            )}
+          </p>
+        )}
+        {ok && p.message && (
+          <>
+            <p>{t("Message prêt à envoyer", "Message ready to send")}</p>
+            <blockquote>{p.message}</blockquote>
+          </>
+        )}
         <details>
           <summary>
             <ChevronRight size={16} />
@@ -181,12 +197,10 @@ export default function Dossier({
     { journal, events, proposals, removedJobs, notes } = useSession();
   const { job, id } = thread;
   const items = [...thread.events, ...(events[id] ?? [])];
+  const priority = (p: Proposal) =>
+    p.kind === "draft_quote" ? 2 : p.kind === "block_invoice" ? 1 : 0;
   const live = [...(proposals[id] ?? [])].sort(
-    (a, b) =>
-      Number(b.kind === "block_invoice") +
-      2 * Number(b.kind === "draft_quote") -
-      Number(a.kind === "block_invoice") -
-      2 * Number(a.kind === "draft_quote"),
+    (a, b) => priority(b) - priority(a),
   );
   const choices = [
     ...new Map([...live, ...initial].map((p) => [p.id, p])).values(),
@@ -248,7 +262,11 @@ export default function Dossier({
                   <div className="node">
                     <Icon size={18} />
                   </div>
-                  <details open={e.kind === "note" || e.kind === "decision"}>
+                  <details
+                    open={
+                      e.kind === "note" || (e.kind === "decision" && !!e.detail)
+                    }
+                  >
                     <summary>
                       <span>
                         <span className="micro">
@@ -279,7 +297,9 @@ export default function Dossier({
                         )}
                       </div>
                     )}
-                    {!e.detail && !e.evidence && <p>{e.at}</p>}
+                    {!e.detail && !e.evidence && (
+                      <p>{new Date(iso).toLocaleString(lang)}</p>
+                    )}
                   </details>
                 </li>
               );
@@ -294,6 +314,14 @@ export default function Dossier({
               <div>
                 <h4>{t("Dernière note", "Latest note")}</h4>
                 <p>{notes[id].transcript}</p>
+                <small>
+                  {notes[id].readBy === "ai"
+                    ? t("Lue par l’IA", "Read by AI")
+                    : t(
+                        "Lecture par règles, IA indisponible",
+                        "Read by rules, AI unavailable",
+                      )}
+                </small>
                 {notes[id].facts.missing.map((q, i) => (
                   <strong key={i}>{q}</strong>
                 ))}
