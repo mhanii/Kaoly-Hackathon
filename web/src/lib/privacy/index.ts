@@ -8,7 +8,7 @@ export type MaskResult = { text: string; masked: number; kinds: Partial<Record<T
 /** For the UI: what the AI saw next to what the human sees, plus counts. */
 export type PrivacyView = { seen: string; shown: string; masked: number; kinds: Partial<Record<TokenKind, number>>; note: string };
 
-import * as impl from "./engine";
+import * as impl from "./engine.ts";
 
 /** Start a run (one investigation or one conversation). */
 export const newRun = (): Run => impl.newRun();
@@ -26,3 +26,4 @@ export const view = (real: string, run: Run): PrivacyView => impl.view(real, run
 export const throughGateway = (prompt: string, run: Run, send: (maskedPrompt: string) => Promise<string>): Promise<{ answer: string; answerMasked: string; masked: number }> => impl.throughGateway(prompt, run, send);
 /** True if this phone number or email belongs to a contact in the Brévane data (can never be messaged). */
 export const isBlockedContact = (value: string): boolean => impl.isBlockedContact(value);
+export { exchanges, knownLoaded } from "./engine.ts";
