@@ -247,6 +247,22 @@
       );
     }
   }
+  // Seekable, rather than a mutable particle simulation: the walkthrough
+  // can jump directly to any point in the leap. Paint behind the horse.
+  function burst(ctx, ms, x0, y0, side) {
+    const unit = side / N;
+    for (let i = 0; i < 32; i++) {
+      const t = clamp((ms - 150 - (i % 5) * 16) / 560);
+      if (!t || t === 1) continue;
+      const angle = i * 2.4;
+      const radius = 5 + (1 - (1 - t) ** 3) * (14 + ((i * 7) % 10));
+      const x = 28 + radius * Math.cos(angle);
+      const y = 24 + radius * Math.sin(angle) * 0.85 + 10 * t * t;
+      const size = Math.round(unit * (i % 3 ? 1.1 : 1.8) * (1 - t * t));
+      ctx.fillStyle = colors[2 + (i % 4)];
+      ctx.fillRect(x0 + Math.round(x * unit), y0 + Math.round(y * unit), size, size);
+    }
+  }
   function draw(canvas, state = "idle", ms = 0) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -278,6 +294,7 @@
     for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
     const rim = Math.round((side / size) * 0.3);
     if (state === "thinking" && side >= 56) ground(ctx, ms, x0, y0, side);
+    if (state === "approved" && side >= 56) burst(ctx, ms, x0, y0, side);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
       const col = i % size, row = Math.floor(i / size);
