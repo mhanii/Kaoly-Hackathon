@@ -46,6 +46,18 @@ test("Existing explicit rule syntax remains deterministic and backwards-compatib
   assert.deepEqual(result.reading, { kind: "change", change: { key: "approvalLimit", value: 4000 } });
 });
 
+test("A valid model proposal may include an explanatory message", async t => {
+  setup(t);
+  t.mock.method(globalThis, "fetch", async () => reply({
+    kind: "change",
+    change: { key: "approvalLimit", value: 5000 },
+    message: "Invoices above five thousand euros need CFO review.",
+  }));
+  assert.deepEqual((await readBrainChange("Set the CFO invoice threshold to €5k", defaults)).reading, {
+    kind: "change", change: { key: "approvalLimit", value: 5000 },
+  });
+});
+
 test("Locked terms and instruction refusals never reach the model", async t => {
   setup(t);
   let calls = 0;
