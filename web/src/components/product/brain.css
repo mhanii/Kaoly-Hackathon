@@ -5,8 +5,7 @@
 .b-brain .p-heading {
   margin-bottom: 0;
 }
-.b-brain h1,
-.q-desk h1 {
+.b-brain h1 {
   font-size: clamp(44px, 6vw, 92px);
   font-weight: 445;
   letter-spacing: -0.068em;
@@ -390,8 +389,6 @@
 .b-flow strong {
   font-size: clamp(16px, 1.5vw, 20px);
   letter-spacing: -0.03em;
-}
-.b-flow strong {
   color: var(--muted);
 }
 .b-flow strong:last-child,
