@@ -145,3 +145,23 @@ test("production without the names list: model calls are refused, nothing is sen
   const out = execFileSync(process.execPath, ["--experimental-strip-types", "-e", code], { cwd: tmpdir(), env: { ...process.env, PRIVACY_KNOWN: "", PRIVACY_REQUIRE: "1" }, encoding: "utf8" });
   assert.match(out, /refused PrivacyUnavailable sent=false ready=false/);
 });
+
+// 10 FRESH hard sentences, written before the improvements and reported separately (not used to tune the first 30).
+const FRESH: C[] = [
+  { t: "Fleury a rappelé deux fois, il veut un avoir de 289,20 €.", secret: ["Fleury"], keep: ["289,20"] },
+  { t: "Dites à Mme Meunier que la pièce COMP-KAL-114 arrive mardi.", secret: ["Meunier"], keep: ["COMP-KAL-114"] },
+  { t: "Contactez Jean-Luc Bourgeois au 07 11 22 33 44 pour le contrat CT-LY-1444.", secret: ["Jean-Luc Bourgeois", "07 11 22 33 44"], keep: ["CT-LY-1444"] },
+  { t: "RIB début : FR76 3000 4000 05, la suite suivra.", secret: ["FR76 3000 4000 05"] },
+  { t: "Le gérant, M. Le Roux, est parti en congé jusqu'au 4 janvier.", secret: ["Le Roux"], keep: ["4 janvier"] },
+  { t: "Facture pour la boulangerie de Marie-Claire Vincent, 12 rue des Lilas.", secret: ["Marie-Claire Vincent", "12 rue des Lilas"] },
+  { t: "Mail de <bourgeois.adrien|exemple-test.fr> reçu le 1 décembre à 09:29.", secret: ["<bourgeois.adrien|exemple-test.fr>"], keep: ["09:29"] },
+  { t: "SIRET : 852 123 456 00012, facture LY-F2026-04205 de 155,00 € HT.", secret: ["852 123 456 00012"], keep: ["LY-F2026-04205", "155,00"] },
+  { t: "Écrire à Joly ou à Laurent Philippe pour confirmer le rendez-vous.", secret: ["Joly", "Laurent Philippe"] },
+  { t: "Livraison : 69800 Saint-Priest, à l'attention de Stéphane Paris.", secret: ["69800 Saint-Priest", "Stéphane Paris"] },
+];
+test("10 fresh hard sentences: recall reported separately", () => {
+  let n = 0, c = 0; const miss: string[] = [];
+  for (const k of FRESH) { const t = mask(fx(k.t), newRun()).text; for (const s of k.secret) { n++; if (!t.includes(fx(s))) c++; else miss.push(`${fx(s)} <- ${t}`); } for (const q of k.keep ?? []) assert.ok(t.includes(q), "lost " + q); }
+  console.log(`FRESH RECALL ${c}/${n} = ${(100 * c / n).toFixed(0)}%` + (miss.length ? "\n  MISSES:\n  " + miss.join("\n  ") : ""));
+  assert.ok(c / n >= 0.8);
+});

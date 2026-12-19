@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MaskResult, Replacement, PrivacyView, Run, TokenKind } from "./index.ts";
 
-type Known = { clients: string[]; persons: string[]; firstNames: string[]; blockedEmails: string[]; blockedPhones: string[] };
+type Known = { surnames?: string[]; clients: string[]; persons: string[]; firstNames: string[]; blockedEmails: string[]; blockedPhones: string[] };
 type State = { map: Map<string, string>; real: Map<string, string>; counts: Record<string, number>; exchanges: { seen: string; shown: string; masked: number; at: number }[]; at: number };
 
 const G = globalThis as unknown as { __privRuns?: Map<string, State>; __privKnown?: Compiled };
@@ -24,11 +24,11 @@ export const fold = (s: string): string => {
 const isWordCh = (c: string | undefined) => !!c && /[\p{L}\p{N}_]/u.test(c);
 
 /* ---------- known data (git-ignored web/.private/known.json) ---------- */
-type Compiled = { names: Map<string, TokenKind>; re: RegExp | null; first: Set<string>; blockE: Set<string>; blockP: Set<string>; loaded: boolean };
+type Compiled = { sur: Set<string>; reSur: RegExp | null; names: Map<string, TokenKind>; re: RegExp | null; first: Set<string>; blockE: Set<string>; blockP: Set<string>; loaded: boolean };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function loadKnown(): Compiled {
   if (G.__privKnown) return G.__privKnown;
-  const c: Compiled = { names: new Map(), re: null, first: new Set(), blockE: new Set(), blockP: new Set(), loaded: false };
+  const c: Compiled = { sur: new Set(), reSur: null, names: new Map(), re: null, first: new Set(), blockE: new Set(), blockP: new Set(), loaded: false };
   const file = [process.env.PRIVACY_KNOWN, join(process.cwd(), ".private", "known.json"), join(process.cwd(), "web", ".private", "known.json")].find((f) => f && existsSync(f));
   if (file) {
     const k = JSON.parse(readFileSync(file, "utf8")) as Known;
@@ -40,6 +40,8 @@ function loadKnown(): Compiled {
       c.names.set(fold(`${parts.slice(1).join(" ")} ${parts[0]}`), "PERSON"); // reversed order
     }
     for (const f of k.firstNames) c.first.add(fold(f));
+    for (const n of k.surnames ?? []) c.sur.add(fold(n));
+    if (c.sur.size) c.reSur = new RegExp([...c.sur].sort((a, b) => b.length - a.length).map(esc).join("|"), "g");
     for (const e of k.blockedEmails) c.blockE.add(e);
     for (const p of k.blockedPhones) c.blockP.add(p);
     const keys = [...c.names.keys()].sort((a, b) => b.length - a.length).map(esc);
@@ -75,6 +77,7 @@ function token(s: State, kind: TokenKind, original: string): string {
 type Span = { a: number; b: number; kind: TokenKind; pr: number };
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[A-Za-z]{2,}/gu;
 const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g;
+const IBAN_PART = /\b(?:FR|DE|BE|ES|IT|CH|LU|GB|NL|PT|MC)\d{2}(?:[ ]?\d{4}){2,}(?:[ ]?\d{1,4})?(?!\d)/g;
 const SIRET = /(?<![\d])\d{3}[ .]?\d{3}[ .]?\d{3}[ .]?\d{5}(?![\d])/g;
 const PHONE = /(?<![\w.])(?:\+33[ .]?|0033[ .]?|0)[1-9](?:[ .\-]?\d{2}){4}(?![\d])/g;
 const STREET = ["rue", "avenue", "av.", "boulevard", "bd", "chemin", "place", "cours", "impasse", "allée", "allee", "quai", "route", "passage", "square", "zone industrielle", "zi"].map((w) => w.replace(/^./, (c) => `[${c}${c.toUpperCase()}]`).replace(/\./g, "\\.")).join("|");
@@ -94,6 +97,7 @@ function detect(text: string): Span[] {
   const f = fold(text);
   for (const m of text.matchAll(EMAIL)) add(m.index!, m.index! + m[0].length, "EMAIL", 9);
   for (const m of text.matchAll(IBAN)) { if (/\d{2}/.test(m[0]) && m[0].replace(/\s/g, "").length >= 14) add(m.index!, m.index! + m[0].length, "IBAN", 9); }
+  for (const m of text.matchAll(IBAN_PART)) add(m.index!, m.index! + m[0].length, "IBAN", 9);
   for (const m of text.matchAll(SIRET)) add(m.index!, m.index! + m[0].length, "SIRET", 8);
   for (const m of text.matchAll(PHONE)) add(m.index!, m.index! + m[0].length, "PHONE", 7);
   for (const m of text.matchAll(ADDRESS)) add(m.index!, m.index! + m[0].length, "ADDRESS", 6);
@@ -104,6 +108,14 @@ function detect(text: string): Span[] {
       const a = m.index!, b = a + m[0].length;
       if (isWordCh(f[a - 1]) || isWordCh(f[b])) continue;
       add(a, b, known.names.get(m[0])!, 5);
+    }
+  }
+  if (known.reSur) {
+    for (const m of f.matchAll(known.reSur)) {
+      const a = m.index!, b = a + m[0].length;
+      if (isWordCh(f[a - 1]) || isWordCh(f[b]) || f[a - 1] === "-" || f[b] === "-") continue;
+      if (/^\p{Ll}/u.test(text[a]!) && !/^\p{Lu}/u.test(text[a]!)) continue; // a bare surname must be capitalised in the text
+      add(a, b, "PERSON", 1);
     }
   }
   for (const re of [CIVIL, INTRO, SIGN, GREET]) {
@@ -117,7 +129,9 @@ function detect(text: string): Span[] {
   if (known.first.size) {
     for (const m of text.matchAll(/(?<![\p{L}'’\-])([\p{Lu}][\p{L}'’\-]+)[ ]+([\p{Lu}][\p{L}'’\-]+)(?![\p{L}'’\-])/gu)) {
       const a = fold(m[1]!), b = fold(m[2]!);
-      if (known.first.has(a) && !STOP.has(b) || known.first.has(b) && !STOP.has(a)) add(m.index!, m.index! + m[0].length, "PERSON", 2);
+      const firstish = (x: string) => known.first.has(x) || (x.includes("-") && x.split("-").some((y) => known.first.has(y)));
+      const hyph = (x: string) => x.includes("-");
+      if (firstish(a) && !STOP.has(b) || firstish(b) && !STOP.has(a) || (hyph(a) && known.sur.has(b)) || (hyph(b) && known.sur.has(a))) add(m.index!, m.index! + m[0].length, "PERSON", 2);
     }
   }
   // resolve overlaps: higher priority first, then longer

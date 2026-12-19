@@ -32,10 +32,22 @@ for de, a in q("select de,a from courriels"):
 for p in list(persons):
     parts = p.split()
     if len(parts) >= 2 and len(parts[0]) >= 3: firsts.add(parts[0])
+# Bare surnames: skip any surname that is also an everyday word (seen lowercase 3+ times in the free text).
+import collections
+words = collections.Counter()
+for (txt,) in q("select coalesce(corps,'')||' '||coalesce(objet,'') from courriels"): words.update(re.findall(r"[a-zà-ÿ'-]{4,}", txt))
+for (txt,) in q("select coalesce(texte,'') from teams"): words.update(re.findall(r"[a-zà-ÿ'-]{4,}", txt))
+for (txt,) in q("select coalesce(compte_rendu,'')||' '||coalesce(rapport,'') from interventions_idf"): words.update(re.findall(r"[a-zà-ÿ'-]{4,}", txt))
+surnames = set()
+for p in persons:
+    parts = p.split()
+    if len(parts) >= 2:
+        sn = " ".join(parts[1:])
+        if len(sn) >= 4 and words[sn.lower()] < 3: surnames.add(sn)
 digits = lambda s: re.sub(r"\D", "", s)
 norm_phone = lambda s: ("0" + digits(s)[-9:]) if len(digits(s)) >= 9 else digits(s)
 out = {
-    "clients": sorted(clients), "persons": sorted(persons), "firstNames": sorted(firsts),
+    "clients": sorted(clients), "persons": sorted(persons), "firstNames": sorted(firsts), "surnames": sorted(surnames),
     "streets": sorted(streets),
     "blockedEmails": sorted({e.lower().strip() for e in emails}),
     "blockedPhones": sorted({norm_phone(p) for p in phones if len(digits(p)) >= 9}),
