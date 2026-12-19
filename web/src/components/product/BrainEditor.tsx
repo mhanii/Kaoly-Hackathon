@@ -16,7 +16,7 @@ import { Button } from "@/components/ui";
 import Horse from "@/components/brand/Horse";
 import { recordBrain, useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
-import type { Brain, Setting, Preview, Guidance } from "@/lib/brain";
+import type { Brain, Change, Setting, Preview, Guidance } from "@/lib/brain";
 import { Agent, useProduct, useRuleRefresh } from "./common";
 import BrainCore from "./BrainCore";
 import "./BrainQueue.css";
@@ -58,7 +58,19 @@ function useLabels() {
         return v + " accounting";
     }
   }
-  return { label, value };
+  function sentence(change: Change) {
+    switch (change.key) {
+      case "lyonDisputes":
+        return `Send Lyon disputes to ${change.value} accounting.`;
+      case "approvalLimit":
+        return `Invoices above ${eur(change.value)} go to the CFO.`;
+      case "reminderDays":
+        return `Review reminders after ${change.value} ${change.value === 1 ? "day" : "days"}.`;
+      case "renewalDays":
+        return `Review renewals ${value(change.key, change.value)}.`;
+    }
+  }
+  return { label, value, sentence };
 }
 function Transfers({
   preview,
@@ -198,7 +210,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const coverage = journal.findLast((e) => e.ruleId === "B-coverage");
   useRuleRefresh();
   const { date, time, owner, router } = useProduct();
-  const { label, value } = useLabels();
+  const { label, value, sentence } = useLabels();
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -235,15 +247,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const stale = offer && offer.preview.version !== version;
   const city = s.lyonDisputes === "Paris" ? "Lyon" : "Paris";
   const limit = s.approvalLimit === 4000 ? 3000 : 4000;
-  const examples = {
-    lyonDisputes: "Send Lyon disputes to " + city + " accounting.",
-    approvalLimit: "Invoices above €" + limit + " go to the CFO.",
-    reminderDays:
-      "Review reminders after " + (s.reminderDays === 30 ? 7 : 30) + " days.",
-    renewalDays:
-      "Review renewals " +
-      (s.renewalDays === 90 ? 60 : 90) +
-      " days before expiry.",
+  const examples: Record<Setting, Change> = {
+    lyonDisputes: { key: "lyonDisputes", value: city },
+    approvalLimit: { key: "approvalLimit", value: limit },
+    reminderDays: {
+      key: "reminderDays",
+      value: s.reminderDays === 30 ? 7 : 30,
+    },
+    renewalDays: { key: "renewalDays", value: s.renewalDays === 90 ? 60 : 90 },
   };
   function edit(input: string) {
     setText(input);
@@ -254,7 +265,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
     setRestored(null);
   }
   function fill(key: Setting) {
-    edit(examples[key]);
+    edit(sentence(examples[key]));
     requestAnimationFrame(() => {
       field.current?.focus();
       field.current?.scrollIntoView({ block: "nearest" });
@@ -282,8 +293,10 @@ export default function BrainEditor({ state }: { state: Brain }) {
       if (data.entry) recordBrain(data.entry);
       if (body.action === "interpret") {
         if (data.state.version !== version) router.refresh();
-        if (data.kind === "change") setOffer(data);
-        else if (data.kind) setQuestion(data);
+        if (data.kind === "change") {
+          setText(sentence(data.preview.change));
+          setOffer(data);
+        } else if (data.kind) setQuestion(data);
       } else {
         setRevision({ base: state, result: data.state });
         edit("");
@@ -336,7 +349,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
         <Agent id="brain" />
       </header>
       {!preview && (
-        <div className="b-rules" role="group" aria-label={"Active rules"}>
+        <div className="b-rules" role="group" aria-label="Active rules">
           <BrainCore
             state={
               pending
@@ -382,8 +395,8 @@ export default function BrainEditor({ state }: { state: Brain }) {
                 maxLength={500}
                 required
                 disabled={!!pending}
-                aria-label={"Change a rule"}
-                placeholder={"What rule would you change?"}
+                aria-label="Change a rule"
+                placeholder="What rule would you change?"
                 value={text}
                 onChange={(e) => edit(e.target.value)}
                 onKeyDown={(e) => {
@@ -406,7 +419,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
                     className="p-link"
                     onClick={() => fill("lyonDisputes")}
                   >
-                    Try: {examples.lyonDisputes}
+                    Try: {sentence(examples.lyonDisputes)}
                     <ArrowUpRight size={16} />
                   </button>
                 ) : (
