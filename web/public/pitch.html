@@ -215,7 +215,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   .three #clash #rule{font-size:calc(var(--u)*5.6);top:calc(var(--u)*35)}
   .three #o1 p:not(.note){font-size:calc(var(--u)*9.4);top:calc(var(--u)*21)}
   .three #o2 h2{font-size:calc(var(--u)*13.5);top:calc(var(--u)*21)}.three #o2 p{top:calc(var(--u)*52)}
-  .three #o3 .under{bottom:calc(var(--u)*20)}.three #o2 p{top:calc(var(--u)*40)!important}.cap.afloat{font-size:calc(var(--u)*3.2);line-height:1.05}
+  .three #o3 .under{bottom:calc(var(--u)*20)}.three #o2 p{top:calc(var(--u)*40)!important}.cap.afloat{font-size:calc(var(--u)*3.1);line-height:1}
   .three #today.has .line{font-size:calc(var(--u)*7);top:calc(var(--u)*13)}
   .three #o3 h2{font-size:calc(var(--u)*12);top:calc(var(--u)*21)}
   .three #end .line{font-size:calc(var(--u)*12.6);top:calc(var(--u)*21)}
@@ -747,7 +747,7 @@ function paint3(now){
   shelf.forEach((item,i)=>{
     const o=near?phase(t,TODAY-.06,TODAY)*(1-phase(t,TODAY+.02,TODAY+.12)):0,c=item.cap;
     if(c.shown!==o){c.shown=o;c.style.opacity=o;c.style.visibility=o>.02?'visible':'hidden'}
-    if(o>.02){const [x,y,room]=stage.label(i);c.style.maxWidth=Math.max(room,portrait?width*.82:150)+'px';c.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'}
+    if(o>.02){const [x,y,room]=stage.label(i);c.style.maxWidth=Math.max(room,portrait?width*.82:150)+'px';c.style.transform='translate('+x+'px,'+(y+(portrait?width*.018:0))+'px) translateX(-50%)'}
     if(item.video&&!theatre.contains(item.media)){
       if(near&&item.media.paused&&!item.media.ended)item.media.play().catch(()=>{});
       else if(!near&&t<TODAY-.5||t>TODAY+.5){if(!item.media.paused)item.media.pause();if(item.media.currentTime)item.media.currentTime=0}
