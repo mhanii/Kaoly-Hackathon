@@ -137,3 +137,11 @@ test("fill: known variables, escaping, and blocking", () => {
   assert.ok(!empty.ok && empty.problems[0]!.problem === "empty");
   assert.ok(!fill("Bonjour {{contact.name", { "contact.name": "A" }).ok);
 });
+
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+test("production without the names list: model calls are refused, nothing is sent", () => {
+  const code = `import("${import.meta.dirname}/index.ts").then(async (m) => { let sent = false; try { await m.throughGateway("Appelez M. Dupont", m.newRun(), async () => { sent = true; return "x"; }); console.log("NOT REFUSED"); } catch (e) { console.log("refused", e.name, "sent=" + sent, "ready=" + m.privacyReady()); } })`;
+  const out = execFileSync(process.execPath, ["--experimental-strip-types", "-e", code], { cwd: tmpdir(), env: { ...process.env, PRIVACY_KNOWN: "", PRIVACY_REQUIRE: "1" }, encoding: "utf8" });
+  assert.match(out, /refused PrivacyUnavailable sent=false ready=false/);
+});
