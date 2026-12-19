@@ -288,7 +288,8 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
       </div>
       {prior?.paid && complaint?.date && reply?.date && (
         <section className="i-again">
-          <h3>Why “again”?</h3>
+          <h3>Why “again”? · May 2025</h3>
+          <blockquote>“We will get back to you.”</blockquote>
           <ol>
             <li>
               <time>{date(complaint.date, true)}</time>Customer disputed the
@@ -299,7 +300,7 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
               <code>{prior.id}</code>
             </li>
             <li>
-              <time>{date(reply.date, true)}</time>“We’ll get back to you”
+              <time>{date(reply.date, true)}</time>Accounting promised a reply
               <code>{reply.rowId}</code>
             </li>
           </ol>
