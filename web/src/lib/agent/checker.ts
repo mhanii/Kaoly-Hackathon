@@ -18,7 +18,7 @@ export const checkerSchema = z.strictObject({
     claimId: z.string().min(1).max(100),
     verdict: z.enum(["accept", "reject"]),
     reason: z.string().trim().min(1).max(300),
-  })).min(1).max(20),
+  })).min(1).max(32), // 12 narrative claims + 20 individual invoice decisions.
 });
 export type Verdict = z.infer<typeof checkerSchema>["verdicts"][number];
 export type ReviewContext = Pick<RunAgentOptions<unknown>, "run" | "modelConfig" | "budget">;

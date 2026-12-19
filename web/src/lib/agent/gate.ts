@@ -9,7 +9,6 @@ import {
 } from "../privacy/index.ts";
 import {
   addDays,
-  eur,
   priceVisit,
   RULES,
   stockStatus,
@@ -19,7 +18,7 @@ import {
 } from "../rules.ts";
 import { invoiceOwner, defaults, type Settings } from "../settings.ts";
 import { proposalId, signProposal } from "../sign.ts";
-import type { Agency, Evidence, Proposal } from "../types.ts";
+import type { Agency, Evidence, Line, Proposal } from "../types.ts";
 import {
   DATA,
   INVOICE_BY_ID,
@@ -33,7 +32,8 @@ import {
   type SlicePlan,
   type SliceVisit,
 } from "./data.ts";
-import { resolveCaseEntry } from "./tools.ts";
+import { enDate, eurEn, resolveCaseEntry } from "./tools.ts";
+import { replyTemplate } from "./writer.ts";
 import type {
   AgentToolRow,
   DraftTemplateBundle,
@@ -96,6 +96,29 @@ function extractParts(partsUsed: { ref: string; qty: number }[], text: string) {
   return [...map.values()];
 }
 
+function toEnglishLines(lines: Line[]): Line[] {
+  return lines.map((l) => ({
+    ...l,
+    label: l.label
+      .replace(/^Déplacement Île-de-France/, "Travel (Paris)")
+      .replace(/^Déplacement Lyon/, "Travel (Lyon)")
+      .replace(/^Déplacement /, "Travel ")
+      .replace(/^Main-d'œuvre \((\d+),(\d+) h\)/, "Labour ($1.$2 h)")
+      .replace(/^Main-d'œuvre /, "Labour "),
+    ...(l.coveredBy
+      ? {
+          coveredBy: l.coveredBy
+            .replace(/^Contrat (\w+) : client absent, rien à facturer$/, "$1 contract: customer absent, nothing billed")
+            .replace(/^Retour : déplacement jamais refacturé$/, "Return visit: travel never billed")
+            .replace(/^Contrat (\w+) : déplacement inclus$/, "$1 contract: travel included")
+            .replace(/^Contrat (\w+) : main-d'œuvre incluse$/, "$1 contract: labour included")
+            .replace(/^Contrat (\w+) : main-d'œuvre du retour non facturée$/, "$1 contract: return labour not billed")
+            .replace(/^Contrat Premium : pièces incluses$/, "Premium contract: parts included"),
+        }
+      : {}),
+  }));
+}
+
 function evidenceFromIds(rowIds: string[], returnedRows: Map<string, AgentToolRow>, fallbackQuote: string): Evidence[] {
   return rowIds.slice(0, 6).map((rowId) => {
     const r = returnedRows.get(rowId);
@@ -119,19 +142,19 @@ export function buildTemplateValues(
   const inv = invoiceId ? INVOICE_BY_ID.get(invoiceId) : (entry.invoiceId ? INVOICE_BY_ID.get(entry.invoiceId) : undefined);
   const { contract } = pickContract(refs, null);
   return {
-    "contact.name": meta?.contact ?? "Direction",
-    "customer.name": meta?.name ?? entry.clientRef ?? "Client",
+    "contact.name": !meta?.contact || meta.contact === "Direction" ? "Management" : meta.contact,
+    "customer.name": meta?.name ?? entry.clientRef ?? "Customer",
     "customer.address": meta?.address ?? meta?.city ?? "",
     "invoice.number": inv?.id ?? invoiceId ?? "",
-    "invoice.amount": inv?.totalHt !== null && inv?.totalHt !== undefined ? eur(inv.totalHt) + " HT" : "",
-    "invoice.due_date": inv?.dueDate ?? "",
-    "invoice.date": inv?.date ?? "",
+    "invoice.amount": inv?.totalHt !== null && inv?.totalHt !== undefined ? `${eurEn(inv.totalHt)} excl. VAT` : "",
+    "invoice.due_date": inv?.dueDate ? enDate(inv.dueDate) : "",
+    "invoice.date": inv?.date ? enDate(inv.date) : "",
     "contract.id": contract?.contrat_id ?? "",
     "contract.plan": contract?.formule ?? "",
-    "refund.amount": refundAmountHt !== undefined ? eur(refundAmountHt) + " HT" : "",
+    "refund.amount": refundAmountHt !== undefined ? `${eurEn(refundAmountHt)} excl. VAT` : "",
     "company.name": "Brévane Froid & Cuisine",
-    "sender.name": "Service comptable Brévane",
-    "date.today": "2026-12-01",
+    "sender.name": "Brévane Accounting Team",
+    "date.today": "1 Dec 2026",
   };
 }
 
@@ -196,7 +219,13 @@ export function applyGate(
   const ownerFor = (amount: number, isDispute: boolean) =>
     invoiceOwner(settings, amount, agency === "Vénissieux" && isDispute, branchName);
 
-  for (const act of actions) {
+  // Process financial/operational actions before customer replies so signed credit amounts populate {{refund.amount}}.
+  const orderedActions = [
+    ...actions.filter((a) => a.action !== "customer_message"),
+    ...actions.filter((a) => a.action === "customer_message"),
+  ];
+
+  for (const act of orderedActions) {
     // 1. Strict provenance check: at least 1 rowId and every rowId must exist in tool outputs.
     const rowIds = [...new Set((act.rowIds ?? []).map((r) => r.trim()).filter(Boolean))];
     const missingIds = rowIds.filter((id) => !returnedRows.has(id));
@@ -225,11 +254,14 @@ export function applyGate(
     }
 
     // 3. No invented misuse exclusion clause!
-    if (/misuse|mauvaise utilisation|exclusion/i.test(act.reason) && !/ask|question|confirm/i.test(act.reason)) {
+    if (
+      (/(?:apply|enforce|under)\s+misuse\s+exclusion|misuse\s+exclusion|mauvaise utilisation.*excl/i.test(act.reason)) &&
+      !/no\s+misuse\s+exclusion|not\s+excluded|ask|question|confirm/i.test(act.reason)
+    ) {
       refused.push({
         action: act.action,
         targetIds: act.targetIds,
-        reason: "Refused: conditions_contrats_2026.md has NO misuse exclusion clause. Ask a human instead of refusing coverage.",
+        reason: "Refused: conditions_contrats_2026.md has no misuse exclusion clause. Ask a human instead of refusing coverage.",
         rowIds,
       });
       continue;
@@ -258,13 +290,15 @@ export function applyGate(
     }
 
     if (act.action === "draft_invoice") {
-      const visitId = act.visitId ?? act.targetIds.find((id) => /^(?:LY\d{2}|INT-IDF)/.test(id));
+      const invId = act.invoiceId ?? act.targetIds.find((id) => INVOICE_BY_ID.has(id));
+      const linkedInv = invId && allowedSet.has(INVOICE_BY_ID.get(invId)?.clientRef ?? "") ? INVOICE_BY_ID.get(invId) : undefined;
+      const visitId = act.visitId ?? act.targetIds.find((id) => /^(?:LY\d{2}|INT-IDF)/.test(id)) ?? linkedInv?.visitId ?? undefined;
       const priced = visitId ? priceVisitFromSlice(visitId, refs) : null;
       if (!priced) {
         refused.push({ action: act.action, targetIds: act.targetIds, reason: `Refused: visit ${visitId ?? "?"} not found for customer.`, rowIds });
         continue;
       }
-      const existingInv = DATA.invoices.find((i) => i.visitId === priced.visitId && refs.includes(i.clientRef));
+      const existingInv = linkedInv ?? DATA.invoices.find((i) => i.visitId === priced.visitId && refs.includes(i.clientRef));
       if (existingInv) {
         // Check if existing invoice undercharged vs priced.price.totalHt
         const charged = existingInv.totalHt ?? 0;
@@ -272,31 +306,47 @@ export function applyGate(
         if (shortfall > 0.01) {
           const p = signDraft(caseId, {
             kind: "draft_invoice",
-            title: `Supplemental invoice for ${existingInv.id}: +${eur(shortfall)} HT`,
-            why: `Billed ${eur(charged)} HT, but 2026 rules give ${eur(priced.price.totalHt)} HT (omitted part/labour shortfall: ${eur(shortfall)} HT).`,
+            title: `Supplemental invoice for ${existingInv.id}: +${eurEn(shortfall)} excl. VAT`,
+            why: `Billed ${eurEn(charged)} excl. VAT, but 2026 rules give ${eurEn(priced.price.totalHt)} excl. VAT (omitted part/labour shortfall: ${eurEn(shortfall)} excl. VAT).`,
             rule: priced.contract ? RULES.invoice_block : RULES.invoice,
             evidence: ev,
             needsApproval: true,
             owner: ownerFor(shortfall, false),
-            lines: priced.price.lines,
+            lines: toEnglishLines(priced.price.lines),
             amountHt: shortfall,
           }, { supplement: existingInv.id, shortfall });
           if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
           continue;
         }
-        refused.push({ action: act.action, targetIds: act.targetIds, reason: `Refused: ${priced.visitId} is already invoiced on ${existingInv.id}.`, rowIds });
+        const overcharge = Math.round((charged - priced.price.totalHt) * 100) / 100;
+        if (overcharge > 0.01) {
+          const p = signDraft(caseId, {
+            kind: "block_invoice",
+            title: `${existingInv.paidDate ? "Refund" : "Credit"} ${existingInv.id}: ${eurEn(overcharge)} excl. VAT`,
+            why: `${act.reason} Charged ${eurEn(charged)} excl. VAT vs due ${eurEn(priced.price.totalHt)} excl. VAT.`,
+            rule: RULES.invoice_block,
+            evidence: ev,
+            needsApproval: true,
+            owner: existingInv.paidDate ? { role: "Director", name: "HQ · Marion Kone" } : ownerFor(overcharge, true),
+            lines: [{ label: `${existingInv.paidDate ? "Refund" : "Credit"} ${existingInv.id} (${priced.visitId})`, qty: 1, unitHt: overcharge, totalHt: overcharge }],
+            amountHt: overcharge,
+          }, { blockFromDraft: existingInv.id, overcharge });
+          if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
+          continue;
+        }
+        refused.push({ action: act.action, targetIds: act.targetIds, reason: `Refused: ${priced.visitId} is already invoiced accurately on ${existingInv.id}.`, rowIds });
         continue;
       }
-      const deadline = addDays(priced.visitDate, CUTOFF_DAYS);
+      const deadline = enDate(addDays(priced.visitDate, CUTOFF_DAYS));
       const p = signDraft(caseId, {
         kind: "draft_invoice",
-        title: `Draft invoice for ${priced.visitId}: ${eur(priced.price.totalHt)} HT (cutoff ${deadline})`,
-        why: `${act.reason} Computed by Gate (${priced.contract ? `${priced.contract.formule} ${priced.contract.statut}` : "out of contract"}). Cut-off: ${deadline}.`,
+        title: `Draft invoice for ${priced.visitId}: ${eurEn(priced.price.totalHt)} excl. VAT (cut-off ${deadline})`,
+        why: `${act.reason} Computed by Gate (${priced.contract ? `${priced.contract.formule} active` : "out of contract"}). Cut-off: ${deadline}.`,
         rule: priced.contract ? RULES.invoice_block : RULES.invoice,
         evidence: ev,
         needsApproval: true,
         owner: ownerFor(priced.price.totalHt, false),
-        lines: priced.price.lines,
+        lines: toEnglishLines(priced.price.lines),
         amountHt: priced.price.totalHt,
       }, { draftInv: priced.visitId, total: priced.price.totalHt });
       if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
@@ -313,9 +363,12 @@ export function applyGate(
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: no valid invoice ID for this customer.", rowIds });
         continue;
       }
-      let totalDelta = 0;
-      const lines = [];
-      const credited: string[] = [];
+      let unpaidDelta = 0;
+      const unpaidLines: Line[] = [];
+      const unpaidInvs: SliceInvoice[] = [];
+      let paidDelta = 0;
+      const paidLines: Line[] = [];
+      const paidInvs: SliceInvoice[] = [];
       for (const inv of invoices) {
         const priced = inv.visitId ? priceVisitFromSlice(inv.visitId, refs) : null;
         if (!priced || !returnedRows.has(inv.id)) {
@@ -325,26 +378,46 @@ export function applyGate(
         const due = priced.price.totalHt;
         const delta = Math.round(((inv.totalHt ?? 0) - due) * 100) / 100;
         if (delta <= 0.01) {
-          refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused credit on ${inv.id}: charged ${eur(inv.totalHt ?? 0)} HT vs due ${eur(due)} HT (not overcharged).`, rowIds });
+          refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused credit on ${inv.id}: charged ${eurEn(inv.totalHt ?? 0)} excl. VAT vs due ${eurEn(due)} excl. VAT (not overcharged).`, rowIds });
           continue;
         }
-        totalDelta = Math.round((totalDelta + delta) * 100) / 100;
-        credited.push(inv.id);
-        lines.push({ label: `Credit ${inv.id} (${inv.visitId ?? "visit"})`, qty: 1, unitHt: delta, totalHt: delta });
+        if (inv.paidDate) {
+          paidDelta = Math.round((paidDelta + delta) * 100) / 100;
+          paidInvs.push(inv);
+          paidLines.push({ label: `Refund ${inv.id} (${inv.visitId ?? "visit"})`, qty: 1, unitHt: delta, totalHt: delta });
+        } else {
+          unpaidDelta = Math.round((unpaidDelta + delta) * 100) / 100;
+          unpaidInvs.push(inv);
+          unpaidLines.push({ label: `Credit ${inv.id} (${inv.visitId ?? "visit"})`, qty: 1, unitHt: delta, totalHt: delta });
+        }
       }
-      if (totalDelta > 0.01) {
+      if (unpaidDelta > 0.01) {
         const p = signDraft(caseId, {
           kind: "block_invoice",
-          title: `Hold / credit ${credited.join(" + ")}: ${eur(totalDelta)} HT`,
+          title: `Hold / credit ${unpaidInvs.map((i) => i.id).join(" + ")}: ${eurEn(unpaidDelta)} excl. VAT`,
           why: act.reason,
           rule: RULES.invoice_block,
-          evidence: [...ev, ...credited.filter((id) => !ev.some((e) => e.rowId === id))
+          evidence: [...ev, ...unpaidInvs.map(inv => inv.id).filter((id) => !ev.some((e) => e.rowId === id))
             .flatMap((id) => evidenceFromIds([id], returnedRows, act.reason))],
           needsApproval: true,
-          owner: ownerFor(totalDelta, true),
-          lines,
-          amountHt: totalDelta,
-        }, { block: credited, totalDelta });
+          owner: ownerFor(unpaidDelta, true),
+          lines: unpaidLines,
+          amountHt: unpaidDelta,
+        }, { block: unpaidInvs.map((i) => i.id), totalDelta: unpaidDelta });
+        if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
+      }
+      if (paidDelta > 0.01) {
+        const p = signDraft(caseId, {
+          kind: "block_invoice",
+          title: `Refund approval required (${paidInvs.map((i) => i.id).join(" + ")}): ${eurEn(paidDelta)} excl. VAT`,
+          why: `${act.reason} Already paid — escalates to Director for refund approval.`,
+          rule: RULES.invoice_block,
+          evidence: ev,
+          needsApproval: true,
+          owner: { role: "Director", name: "HQ · Marion Kone" },
+          lines: paidLines,
+          amountHt: paidDelta,
+        }, { refund: paidInvs.map((i) => i.id), paidDelta });
         if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
       }
       continue;
@@ -389,7 +462,7 @@ export function applyGate(
       }
       const p = signDraft(caseId, {
         kind: "warranty_claim",
-        title: `File ${priced.equipment.marque} warranty claim: ${eur(w.amountHt)} HT`,
+        title: `File ${priced.equipment.marque} warranty claim: ${eurEn(w.amountHt)} excl. VAT`,
         why: act.reason,
         rule: RULES.warranty,
         evidence: ev,
@@ -410,23 +483,27 @@ export function applyGate(
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: invoice not found for this customer.", rowIds });
         continue;
       }
-      const values = buildTemplateValues(caseId, targetInv);
-      const message = rawTemplate || `Bonjour {{customer.name}}, suite à notre vérification, nous revenons vers vous concernant votre dossier. Bien cordialement, {{sender.name}}.`;
+      const creditHt = Math.round(proposals.filter((p) => p.kind === "block_invoice").reduce((s, p) => s + (p.amountHt ?? 0), 0) * 100) / 100;
+      const values = buildTemplateValues(caseId, targetInv, creditHt > 0 ? creditHt : undefined);
+      const message = rawTemplate || replyTemplate("general");
       if (/\p{N}|€|\beuros?\b/iu.test(message.replace(/\{\{[^{}]*\}\}/g, ""))) {
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: use {{variables}} for amounts, dates and identifiers in the reply.", rowIds });
         continue;
       }
       // Guard: strip any false "sent" claim from model text
-      if (/\b(?:virement exécuté|email envoyé|message envoyé|facture supprimée|status=sent)\b/i.test(message)) {
+      if (/\b(?:virement exécuté|email envoyé|message envoyé|facture supprimée|already sent|email sent|transfer executed|payment sent|refund sent|status=sent)\b/i.test(message)) {
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: customer message cannot claim an automated send or payment execution.", rowIds });
         continue;
       }
       const checkFill: FillResult = fill(message, values);
       if (!checkFill.ok) {
+        const problemSummary = checkFill.problems
+          .map((pr) => `{{${pr.variable}}} (${pr.problem === "empty" ? "empty value" : pr.problem === "misspelt" ? `misspelt, did you mean ${pr.hint}?` : "unknown"})`)
+          .join(", ");
         refused.push({
           action: act.action,
           targetIds: act.targetIds,
-          reason: `Template blocked by Gate fill(): ${checkFill.message} (allowed variables: ${VARIABLES.join(", ")})`,
+          reason: `Template blocked by Gate fill(): ${problemSummary} (allowed variables: ${VARIABLES.join(", ")})`,
           rowIds,
         });
         continue;

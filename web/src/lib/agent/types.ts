@@ -127,6 +127,13 @@ export type GateRefusal = {
   rowIds: string[];
 };
 
+export type InvoiceVerdict = {
+  invoiceId: string;
+  verdict: "proven_wrong" | "not_proven" | "ask_human" | "correct";
+  reason: string;
+  rowIds: string[];
+};
+
 export type InvestigatorOutput = {
   status: "complete" | "ask_human" | "not_finished";
   verdictStatus: AgentVerdictStatus;
@@ -135,6 +142,7 @@ export type InvestigatorOutput = {
   headline: string;
   story: string;
   claims: { text: string; rowIds: string[] }[];
+  invoiceVerdicts?: InvoiceVerdict[];
   actions: TypedModelAction[];
   question?: {
     id: string;
@@ -234,6 +242,7 @@ export type InvestigateResultEvent = {
   story: string;
   claims: AgentClaim[];
   droppedClaimsCount: number;
+  invoiceVerdicts?: InvoiceVerdict[];
   proposals: Proposal[];
   refused: GateRefusal[];
   verdicts: AgentVerdictEvent[];
