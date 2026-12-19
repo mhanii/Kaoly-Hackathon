@@ -11,6 +11,7 @@ import {
 import type { PlanJob, Check } from "@/lib/types";
 import { useSession } from "@/lib/store";
 import { Filter, branch, useProduct, normalize } from "./common";
+import "./BrainQueue.css";
 import "./records.css";
 
 type Visit = Pick<PlanJob, "id" | "date" | "slot" | "agency" | "kind"> & {
@@ -79,7 +80,7 @@ export default function Schedule({ visits }: { visits: Visit[] }) {
     setKind("");
   }
   return (
-    <main className="product">
+    <main className="product q-desk">
       <header className="p-heading p-between">
         <h1>
           {t("1–5 décembre", "1–5 December")}{" "}
@@ -121,7 +122,7 @@ export default function Schedule({ visits }: { visits: Visit[] }) {
                     y={Math.floor(i / 14) * 11}
                     width="7"
                     height="7"
-                    fill={v.checks.length ? "var(--orange)" : "#c4c4bf"}
+                    fill={v.checks.length ? "var(--orange)" : "var(--muted)"}
                   />
                 ))}
               </svg>

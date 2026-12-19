@@ -1,21 +1,3 @@
-.product.q-desk {
-  max-width: 1380px;
-  padding-top: clamp(26px, 4.6svh, 60px);
-  --pad: clamp(12px, 1.7vw, 24px);
-}
-.q-desk .p-heading {
-  margin-bottom: 28px;
-}
-.q-desk h1 {
-  font-size: clamp(44px, 5.4vw, 80px);
-  font-weight: 445;
-  letter-spacing: -0.065em;
-  line-height: 1.02;
-}
-.q-desk .p-filter {
-  border-radius: 32px;
-  background: transparent;
-}
 .q-desk .q-layout {
   display: block;
 }
@@ -23,8 +5,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid var(--line);
-  background: radial-gradient(#ffffff17 0.8px, transparent 1px) center / 16px
-    16px;
+  background: var(--grid);
 }
 .q-fleet a {
   display: grid;
@@ -49,6 +30,25 @@
 .q-fleet a[aria-current]::before {
   opacity: 1;
 }
+.q-field {
+  grid-column: 1/-1;
+  width: 100%;
+  height: clamp(18px, 2vw, 34px);
+  margin-top: 12px;
+  color: #827369;
+  transition: color 180ms;
+}
+.q-fleet a:is(:hover, :focus-visible, [aria-current]) .q-field {
+  color: var(--accent);
+}
+.q-fleet [aria-current] .q-field {
+  animation: reveal-cases 0.55s ease-out;
+}
+@keyframes reveal-cases {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 .q-fleet a:hover::before {
   opacity: 0.65;
 }
@@ -59,7 +59,7 @@
   width: 140%;
   max-width: none;
   fill: none;
-  stroke: #ff78276b;
+  stroke: var(--signal);
   stroke-width: 0.55;
   pointer-events: none;
   animation: q-spin 1.2s ease-out;
@@ -183,7 +183,7 @@
   transition: background 0.15s;
 }
 .q-desk .q-item:is(:hover, :focus-visible) {
-  background: #21160f;
+  background: var(--row-hover);
 }
 .q-desk .q-item:is(:hover, :focus-visible) strong,
 .q-desk .q-item:is(:hover, :focus-visible) svg {
@@ -215,9 +215,6 @@
 }
 .q-desk .q-item > span:first-child {
   overflow-wrap: anywhere;
-}
-.q-desk .fil-btn.secondary:hover {
-  background: var(--tint);
 }
 @media (min-width: 761px) {
   .q-desk .q-item {
@@ -260,13 +257,6 @@
   }
 }
 @media (max-width: 760px) {
-  .q-desk .p-heading {
-    margin-bottom: 14px;
-    gap: 14px;
-  }
-  .q-desk h1 {
-    font-size: clamp(38px, 10vw, 58px);
-  }
   .q-fleet a {
     display: flex;
     flex-direction: column;
@@ -288,7 +278,8 @@
     font-size: clamp(11px, 3vw, 14px);
     margin-top: 3px;
   }
-  .q-fleet small {
+  .q-fleet small,
+  .q-field {
     display: none;
   }
   .q-desk .q-summary {
