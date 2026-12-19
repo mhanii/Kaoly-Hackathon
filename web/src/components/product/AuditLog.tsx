@@ -18,7 +18,16 @@ const icon: Record<AuditEntry["action"], PixelIconName> = {
   proposed: "source",
 };
 function summary(e: AuditEntry, t: T) {
-  if (e.threadId === "brain") return e.summary;
+  if (e.threadId === "brain")
+    return t(
+      e.summary
+        .replace("Undo", "Annulation")
+        .replace("Lyon disputes", "Litiges de Lyon")
+        .replace("CFO approval", "Validation DAF")
+        .replace("Reminder (days)", "Relance (jours)")
+        .replace("Renewal (days)", "Renouvellement (jours)"),
+      e.summary,
+    );
   if (e.action === "read")
     return e.model ?? t("Lecture par règles", "Rules reader");
   if (e.action === "duplicate_blocked")

@@ -66,6 +66,7 @@ function Transfers({
   applied: boolean;
 }) {
   const { t, owner, eur, date } = useProduct();
+  const [expanded, setExpanded] = useState<string | null>(null);
   const routes = new Map<string, Preview["affected"]>();
   for (const row of preview.affected) {
     const key = row.from + ">" + row.to;
@@ -85,56 +86,81 @@ function Transfers({
         const n = rows.length;
         const cols = Math.min(42, Math.ceil(Math.sqrt(n * 4)));
         const height = Math.ceil(n / cols);
+        const visible = routes.size === 1 ? 2 : 1;
+        const open = expanded === key;
+        const listId =
+          "cases-" +
+          from?.replaceAll(" ", "-") +
+          "-" +
+          to?.replaceAll(" ", "-");
         return (
-          <details key={key} className="b-route">
-            <summary>
-              <span className="b-flow">
-                <strong>{owner(from)}</strong>
-                <svg viewBox="0 0 300 90" aria-hidden="true">
-                  <path
-                    d="M0 45H290M280 35l10 10-10 10"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                  {rows.map((row, i) => {
-                    const step = Math.min(11, 82 / height, 192 / cols);
-                    const x = 150 + ((i % cols) - cols / 2) * step;
-                    const y = 45 + (Math.floor(i / cols) - height / 2) * step;
-                    return (
-                      <rect
-                        key={row.id}
-                        width={step * 0.78}
-                        height={step * 0.78}
-                        x={x}
-                        y={y}
-                        style={{
-                          animationDelay:
-                            Math.round(
-                              (340 * (i % cols)) / cols + (80 * (i % 3)) / 3,
-                            ) + "ms",
-                        }}
-                      />
-                    );
-                  })}
-                </svg>
-                <strong>{owner(to)}</strong>
-              </span>
+          <div key={key} className="b-route">
+            <span className="b-flow">
+              <strong>{owner(from)}</strong>
+              <svg viewBox="0 0 300 90" aria-hidden="true">
+                <path
+                  d="M0 45H290M280 35l10 10-10 10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+                {rows.map((row, i) => {
+                  const step = Math.min(22, 82 / height, 192 / cols);
+                  const x = 150 + ((i % cols) - cols / 2) * step;
+                  const y = 45 + (Math.floor(i / cols) - height / 2) * step;
+                  return (
+                    <rect
+                      key={row.id}
+                      width={step * 0.78}
+                      height={step * 0.78}
+                      x={x}
+                      y={y}
+                      style={{
+                        animationDelay:
+                          Math.round(
+                            (340 * (i % cols)) / cols + (80 * (i % 3)) / 3,
+                          ) + "ms",
+                      }}
+                    />
+                  );
+                })}
+              </svg>
+              <strong>{owner(to)}</strong>
+            </span>
+            <div className="b-label">
               <span className="b-count">
                 {n} {n === 1 ? t("dossier", "case") : t("dossiers", "cases")}
-                <ChevronDown size={15} />
               </span>
-            </summary>
-            <div className="b-samples" tabIndex={0}>
-              {rows.map((row) => {
+              {n > visible && (
+                <button
+                  className="p-link"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  onClick={() => setExpanded(open ? null : key)}
+                >
+                  {open
+                    ? t("Réduire", "Show less")
+                    : t("Tout voir", "View all")}
+                  <ChevronDown size={15} />
+                </button>
+              )}
+            </div>
+            <div
+              className="b-samples"
+              id={listId}
+              tabIndex={open ? 0 : undefined}
+            >
+              {(open ? rows : rows.slice(0, visible)).map((row) => {
                 const active = applied ? row.to : row.from;
                 const content = (
                   <>
                     <span>
                       {row.client}
-                      <small>
-                        {date(row.date, true)} · {row.id}
-                      </small>
+                      {open && (
+                        <small>
+                          {date(row.date, true)} · {row.id}
+                        </small>
+                      )}
                     </span>
                     <span>
                       {row.amount !== null && eur(row.amount)}
@@ -155,7 +181,7 @@ function Transfers({
                 );
               })}
             </div>
-          </details>
+          </div>
         );
       })}
     </div>
@@ -400,7 +426,11 @@ export default function BrainEditor({ state }: { state: Brain }) {
                 <ArrowRight size={18} />
                 <strong>{value(key, preview.after[key])}</strong>
               </div>
-              <Transfers preview={preview} applied={applied} />
+              <Transfers
+                key={preview.version + key}
+                preview={preview}
+                applied={applied}
+              />
               {stale && (
                 <p role="alert">
                   {t(

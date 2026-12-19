@@ -29,7 +29,8 @@ function save(state:Brain,entry?:AuditEntry) {
 
 function log(state:Brain,change:Change,action:AuditEntry["action"],undone=false):AuditEntry {
   const at=new Date().toISOString();
-  const version=state.version;
+  // An approval creates a revision; a preview is against the current one.
+  const version=action==="approved" ? state.version+1 : state.version;
   const label={approvalLimit:"CFO approval (€)",reminderDays:"Reminder (days)",renewalDays:"Renewal (days)",lyonDisputes:"Lyon disputes"}[change.key];
   return {id:"B-"+sha(at+Math.random()),threadId:"brain",at,actor:action==="proposed"?"Brain keeper":"Management",
     action,ruleId:"B-"+change.key,summary:`${undone?"Undo · ":""}v${version} · ${label} · ${state.settings[change.key]} → ${change.value}`};

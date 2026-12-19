@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Check, LockKeyhole } from "lucide-react";
@@ -38,28 +38,28 @@ export default function Queue({
   const selected = q.get("group") || q.get("agent");
   const current = groups.find((g) => g.id === selected) ?? groups[0];
   const { id, cases } = current;
-  const ref = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    if (
-      ref.current &&
-      ref.current.parentElement!.scrollWidth >
-        ref.current.parentElement!.clientWidth
-    )
-      ref.current.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [id]);
+  const shortNames = {
+    dispatch: t("Retours", "Visits"),
+    quotes: t("Devis", "Quotes"),
+    billing: t("Factures", "Billing"),
+    renewals: t("Contrats", "Renewals"),
+    reminders: t("Impayés", "Overdue"),
+  };
+  const query = normalize(search);
   const rows = cases.filter(
     (c) =>
       !!decided[c.pid] === history &&
-      normalize(
-        [
-          c.client,
-          c.id,
-          c.owner,
-          owner(c.owner),
-          branch(c.agency),
-          c.agency,
-        ].join(" "),
-      ).includes(normalize(search)),
+      (!query ||
+        normalize(
+          [
+            c.client,
+            c.id,
+            c.owner,
+            owner(c.owner),
+            branch(c.agency),
+            c.agency,
+          ].join(" "),
+        ).includes(query)),
   );
   const caption = {
     dispatch: t(
@@ -119,16 +119,24 @@ export default function Queue({
               <Link
                 key={g.id}
                 href={"/queue?group=" + g.id}
-                ref={id === g.id ? ref : null}
+                prefetch={false}
+                aria-label={
+                  name(g.id) + " · " + count + t(" en attente", " pending")
+                }
                 aria-current={id === g.id ? "page" : undefined}
                 scroll={false}
-                onClick={() => {
+                onNavigate={(event) => {
+                  // All five groups are already in the snapshot. Keep the URL shareable without re-signing it.
+                  event.preventDefault();
+                  if (g.id !== id)
+                    window.history.pushState(null, "", "?group=" + g.id);
                   setLimit(25);
                   setSearch("");
                   setHistory(false);
                 }}
               >
-                <AgentMark agent={g.id} size={40} />
+                <AgentMark agent={g.id} size={40} />{" "}
+                <span className="q-short">{shortNames[g.id]}</span>
                 <span>
                   <strong>{name(g.id)}</strong>
                   <small>
@@ -149,9 +157,16 @@ export default function Queue({
               <h2>{name(id)}</h2>
               <Agent id={id} />
             </div>
-            <p>{caption}</p>
+            <p>
+              {current.amount !== null && id !== "dispatch" && (
+                <strong className="q-short">
+                  {eur(current.amount, true)} ·{" "}
+                </strong>
+              )}
+              {caption}
+            </p>
           </header>
-          {done > 0 && (
+          {(history || done > 0) && (
             <button
               className="p-link q-mode"
               onClick={() => setHistory(!history)}
@@ -237,6 +252,8 @@ export default function Queue({
                     "No matches. Clear search",
                   )}
                 </button>
+              ) : history ? (
+                t("Aucune décision.", "No decisions yet.")
               ) : (
                 t("Aucun dossier en attente.", "Nothing waiting for review.")
               )}

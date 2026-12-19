@@ -10,7 +10,8 @@ type Row = {
 };
 const data = rows as Row[];
 export const queueIds = new Set(data.map(r=>r.id));
-const money = (n:number) => n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+// Reuse the formatter across all invoice and renewal drafts in one queue.
+const money = new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format;
 const day = (s:string) => s.split("-").reverse().join("/");
 const offset = (date:string) => (Date.parse(date)-Date.UTC(2026,11,1))/86400000;
 
