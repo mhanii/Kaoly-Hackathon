@@ -8,7 +8,7 @@ import {
   type ComponentProps,
 } from "react";
 import Link from "next/link";
-import { Horse } from "@/components/brand/Horse";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Inbox,
@@ -95,7 +95,7 @@ function Header() {
     <header className="fil-head">
       <div>
         <Link href="/" className="fil-logo">
-          <Horse size={36} paused /> Le Fil
+          <Image src="/brand/wordmark.svg" unoptimized alt="Le Fil" width={91} height={24} />
         </Link>
         <nav aria-label={t("Navigation principale", "Primary navigation")}>
           {(
