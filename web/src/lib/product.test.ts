@@ -41,22 +41,25 @@ test("SSE framing survives split accents and CRLF; missing results fail closed",
 });
 
 test("a covered disputed charge opens its source history, asks once and requires signed decisions", async () => {
-  const key = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = "";
+  const keys = [
+    "GEMINI_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "MISTRAL_API_KEY",
+    "FAKE_MODEL",
+  ];
+  const prior = keys.map((k) => process.env[k]);
+  keys.forEach((k) => delete process.env[k]);
   try {
     const steps: InvestigateStepEvent[] = [];
     const result = await runInvestigation(
-      { caseId: "LY-F2026-03811" },
+      { caseId: "M033418" },
       { onStep: (step) => steps.push(step) },
     );
-    const extra: InvestigateStepEvent[] = [];
-    const review = reviewHistory(result, steps, "en", (s) => extra.push(s));
+    const review = reviewHistory(result, steps, "en");
     assert.equal(review.mode, "checklist");
     assert.ok(review.question);
     assert.equal(review.proposals.length, 0);
-    const ids = new Set(
-      [...steps, ...extra].flatMap((s) => s.rows.map((r) => r.rowId)),
-    );
+    const ids = new Set(steps.flatMap((s) => s.rows.map((r) => r.rowId)));
     for (const id of [
       "LY-F2026-03811",
       "LY-F2026-04205",
@@ -67,17 +70,19 @@ test("a covered disputed charge opens its source history, asks once and requires
       assert.ok(ids.has(id));
     for (const claim of review.claims)
       assert.ok(claim.rowIds.every((id) => ids.has(id)));
-    const approved = reviewHistory(result, steps, "fr", () => {}, 0);
+    const approved = reviewHistory(result, steps, "fr", 0);
     assert.ok(approved.question?.answered);
     assert.equal(approved.proposals.length, 3);
     assert.ok(approved.proposals.every(verifyProposal));
-    assert.equal(approved.proposals[0].amountHt, 0);
+    assert.equal(approved.proposals[0].amountHt, 338.05);
     const message = approved.proposals[2].message!;
     assert.equal(fill(message, {}).ok, false);
     assert.equal(fill("{{invoice.ammount}}", {}).ok, false);
   } finally {
-    if (key === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = key;
+    keys.forEach((k, i) => {
+      if (prior[i] === undefined) delete process.env[k];
+      else process.env[k] = prior[i];
+    });
   }
 });
 

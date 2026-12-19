@@ -84,8 +84,8 @@ function ModelView({ inputs }: { inputs: ModelInput[] }) {
           </div>
           <p>
             {t(
-              "Entrées exactes envoyées au modèle. Un nom dans du texte libre peut échapper au filtre.",
-              "Exact inputs sent to the model. Names in free text can slip through the filter.",
+              "Messages masqués envoyés au modèle. Un nom dans du texte libre peut échapper au filtre.",
+              "Masked messages sent to the model. Names in free text can slip through the filter.",
             )}
           </p>
           {inputs.map(({ seen, masked }, i) => (
@@ -246,8 +246,13 @@ function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
   );
 }
 
-type Props = { id: string; customer?: string; job?: PlanJob };
-export default function Investigation({ id, customer, job }: Props) {
+type Props = {
+  id: string;
+  customer?: string;
+  job?: PlanJob;
+  email?: { subject: string; body: string };
+};
+export default function Investigation({ id, customer, job, email }: Props) {
   const { t, lang, date } = useProduct();
   const lead = id === mail.id || id === mail.invoices[0].id;
   const [directory, setDirectory] = useState<Directory>();
@@ -268,19 +273,25 @@ export default function Investigation({ id, customer, job }: Props) {
   const received = host.messages.filter((m) => m.from === "customer").at(-1);
   const current = directory?.cases.find((c) => c.id === id);
   const sender = customer ?? current?.clientName ?? "";
-  const source = lead
-    ? mail.body
-    : job
+  const [locked, setLocked] = useState<string>();
+  const incoming = lead ? (received?.text ?? mail.body) : email?.body;
+  const source =
+    locked ??
+    incoming ??
+    (job
       ? t(job.equipment?.label ?? "", equipment(job.equipment?.label ?? "")) +
         " · " +
         job.slot
-      : (current?.title ?? "");
+      : (current?.title ?? ""));
   const busy =
     phase === "preparing" || phase === "masking" || phase === "running";
   const question = result?.question;
   useEffect(() => {
     const abort = new AbortController();
-    fetch("/api/investigate", { signal: abort.signal, cache: "no-store" })
+    fetch("/api/investigate?directory=1", {
+      signal: abort.signal,
+      cache: "no-store",
+    })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data: Directory = await r.json();
@@ -307,8 +318,15 @@ export default function Investigation({ id, customer, job }: Props) {
     setError("");
     setResult(undefined);
     try {
-      const payload: InvestigateRequest = { caseId: id, lang, humanAnswer };
-      const res = await fetch("/api/investigate", {
+      const payload: InvestigateRequest = {
+        caseId: id,
+        lang,
+        humanAnswer,
+        ...(lead && source !== mail.body && mask
+          ? { message: mask.body.text }
+          : {}),
+      };
+      const res = await fetch("/api/investigate?product=1", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -317,6 +335,16 @@ export default function Investigation({ id, customer, job }: Props) {
         body: JSON.stringify(payload),
         signal: ctrl.signal,
       });
+      if (res.status === 429) {
+        setError(
+          t(
+            "Quota atteint. Réessayez plus tard.",
+            "Investigation limit reached. Please try later.",
+          ),
+        );
+        setPhase("error");
+        return;
+      }
       await readInvestigation(res, (e) => {
         if (ctrl.signal.aborted) return;
         if (e.event === "error") throw Error();
@@ -357,13 +385,15 @@ export default function Investigation({ id, customer, job }: Props) {
   async function begin() {
     if (busy) return;
     setError("");
+    const documentSource = incoming ?? source;
+    setLocked(documentSource);
     setPhase("preparing");
     setShowMask(false);
     setSteps([]);
     setResult(undefined);
     setMode(undefined);
     try {
-      const prepared = await prepareDocument(sender, source);
+      const prepared = await prepareDocument(sender, documentSource);
       setMask(prepared);
       setPhase("masking");
     } catch {
@@ -379,6 +409,8 @@ export default function Investigation({ id, customer, job }: Props) {
   function stop() {
     controller.current?.abort();
     setPhase("idle");
+    setLocked(undefined);
+    setShowMask(false);
     setSteps([]);
     setMode(undefined);
   }
@@ -449,8 +481,12 @@ export default function Investigation({ id, customer, job }: Props) {
                 sender
               )}
             </div>
-            {lead && <div className="i-subject">{mail.subject}</div>}
-            <blockquote lang={lead ? "fr" : lang}>
+            {(lead || email) && (
+              <div className="i-subject">
+                {lead ? mail.subject : email?.subject}
+              </div>
+            )}
+            <blockquote lang={lead || email ? "fr" : lang}>
               {privacy ? (
                 <Scramble
                   parts={maskParts(source, mask.body)}
@@ -458,7 +494,7 @@ export default function Investigation({ id, customer, job }: Props) {
                 />
               ) : showMasked ? (
                 mask.body.text
-              ) : lead ? (
+              ) : lead && source === mail.body ? (
                 <>
                   <mark>{source.split(" ")[0]}</mark>
                   {source.slice(source.indexOf(" "))}
@@ -467,7 +503,7 @@ export default function Investigation({ id, customer, job }: Props) {
                 source
               )}
             </blockquote>
-            {lead && lang === "en" && (
+            {lead && source === mail.body && lang === "en" && (
               <p>
                 Another travel charge when we have a contract. Please correct
                 it.
@@ -481,8 +517,8 @@ export default function Investigation({ id, customer, job }: Props) {
                       "Message received from phone",
                     )
                   : t(
-                      "Le message du téléphone diffère. L’enquête utilise le courriel d’origine.",
-                      "Phone message differs. This investigation uses the original email.",
+                      "Nouveau message reçu. Relancez l’enquête pour le traiter.",
+                      "New phone message. Run again to investigate it.",
                     )}
               </small>
             )}
@@ -611,6 +647,27 @@ export default function Investigation({ id, customer, job }: Props) {
                     {question.answered}
                     <ArrowRight size={16} />
                   </Link>
+                )}
+                {result.refused.length > 0 && (
+                  <details>
+                    <summary>
+                      <LockKeyhole size={16} />
+                      {t("Actions bloquées", "Blocked actions")} ·{" "}
+                      {result.refused.length}
+                    </summary>
+                    {result.refused.map((r, i) => (
+                      <p key={i}>{r.reason}</p>
+                    ))}
+                  </details>
+                )}
+                {result.droppedClaimsCount > 0 && (
+                  <p>
+                    {result.droppedClaimsCount}{" "}
+                    {t(
+                      "affirmations écartées faute de preuve",
+                      "claims dropped for lack of evidence",
+                    )}
+                  </p>
                 )}
                 {result.claims.length > 0 && (
                   <details>
