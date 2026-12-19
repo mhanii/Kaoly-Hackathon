@@ -6,6 +6,8 @@ Geist and JetBrains Mono are bundled from Fontsource under the SIL Open Font Lic
 
 The landing page uses [MeshGradient](https://shaders.paper.design/mesh-gradient) from @paper-design/shaders-react (Apache-2.0), Motion, and [React Bits Flex Carousel](https://reactbits.dev/components/flex-carousel) with [OGL](https://github.com/oframe/ogl) (Unlicense). The carousel is adapted for local artwork, external captions and lower GPU cost.
 
+The Company brain’s original Canvas 2D filaments and moving case pixels take visual inspiration from React Bits’ Crystalized Ball and Particle Rays.
+
 ### React Bits license
 
 MIT + Commons Clause License Condition v1.0

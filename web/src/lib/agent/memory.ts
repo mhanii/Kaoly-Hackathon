@@ -1,5 +1,13 @@
 // Persistent server-side store for human answers (with who, when, question) and replayable RunRecords.
+// Uses AsyncLocalStorage workspace context backed by SQLite when called from API routes; keeps JSON fallback for standalone tests.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, writeFileSync } from "node:fs";
+import {
+  getWorkspaceAnswersForCase,
+  listWorkspaceAnswers,
+  saveWorkspaceAnswer,
+} from "../db/index.ts";
+import { PEOPLE_BY_ID, type Person } from "../access/policy.ts";
 import type { RunRecord } from "./types.ts";
 
 export type StoredHumanAnswer = {
@@ -10,6 +18,13 @@ export type StoredHumanAnswer = {
   who: string;
   when: string;
 };
+
+type WsContext = { workspaceId: string; actor: Person };
+const wsStore = new AsyncLocalStorage<WsContext>();
+
+export function runWithWorkspaceMemory<T>(ctx: WsContext, fn: () => T): T {
+  return wsStore.run(ctx, fn);
+}
 
 const MEM_PATH = process.env.INVESTIGATE_MEMORY_PATH || "/tmp/brevane-investigate-memory.json";
 const RUNS_PATH = process.env.INVESTIGATE_RUNS_PATH || "/tmp/brevane-investigate-runs.json";
@@ -53,6 +68,25 @@ function loadRuns(): Map<string, RunRecord> {
   return map;
 }
 
+function mapDbAnswer(row: {
+  questionId: string;
+  caseId: string;
+  answer: string;
+  actorId: string;
+  createdAt: string;
+  question?: string;
+}): StoredHumanAnswer {
+  const who = PEOPLE_BY_ID.get(row.actorId)?.name ?? row.actorId;
+  return {
+    questionId: row.questionId,
+    caseId: row.caseId,
+    question: row.question ?? "",
+    answer: row.answer,
+    who,
+    when: row.createdAt,
+  };
+}
+
 export function saveHumanAnswer(
   caseId: string,
   questionId: string,
@@ -60,6 +94,11 @@ export function saveHumanAnswer(
   who = "Operator",
   question = "",
 ): StoredHumanAnswer {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    const saved = saveWorkspaceAnswer(ctx.workspaceId, caseId, questionId, answer, ctx.actor, question);
+    return mapDbAnswer(saved);
+  }
   const map = loadMemory();
   const entry: StoredHumanAnswer = {
     questionId,
@@ -79,10 +118,19 @@ export function saveHumanAnswer(
 }
 
 export function getHumanAnswer(questionId: string): StoredHumanAnswer | undefined {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    const row = listWorkspaceAnswers(ctx.workspaceId).find((r) => r.questionId === questionId);
+    return row ? mapDbAnswer(row) : undefined;
+  }
   return loadMemory().get(questionId);
 }
 
 export function getHumanAnswersForCase(caseId: string): StoredHumanAnswer[] {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    return getWorkspaceAnswersForCase(ctx.workspaceId, caseId).map(mapDbAnswer);
+  }
   return [...loadMemory().values()].filter((x) => x.caseId === caseId || x.questionId.startsWith("global:"));
 }
 

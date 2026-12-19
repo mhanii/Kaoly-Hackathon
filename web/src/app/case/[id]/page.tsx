@@ -8,7 +8,7 @@ import { readBrain } from "@/components/product/server";
 import Case from "@/components/product/Case";
 import Investigation from "@/components/product/Investigation";
 import mail from "@/brevane/dispute.json";
-import { CASE_BY_ID } from "@/lib/agent/data";
+import { CASE_BY_ID, EMAIL_BY_ID } from "@/lib/agent/data";
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ investigate?: string }>;
@@ -39,6 +39,14 @@ async function Content({ params, searchParams }: Props) {
         key={id}
         id={investigationId}
         customer={summary.clientName}
+        email={
+          EMAIL_BY_ID.has(investigationId)
+            ? {
+                subject: EMAIL_BY_ID.get(investigationId)?.subject ?? "",
+                body: EMAIL_BY_ID.get(investigationId)!.body,
+              }
+            : undefined
+        }
         job={thread?.job}
       />
     );

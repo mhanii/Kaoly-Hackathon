@@ -27,6 +27,25 @@ rows = conn.execute("""
 """, (invoice, invoice))
 email["invoices"] = [dict(row) for row in rows]
 assert email["invoices"][0]["id"] == invoice
+email["sheets"] = [dict(conn.execute("""
+    SELECT [N° bon] AS id, substr([Date interv_iso],1,10) AS date,
+           Type AS kind, Etat AS status,
+           CASE WHEN lower(Observations) LIKE '%utilisation%'
+                THEN substr(Observations,1,instr(lower(Observations),'utilisation')+10)
+           END AS observation
+    FROM interventions_lyon
+    WHERE [N° bon]=? AND [Code client] = (
+        SELECT [Code client] FROM factures_lyon_ebp WHERE [N° pièce]=?
+    )
+""", (row["sheet"], invoice)).fetchone()) for row in email["invoices"]]
+email["coverage"] = dict(conn.execute("""
+    SELECT c.contrat_id AS id, c.formule AS plan, c.date_debut AS start, c.statut AS status,
+           count(*) AS machines, sum(e.contrat_id=c.contrat_id) AS covered
+    FROM contrats_maintenance c JOIN parc_equipements e ON c.client_ref=e.client_ref
+    WHERE c.client_ref=(SELECT [Code client] FROM factures_lyon_ebp WHERE [N° pièce]=?)
+          AND c.statut='actif' AND c.date_fin IS NULL
+    GROUP BY c.contrat_id
+""", (invoice,)).fetchone())
 (root / "src/brevane/dispute.json").write_text(
     json.dumps(email, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
 )
