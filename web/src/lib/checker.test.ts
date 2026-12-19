@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkerInput, checkerSchema, matchVerdicts, type Verdict } from "./agent/checker.ts";
 import { validateDraft, writerInput, writerSchema } from "./agent/writer.ts";
+import { runInvestigation } from "./agent/investigate.ts";
+import { verifyProposal } from "./sign.ts";
 import type { AgentClaim, AgentToolRow } from "./agent/types.ts";
 
 const row: AgentToolRow = { rowId: "a", file: "ledger", branch: "Shared", label: "Unpaid" };
@@ -54,3 +56,68 @@ test("both drafts block unsourced money, malformed fields and unavailable values
   assert.throws(() => writerSchema.parse({ ...draft, reply: " " }));
   assert.throws(() => writerSchema.parse({ ...draft, amount: 42 }));
 });
+
+for (const scenario of ["return", "rejected", "invalid draft", "bad coverage"] as const) {
+  test(`investigation review: ${scenario}`, async t => {
+    const oldEnv = process.env;
+    process.env = { ...oldEnv, FAKE_MODEL: "", MISTRAL_API_KEY: "", GEMINI_API_KEY: "", DEEPSEEK_API_KEY: "mock" };
+    t.after(() => { process.env = oldEnv; });
+    const invoice = "LY-F2026-03811";
+    const rowIds = [invoice];
+    const output = {
+      status: "complete", verdictStatus: "proven", verdict: "overcharged", contradiction: true,
+      headline: "Invoice contested", story: "Private investigator reasoning",
+      claims: [{ text: "The invoice is unpaid.", rowIds }],
+      actions: [{ action: "customer_message", reason: "Review invoice", rowIds, targetIds: [invoice], template: "Bad draft!" }],
+    };
+    const submit = (args: unknown) => ({ name: "submit_result", args });
+    const read = { name: "get_invoices", args: { invoiceId: invoice, why: "Check status" } };
+    const decision = (verdict: string, claimId = "claim-1") =>
+      submit({ verdicts: [{ claimId, verdict, reason: "Check payment status" }] });
+    const turns = [
+      read, submit(output),
+      ...(scenario === "return" ? [decision("recheck"), read, submit(output)] : []),
+      decision(scenario === "rejected" ? "reject" : "accept",
+        scenario === "return" ? "review-claim-1" : scenario === "bad coverage" ? "other" : "claim-1"),
+      submit(scenario === "invalid draft" ? { ...draft, reply: "Pay 42 €" } : draft),
+    ];
+    const requests: { messages: { content: string }[]; tools: unknown[] }[] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+      requests.push(JSON.parse(init.body as string));
+      const turn = turns.shift();
+      if (!turn) throw new Error("Unexpected model invocation");
+      return Response.json({
+        choices: [{ message: { tool_calls: [{
+          id: "t", type: "function", function: { name: turn.name, arguments: JSON.stringify(turn.args) },
+        }] } }],
+        usage: { prompt_tokens: 300, completion_tokens: 100, total_tokens: 400 },
+      });
+    });
+    const events: string[] = [];
+    const result = await runInvestigation({ caseId: invoice }, {
+      onStep: s => events.push(`read-${s.n}`), onVerdict: v => events.push(v.status),
+      onDraft: () => events.push("draft"), onRefused: () => events.push("refused"),
+    });
+    assert.equal(requests[2].tools.length, 1);
+    assert.doesNotMatch(JSON.stringify(requests[2]), /Private investigator|Bad draft/);
+    assert.equal(result.tokens.total, requests.length * 400);
+    if (scenario === "return") {
+      assert.deepEqual(events, ["read-1", "recheck", "read-2", "accepted", "draft"]);
+      assert.equal(requests.length, 7);
+      assert.doesNotMatch(JSON.stringify(requests.at(-1)), /Private investigator|Bad draft|factures_lyon_ebp/);
+      assert.equal(result.proposals.length, 1);
+      assert.ok(verifyProposal(result.proposals[0]));
+      assert.match(result.proposals[0].message!, /Bonjour/);
+      assert.equal(result.draftTemplates[0].template, draft.reply);
+    } else {
+      assert.deepEqual(result.proposals, []);
+      assert.deepEqual(result.draftTemplates, []);
+      assert.equal(requests.length, scenario === "invalid draft" ? 4 : 3);
+      if (scenario === "rejected") {
+        assert.deepEqual(events, ["read-1", "rejected", "refused"]);
+        assert.equal(result.claims.length, 0);
+        assert.doesNotMatch(result.story, /Private investigator/);
+      } else assert.equal(result.status, "not_finished");
+    }
+  });
+}
