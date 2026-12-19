@@ -193,7 +193,7 @@ export function readRules(
   if (/client absent|personne sur place|personne n etait|ferme a mon arrivee|porte close|pas de reponse sur place/.test(s)) outcome = "client_absent";
   else if (/pas repare|toujours en panne|non resolu|pas reussi|ne marche toujours pas|panne persiste|pas regle/.test(s)) outcome = "not_fixed";
   else if (/a commander|commander (un|une|le|la)|il (me )?faut (un|une|le|la)|il manque|pas dans (le|mon) (vehicule|camion)|en attente de piece|besoin d (un|une)/.test(s)) outcome = "part_needed";
-  else if (/repare|fonctionne|ca marche|c est bon|remis en (route|service)|tout est ok|essais ok|\bok\b|termine|regle|refroidit (bien|a nouveau)|remplace|change (le|la)/.test(s)) outcome = "fixed";
+  else if (/repare|fonctionne|ca marche|c est bon|remis en (route|service)|tout est ok|essais ok|\bok\b|termine|regle|refroidit (bien|a nouveau)|remplacee?\b|changee?\b|ca refroidit\b/.test(s)) outcome = "fixed";
 
   const parts: Facts["parts"] = [];
   const byRef = new Map(catalogue.map((c) => [c.ref.toUpperCase(), c]));
@@ -219,10 +219,16 @@ export function readRules(
   }
   const minutesOnSite = parseMinutes(text);
   let replacementAdvised: Facts["replacementAdvised"];
-  if (advice && unitWords.test(advice[3])) replacementAdvised = { what: advice[3].trim(), heard: advice[0].trim() };
-  else {
-    const m = s.match(/(en fin de vie|a remplacer|vetuste|trop vieux|trop vieille|plus reparable|devis (de|pour) remplacement)/);
-    if (m) replacementAdvised = { what: job.equipment?.label ?? "l'équipement", heard: m[0] };
+  const declined = /\b(?:pas|aucun|sans|inutile|refuse|jamais|plus besoin)\b[^.!?]{0,50}\b(?:remplac\w*|chang\w*|devis|vieille|ancienne|fatiguee?|en fin de vie)\b/;
+  const completed = /\b(?:ai|a|deja|ete) (?:deja )?(?:remplacee?|changee?)\b/;
+  const target = s.match(/\b(armoire|vitrine|meuble|machine|hotte|appareil|chambre froide|frigo)\b(?: a cote)?/);
+  const intent = /\b(?:en fin de vie|a remplacer|a changer bientot|vetuste|trop vieux|vieille|ancienne|fatiguee?|plus reparable|devis (?:de|pour) remplacement|(?:prevoir|envisager|conseiller|proposer) (?:un |le )?remplacement|(?:faut|faudrait|devrait|conseille de) (?:la|le|l) (?:remplacer|changer)|proposer un devis)\b/;
+  const partOnly = !target && FAMILY_WORDS.some(([re]) => re.test(s));
+  if (!declined.test(s) && !completed.test(s) && !partOnly && !/\?$/.test(s.trim())) {
+    const what = advice && unitWords.test(advice[3]) ? advice[3].trim() : target?.[0] ?? job.equipment?.label ?? "l'équipement";
+    if ((advice && unitWords.test(advice[3])) || intent.test(s)) {
+      replacementAdvised = { what: what.replace("a cote", "à côté"), heard: text.slice(0, 300) };
+    }
   }
   if (replacementAdvised) {
     // a "part" heard inside the advice sentence is not a fitted part
@@ -340,7 +346,15 @@ export function proposalsFromFacts(job: PlanJob, ctx: ThreadCtx, facts: Facts, c
   const knownParts = facts.parts.filter((p) => p.ref && byRef.get(p.ref));
   const unknownParts = facts.parts.filter((p) => !p.ref);
 
-  if (facts.outcome === "fixed") {
+  const previous = job.checks.find(c => c.kind === "already_done")?.evidence.find(e => e.file.startsWith("factures"));
+  const duplicate = previous && ((facts.outcome === "fixed" && !knownParts.length) || knownParts.some(p => p.ref === job.part?.ref));
+  if (duplicate) {
+    out.push({
+      kind: "block_invoice", title: `Déjà facturé sur ${previous.rowId}`,
+      why: "Ne pas facturer une deuxième fois. Confirmer le retour avec le client.",
+      rule: RULES.already_done, evidence: [previous, noteEvidence], needsApproval: false, owner: o.billing,
+    });
+  } else if (facts.outcome === "fixed") {
     out.push({ kind: "close_job", title: "Clôturer l'intervention", why: "Le technicien dit que la panne est réglée.", rule: RULES.close, evidence: [noteEvidence], needsApproval: false, owner: o.dispatch });
     const minutesKnown = facts.minutesOnSite !== undefined;
     const labourCovered = contract?.active && (contract.plan === "Confort" || contract.plan === "Premium" || job.kind === "revisite");
@@ -388,7 +402,7 @@ export function proposalsFromFacts(job: PlanJob, ctx: ThreadCtx, facts: Facts, c
       needsApproval: local <= 0, owner: o.parts,
     });
   }
-  if (facts.outcome === "client_absent") {
+  if (!duplicate && facts.outcome === "client_absent") {
     const price = priceVisit({ agency: job.agency, kind: job.kind, contract, minutes: 0, parts: [], clientAbsent: true });
     if (price.totalHt > 0) out.push({
       kind: "draft_invoice", title: `Déplacement à facturer : ${eur(price.totalHt)} HT`, why: "Client hors contrat absent au rendez-vous.",
@@ -400,10 +414,11 @@ export function proposalsFromFacts(job: PlanJob, ctx: ThreadCtx, facts: Facts, c
       message: `Bonjour, ici Brévane. Notre technicien est passé chez ${job.client.name} aujourd'hui mais n'a trouvé personne. Quel créneau vous conviendrait pour repasser ?`,
     });
   }
+  const quotedEquipment = facts.replacementAdvised?.what.includes("à côté") ? null : ctx.equipment;
   if (facts.replacementAdvised) out.push({
     kind: "draft_quote", title: `Préparer un devis : remplacement ${facts.replacementAdvised.what}`,
-    why: `Le technicien conseille de remplacer ${facts.replacementAdvised.what}` + (ctx.equipment?.commissioned ? ` (mis en service en ${ctx.equipment.commissioned.slice(0, 4)}).` : ".") + " Montant à chiffrer par le commercial.",
-    rule: RULES.quote, evidence: [noteEvidence, ...(ctx.equipment ? [{ file: "parc_equipements", rowId: ctx.equipment.id, quote: `${ctx.equipment.type} ${ctx.equipment.brand}` }] : [])],
+    why: `Le technicien conseille de remplacer ${facts.replacementAdvised.what}` + (quotedEquipment?.commissioned ? ` (mis en service en ${quotedEquipment.commissioned.match(/\d{4}/)?.[0]}).` : ".") + " Montant à chiffrer par le commercial.",
+    rule: RULES.quote, evidence: [noteEvidence, ...(quotedEquipment ? [{ file: "parc_equipements", rowId: quotedEquipment.id, quote: `${quotedEquipment.type} ${quotedEquipment.brand}` }] : [])],
     needsApproval: true, owner: o.sales,
   });
   return out;
