@@ -1,5 +1,117 @@
 .product.b-brain {
-  max-width: 922px;
+  max-width: 1300px;
+  padding-top: clamp(26px, 4.6svh, 60px);
+}
+.b-brain .p-heading {
+  margin-bottom: 0;
+}
+.b-brain h1,
+.q-desk h1 {
+  font-size: clamp(44px, 6vw, 92px);
+  font-weight: 445;
+  letter-spacing: -0.068em;
+  line-height: 1.02;
+}
+.b-brain .p-heading p {
+  margin-top: 12px;
+  font-size: clamp(15px, 1.24vw, 19px);
+  letter-spacing: -0.025em;
+}
+.b-brain .p-heading > .p-link {
+  color: var(--accent);
+  flex: none;
+}
+.b-rules {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: clamp(36px, 9svh, 100px) 0;
+  height: clamp(330px, 46svh, 560px);
+}
+.b-rules:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(#ffffff24 0.8px, transparent 1px) center / 18px
+    18px;
+  mask-image: radial-gradient(ellipse, #000 10%, transparent 72%);
+}
+.b-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 120%;
+  max-height: 43vw;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  z-index: -1;
+  pointer-events: none;
+}
+.b-core canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  mask-image: radial-gradient(ellipse, #000 53%, transparent 70%);
+}
+.b-rules button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  margin-left: 6%;
+  width: 47%;
+  min-height: 70px;
+}
+.b-rules button:nth-of-type(even) {
+  justify-self: end;
+  align-items: flex-end;
+  text-align: right;
+  margin: 0 6% 0 0;
+}
+.b-rules button:after,
+.b-rules button:before {
+  content: "";
+  position: absolute;
+  left: 100%;
+  width: 64%;
+  height: 1px;
+  background: linear-gradient(90deg, #fb772fa1, transparent);
+}
+.b-rules button:before {
+  width: 6px;
+  height: 6px;
+  background: var(--orange);
+}
+.b-rules button:nth-of-type(even)::after,
+.b-rules button:nth-of-type(even)::before {
+  left: auto;
+  right: 100%;
+  transform: rotate(180deg);
+}
+.b-rules button span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.b-rules button strong {
+  font-size: clamp(19px, 2vw, 31px);
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+  font-weight: 470;
+}
+.b-rules button:hover :is(strong, span),
+.b-rules button:focus-visible strong {
+  color: var(--accent);
 }
 .b-autonomy {
   padding: 0 clamp(14px, 3vw, 28px);
@@ -120,21 +232,28 @@
   }
 }
 .b-composer {
-  border-radius: 22px;
+  max-width: 970px;
+  margin: auto;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid #474640;
+  border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 3px 12px #17171005;
+}
+.b-composer:not([data-state="edit"]) {
+  margin-top: 32px;
 }
 .b-composer:focus-within {
-  border-color: #e7c5ad;
+  border-color: var(--orange);
 }
 .b-composer form,
 .b-success {
-  padding: var(--pad);
+  padding: 22px 26px;
 }
 .b-sentence {
   display: flex;
-  gap: 24px;
   align-items: center;
+  gap: 18px;
 }
 .b-sentence canvas,
 .b-success canvas {
@@ -143,28 +262,22 @@
 .b-composer textarea {
   display: block;
   width: 100%;
-  font-size: clamp(22px, 2.3vw, 32px);
-  font-weight: 500;
+  font-size: clamp(21px, 2.1vw, 30px);
+  font-weight: 440;
   letter-spacing: -0.035em;
-  line-height: 1.22;
+  line-height: 1.25;
   resize: none;
   field-sizing: content;
   min-height: 1.4em;
-  max-height: 7.4em;
+  max-height: 6em;
   outline: 0;
-  caret-color: var(--accent);
+  caret-color: var(--orange);
 }
 .b-composer textarea::placeholder {
-  color: var(--muted);
-}
-.b-composer textarea:focus-visible {
-  text-decoration: underline;
-  text-decoration-color: #edcbb2;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
+  color: #b8b6ae;
 }
 .b-submit {
-  margin-top: 24px;
+  margin-top: 15px;
 }
 .b-submit .p-link {
   color: var(--accent);
@@ -173,36 +286,25 @@
 .b-submit .fil-btn {
   flex: none;
 }
+.b-head,
+.b-history,
+.b-locked,
+.b-source,
+.b-brain #coverage {
+  max-width: 970px;
+  margin-inline: auto;
+}
 .b-head {
-  margin: 42px 0 18px;
+  margin-top: 20px;
 }
 .b-head h2 {
-  font-size: 22px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
 }
 .b-head span {
-  font-size: 15px;
-  letter-spacing: 0;
-  color: var(--muted);
-  font-weight: 450;
-}
-.b-rules button {
-  display: grid;
-  grid-template-columns: 1fr auto 22px;
-  gap: 16px;
-  align-items: center;
-  min-height: 57px;
-  border-top: 1px solid var(--line);
-  width: 100%;
-  text-align: left;
-  color: var(--secondary);
-  padding: 8px 0;
-}
-.b-rules button:hover,
-.b-rules button:hover strong {
   color: var(--accent);
-}
-.b-rules svg {
-  color: var(--muted);
+  margin-left: 5px;
+  font: 13px var(--font-mono);
 }
 .b-source,
 .b-locked {
@@ -285,32 +387,50 @@
   gap: 20px;
   align-items: center;
 }
-.b-flow del,
 .b-flow strong {
   font-size: clamp(16px, 1.5vw, 20px);
   letter-spacing: -0.03em;
 }
-.b-flow del {
+.b-flow strong {
   color: var(--muted);
 }
-.b-flow del ~ strong {
+.b-flow strong:last-child,
+[data-state="undo"] .b-flow strong:first-child {
   color: var(--accent);
 }
-.b-composer[data-state="applied"] .b-flow del ~ strong {
-  color: var(--approved);
+[data-state="undo"] .b-flow strong:last-child {
+  color: var(--muted);
 }
 .b-flow svg {
   width: 100%;
-  color: #cececa;
+  color: #57544e;
+  overflow: hidden;
+}
+.b-door {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  transition: transform 0.45s ease-in-out;
+}
+[data-state="applied"] .b-door:nth-child(2) {
+  transform: translateY(-46px);
+}
+[data-state="applied"] .b-door:nth-child(3) {
+  transform: translateY(46px);
 }
 .b-flow rect {
   fill: var(--orange);
-  animation: transfer 0.65s cubic-bezier(0.18, 0.7, 0.2, 1) both;
+  animation: transfer 0.65s ease-out backwards;
 }
-.b-composer[data-state="applied"] .b-flow rect {
-  fill: var(--approved);
-  transform: translateX(44px);
+[data-state="applied"] .b-flow rect {
+  transform: translateX(141px);
   animation-name: settle;
+  animation-duration: 0.95s;
+}
+[data-state="undo"] .b-flow rect {
+  animation: settle 0.95s ease-in-out reverse backwards;
+}
+[data-state="undo"] .b-door {
+  animation: closeGate 1.95s both;
 }
 .b-label {
   display: flex;
@@ -369,15 +489,20 @@
   }
 }
 @keyframes settle {
-  0% {
+  from {
     transform: translateX(0);
-    fill: var(--orange);
   }
+  to {
+    transform: translateX(141px);
+  }
+}
+@keyframes closeGate {
+  0%,
   75% {
-    transform: translateX(52px);
+    opacity: 0;
   }
   100% {
-    transform: translateX(44px);
+    opacity: 1;
   }
 }
 @keyframes arrive {
@@ -432,7 +557,6 @@
     grid-template-columns: 1fr minmax(0, 42%) 1fr;
     gap: 6px;
   }
-  .b-flow del,
   .b-flow strong {
     font-size: 14px;
     overflow-wrap: anywhere;
@@ -442,13 +566,6 @@
   }
   .b-count {
     font-size: 16px;
-  }
-  .b-rules button {
-    font-size: 14px;
-    gap: 10px;
-  }
-  .b-rules button span {
-    text-align: right;
   }
   .b-success h2 {
     font-size: 18px;
@@ -468,5 +585,73 @@
   .b-actions .fil-btn {
     font-size: 13px;
     padding: 0 12px;
+  }
+}
+
+@media (max-width: 800px) {
+  .b-brain .p-heading {
+    display: block;
+    position: relative;
+  }
+  .b-brain .p-heading p {
+    max-width: 32em;
+  }
+  .b-brain .p-heading > .p-link {
+    font-size: 13px;
+  }
+  .b-rules {
+    height: auto;
+    gap: 14px 12px;
+    padding: clamp(195px, 49vw, 270px) 0 24px;
+  }
+  .b-core {
+    height: clamp(254px, 63vw, 344px);
+    max-height: none;
+    top: -28px;
+    transform: translateX(-50%);
+  }
+  .b-rules button,
+  .b-rules button:nth-of-type(even) {
+    width: 100%;
+    margin: 0;
+    min-height: 55px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .b-rules button:before,
+  .b-rules button:after {
+    display: none;
+  }
+  .b-rules button span {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .b-rules button strong {
+    font-size: clamp(16px, 4.3vw, 21px);
+  }
+  .b-composer form,
+  .b-success {
+    padding: 16px;
+  }
+  .b-submit {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .b-composer {
+    border-radius: 18px;
+  }
+  .b-brain h1 {
+    font-size: clamp(39px, 10vw, 58px);
+  }
+  .b-brain .p-heading p {
+    margin-top: 8px;
+  }
+  .b-brain .b-actions .fil-btn.primary {
+    padding-inline: 14px;
+  }
+  .b-brain .b-actions {
+    flex-wrap: wrap;
   }
 }

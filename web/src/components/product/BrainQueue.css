@@ -1,0 +1,37 @@
+body:has(.b-brain),
+body:has(.q-desk) {
+  --canvas: #090908;
+  --surface: #161614;
+  --ink: #fbfaf6;
+  --secondary: #c5c3bb;
+  --muted: #aaa9a2;
+  --line: #353430;
+  --accent: #ff914f;
+  --tint: #321d11;
+  --approved: #ffb070;
+  --blocked: #ff986e;
+  background: var(--canvas);
+  color: var(--ink);
+  color-scheme: dark;
+}
+body:has(.b-brain, .q-desk) .fil-head {
+  background: transparent;
+}
+body:has(.b-brain, .q-desk) .fil-logo img {
+  content: url("/brand/wordmark-light.svg");
+}
+body:has(.b-brain, .q-desk) .p-dialog {
+  background: var(--surface);
+}
+body:has(.b-brain, .q-desk) .fil-btn.primary {
+  color: #170d05;
+  background: var(--orange);
+  border-radius: 99px;
+  padding-inline: 23px;
+}
+body:has(.b-brain, .q-desk) .fil-btn.primary:hover:not(:disabled) {
+  background: #ff995d;
+}
+body:has(.b-brain, .q-desk) .fil-language {
+  display: none;
+}
