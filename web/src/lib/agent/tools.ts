@@ -414,7 +414,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           branch: p.agence,
           date: p.date_prevue,
           label: `${enDate(p.date_prevue)} ${p.creneau_prevu} · ${term(p.type)} (${p.priorite}, ${term(p.statut)}) · tech ${p.technicien}${tech ? ` (${tech.name})` : ""}`,
-          quote: p.notes_dispatch ?? undefined,
+          quote: p.notes_dispatch ? translateSourceText(p.notes_dispatch) : undefined,
           fields: {
             clientRef: p.client_ref,
             equipmentId: p.equipement_id,
@@ -447,7 +447,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         branch: "Gennevilliers",
         date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
         label: `${term(v.type)} · ${term(v.result ?? v.status ?? "unknown")} · ${v.siteMin ?? "?"} min · tech ${v.tech ?? "?"}`,
-        quote: v.report,
+        quote: translateSourceText(v.report),
         fields: {
           clientRef: v.clientRef,
           equipmentId: v.equipmentId,
@@ -478,8 +478,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "interventions_lyon",
         branch: "Vénissieux",
         date: j.visitDate,
-        label: `${term(j.type ?? "?")} · ${term(j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${j.typedAt || "?"}`,
-        quote: j.observations,
+        label: `${term(j.type ?? "?")} · ${term(j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${enDate(j.typedAt)}`,
+        quote: translateSourceText(j.observations),
         fields: {
           clientRef: j.clientRef,
           material: j.material,
@@ -510,8 +510,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_idf",
           branch: "Gennevilliers" as const,
           date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
-          label: `${term(v.type)} · ${term(v.result ?? v.status ?? "?")} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
-          quote: v.report,
+          label: `${term(v.type)} · ${v.result === "resolu" ? "resolved" : v.result === "piece_a_commander" ? "part to order" : (v.result ?? v.status ?? "?")} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
+          quote: translateSourceText(v.report),
           fields: {
             clientRef: v.clientRef,
             equipmentId: v.equipmentId,
@@ -526,7 +526,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           branch: "Vénissieux" as const,
           date: j.visitDate,
           label: `${term(j.type ?? "?")} · ${term(j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
-          quote: j.observations,
+          quote: translateSourceText(j.observations),
           fields: {
             clientRef: j.clientRef,
             material: j.material,
@@ -604,11 +604,11 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "contrats_maintenance",
           branch: "Shared" as const,
           date: c.date_debut ?? undefined,
-          label: `Contract ${c.formule} (${c.statut === "actif" ? "active" : c.statut}) · ${c.prix_annuel_ht !== null ? eurEn(c.prix_annuel_ht) + " excl. VAT/yr" : ""} · ${c.nb_equipements ?? "?"} machines · ${c.reconduction === "expresse" ? "express renewal" : (c.reconduction ?? "")}`,
+          label: `Contract ${term(c.formule)} (${term(c.statut)}) · ${c.prix_annuel_ht !== null ? eurEn(c.prix_annuel_ht) + " excl. VAT/yr" : ""} · ${c.nb_equipements ?? "?"} machines · ${term(c.reconduction ?? "")}`,
           quote: `Start ${enDate(c.date_debut)}, end ${c.date_fin ? enDate(c.date_fin) : "ongoing"}, renewed ${c.dernier_renouvellement ? enDate(c.dernier_renouvellement) : "never"}`,
           fields: {
             clientRef: c.client_ref,
-            plan: c.formule,
+            plan: term(c.formule),
             status: c.statut && term(c.statut),
             active: c.statut === "actif",
             dateStart: c.date_debut,
@@ -777,8 +777,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           rowId: "conditions_contrats_2026.md",
           file: "conditions_contrats_2026",
           branch: "Shared",
-          label: "Plans: Essentiel (travel included; labour & parts billed), Confort (travel & labour included; parts billed), Premium (travel, labour & parts included on covered equipment). Return visits (revisite/RETOUR): return travel is never billed; return labour is billed only to out-of-contract customers; parts follow the plan. Customer absent: out-of-contract pays travel, contract pays nothing. Accounting cut-off: a report unbilled 6 weeks (42 days) after the visit is never invoiced (e.g. 23 Nov 2026 -> " + enDate(addDays("2026-11-23", 42)) + ").",
-          quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts. Return travel=0; return labour billed only out-of-contract. 6-week (42d) billing cut-off.",
+          label: "Plans: Essential (travel included; labour & parts billed), Comfort (travel & labour included; parts billed), Premium (travel, labour & parts included on covered equipment). Return visits: return travel is never billed; return labour is billed only to out-of-contract customers; parts follow the plan. Customer absent: out-of-contract pays travel, contract pays nothing. Accounting cut-off: a report unbilled 6 weeks (42 days) after the visit is never invoiced (e.g. 23 Nov 2026 -> " + enDate(addDays("2026-11-23", 42)) + ").",
+          quote: "Essential=travel; Comfort=travel+labour; Premium=travel+labour+parts. Return travel=0; return labour billed only out-of-contract. 6-week (42d) billing cut-off.",
         },
         {
           rowId: "procedure_depannage_2019.md",
@@ -807,7 +807,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: targetId,
             file: "clients_idf_sellsy+clients_lyon_ebp",
             branch: "Shared",
-            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${term(link.idfStatus)}) <-> Lyon ${link.lyonClient} (Active=${term(link.lyonActive)})`,
+            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${term(link.idfStatus)}) <-> Lyon ${link.lyonClient} (active=${term(link.lyonActive)})`,
             quote: `${link.name}: Paris=${term(link.idfStatus)}, Lyon=${term(link.lyonActive)}`,
             fields: {
               idfClient: link.idfClient,

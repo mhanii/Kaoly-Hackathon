@@ -52,7 +52,29 @@
 .q-fleet a:hover::before {
   opacity: 0.65;
 }
+.q-orbit {
+  grid-area: 1/2/2/3;
+  place-self: center;
+  position: absolute;
+  width: 140%;
+  max-width: none;
+  fill: none;
+  stroke: #ff78276b;
+  stroke-width: 0.55;
+  pointer-events: none;
+  animation: q-spin 1.2s ease-out;
+}
+.q-orbit ellipse:nth-child(3n) {
+  stroke: #ffb454b0;
+}
+@keyframes q-spin {
+  from {
+    opacity: 0;
+    transform: scale(0.7) rotate(-130deg);
+  }
+}
 .q-fleet img {
+  position: relative;
   grid-area: 1/2;
   width: clamp(49px, 5.4vw, 78px);
   image-rendering: pixelated;
@@ -254,6 +276,10 @@
   }
   .q-fleet img {
     width: clamp(34px, 9vw, 50px);
+  }
+  .q-orbit {
+    width: clamp(51px, 13.5vw, 75px);
+    top: calc(12px - clamp(8.5px, 2.25vw, 12.5px));
   }
   .q-fleet a b {
     font-size: clamp(25px, 7.2vw, 36px);

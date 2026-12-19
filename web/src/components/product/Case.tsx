@@ -20,6 +20,7 @@ import type { Settings } from "@/lib/settings";
 import { agentForProposalKind } from "@/components/desk/agents";
 import { Agent, branch, useProduct, useRuleRefresh, type T } from "./common";
 import { equipment, part, fieldRule } from "./language";
+import { OdooDraftButton } from "./OdooDraftButton";
 import "./case.css";
 
 type Props = {
@@ -422,6 +423,7 @@ function DecisionSlip({
                   {t("Projet · PDF", "Draft · PDF")}
                 </a>
               )}
+              <OdooDraftButton proposal={p} auditEntry={entry} />
               <Link className="p-link" href={"/journal#" + entry?.id}>
                 <PixelIcon name="log" />
                 {t("Journal", "Audit log")}

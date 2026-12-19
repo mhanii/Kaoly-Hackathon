@@ -1,3 +1,4 @@
+import {term} from "../source-english.ts";
 // Gate (deterministic code, NOT AI): validates row grounding, checks contract terms & rules,
 // prices invoices/credits via `rules.ts`, checks `fill()` templates, and HMAC-signs approved proposals.
 import {
@@ -150,7 +151,7 @@ export function buildTemplateValues(
     "invoice.due_date": inv?.dueDate ? enDate(inv.dueDate) : "",
     "invoice.date": inv?.date ? enDate(inv.date) : "",
     "contract.id": contract?.contrat_id ?? "",
-    "contract.plan": contract?.formule ?? "",
+    "contract.plan": term(contract?.formule ?? ""),
     "refund.amount": refundAmountHt !== undefined ? `${eurEn(refundAmountHt)} excl. VAT` : "",
     "company.name": "Brévane Froid & Cuisine",
     "sender.name": "Brévane Accounting Team",
@@ -341,7 +342,7 @@ export function applyGate(
       const p = signDraft(caseId, {
         kind: "draft_invoice",
         title: `Draft invoice for ${priced.visitId}: ${eurEn(priced.price.totalHt)} excl. VAT (cut-off ${deadline})`,
-        why: `${act.reason} Computed by Gate (${priced.contract ? `${priced.contract.formule} active` : "out of contract"}). Cut-off: ${deadline}.`,
+        why: `${act.reason} Computed by Gate (${priced.contract ? `${term(priced.contract.formule)} active` : "out of contract"}). Cut-off: ${deadline}.`,
         rule: priced.contract ? RULES.invoice_block : RULES.invoice,
         evidence: ev,
         needsApproval: true,

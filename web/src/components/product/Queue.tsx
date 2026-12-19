@@ -124,6 +124,20 @@ export default function Queue({
                   setHistory(false);
                 }}
               >
+                {id === g.id && (
+                  <svg className="q-orbit" viewBox="0 0 100 100" aria-hidden>
+                    {Array.from({ length: 24 }, (_, i) => (
+                      <ellipse
+                        key={i}
+                        cx="50"
+                        cy="50"
+                        rx={42 + 4 * Math.cos(i * 0.8)}
+                        ry={35 + 2 * Math.sin(i)}
+                        transform={`rotate(${i * 7.5} 50 50)`}
+                      />
+                    ))}
+                  </svg>
+                )}
                 <AgentMark agent={g.id} size={78} />
                 <b>{count}</b>
                 <span className="q-short">{shortNames[g.id]}</span>
