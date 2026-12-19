@@ -1,5 +1,7 @@
 # Solution ideas
 
+[Versión en español](ideas_de_solucion.md)
+
 First ideas for discussion, based on [`bottlenecks_found.md`](bottlenecks_found.md). Nothing is decided.
 
 ## Recommended: one live thread per breakdown

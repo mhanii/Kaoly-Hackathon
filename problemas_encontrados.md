@@ -3,7 +3,7 @@ Versión en español de bottlenecks_found.md (v3)
 # Cuellos de botella encontrados en Brévane
 
 **Versión 3, 19 dic 2026, 10:45.** Contrastada con cuatro análisis independientes: dinero, clientes, operaciones y causa raíz.
-Ideas de qué construir: [`solution_ideas.md`](solution_ideas.md) (está en inglés).
+Ideas de qué construir: [`ideas_de_solucion.md`](ideas_de_solucion.md).
 
 Fuente: el data room de Brévane, del 1 dic 2024 al 30 nov 2026. «El último año» significa de diciembre de 2025 a noviembre de 2026.
 El objetivo fijado para el plan de recuperación es **cerca de 1 M€ al año de mejora del resultado neto**: sin contratar, sin despidos, nada por encima de 10 k€ sin aprobación.
@@ -46,7 +46,7 @@ flowchart TD
   A --> A1["Se llega sin la pieza:<br/>31 % no se arregla a la primera"]
   A1 --> A2["3 a 4 veces más llamadas<br/>tras una visita sin resolver"]
   A2 --> A3["32 % de llamadas perdidas<br/>lunes 8-10 h"]
-  A3 -->|"67 % devuelve la llamada en 2 h"| A2
+  A3 -->|"67 % vuelve a llamar en 2 h"| A2
   A --> A4["Notas de sustitución<br/>nunca presupuestadas"]
   B --> B1["Agosto: los trabajos urgentes<br/>esperan de 7 a 9 días"]
   B --> B2["Invierno: horas ociosas,<br/>sin visitas preventivas"]
