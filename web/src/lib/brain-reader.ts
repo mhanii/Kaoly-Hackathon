@@ -31,7 +31,7 @@ export async function clarifyWithModel(input:string,fallback:Guidance):Promise<G
     });
     const {topic}=hintSchema.parse(JSON.parse(gated.answer));
     if(topic==="unknown") return fallback;
-    const [en,fr]=hints[topic];
-    return {kind:"question",en,fr};
+    const [en]=hints[topic];
+    return {kind:"question",en,fr:en};
   } catch {return fallback;}
 }

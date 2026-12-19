@@ -34,8 +34,8 @@ export type Revision = {
   version:number; at:string; change:Change; previous:Change;
   owner:string; reason:string; source:string; undone:boolean;
 };
-const question=(en:string,fr:string):Guidance=>({kind:"question",en,fr});
-const refused=(en:string,fr:string):Guidance=>({kind:"refused",en,fr});
+const question=(en:string,_fr:string):Guidance=>({kind:"question",en,fr:en});
+const refused=(en:string,_fr:string):Guidance=>({kind:"refused",en,fr:en});
 const clarify=question("Which single rule should change, and to what value?","Quelle règle souhaitez-vous modifier et quelle valeur faut-il retenir ?");
 const locked=refused("Contract coverage, response times, warranty terms and legal duties are locked. They require a source document.","La couverture, les délais contractuels, les garanties et les obligations légales sont verrouillés. Un document de référence est nécessaire.");
 
@@ -105,7 +105,7 @@ export type Preview = ReturnType<typeof preview>;
 export function apply(brain:Brain, change:Change, undone=false):Brain {
   const {before,after}=preview(change,brain);
   const previous=changeSchema.parse({key:change.key,value:before[change.key]});
-  if (previous.value===change.value) throw Error("Valeur inchangée.");
+  if (previous.value===change.value) throw Error("Value unchanged.");
   const version=brain.version+1;
   const revision:Revision={version,change,previous,at:new Date().toISOString(),owner:"Management",
     source:"Company brain",reason:reason[change.key],undone};

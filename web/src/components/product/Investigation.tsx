@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChevronDown,
   Mail,
+  CalendarDays,
   ShieldCheck,
   RotateCcw,
   ScanLine,
@@ -469,7 +470,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
   const showMasked = mask && showMask;
   const inputs = result?.inputs ?? [];
   const title = lead
-    ? t("Encore des frais de déplacement ?", "Another travel charge?")
+    ? "Another travel charge?"
     : t("Enquête", "Investigation");
   const ready = phase === "idle" || phase === "error";
   return (
@@ -492,7 +493,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
           <header className="i-letter">
             <div className="p-between">
               <span className="p-row">
-                <Mail size={17} />
+                {job ? <CalendarDays size={17} /> : <Mail size={17} />}
                 {lead ? t("Comptabilité · Lyon", "Lyon accounting") : id}
               </span>
               {(lead || current || job) && (
@@ -536,7 +537,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 )}
               </div>
             )}
-            <blockquote lang={lead || email ? "fr" : lang}>
+            <blockquote lang="en">
               {privacy ? (
                 <Scramble
                   parts={maskParts(source, mask.body)}
@@ -553,12 +554,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 source
               )}
             </blockquote>
-            {lead && source === mail.body && lang === "en" && (
-              <p>
-                Another travel charge when we have a contract. Please correct
-                it.
-              </p>
-            )}
+            {!received && <small>Translated from the source</small>}
             {received && (
               <small className="i-incoming">
                 {received.text === source
@@ -625,8 +621,8 @@ export default function Investigation({ id, customer, job, email }: Props) {
                   </p>
                 ) : (
                   <strong>
-                    {lead && /encore/i.test(source)
-                      ? t("Pourquoi « encore » ?", "Why “again”?")
+                    {lead && /again/i.test(source)
+                      ? "Why “again”?"
                       : t("Vérifier les sources", "Check the sources")}
                   </strong>
                 )}

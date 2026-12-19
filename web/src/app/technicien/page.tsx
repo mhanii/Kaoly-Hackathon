@@ -3,9 +3,9 @@ import { getPlan } from "@/lib/engine";
 import { TechnicianStudio } from "@/components/phone/TechnicianStudio";
 
 export const metadata: Metadata = {
-  title: "Technicien · churro.ai",
+  title: "Technician · churro.ai",
   description:
-    "Dictez votre note terrain en 10 secondes : l'IA lit, les règles vérifient, le bureau reçoit le fil en direct.",
+    "Record a field note, check the rules and share the result with the office.",
 };
 
 export default function TechnicienPage() {

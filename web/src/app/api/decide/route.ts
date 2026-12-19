@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   const error = check();
   if (error) return error;
   let raw: unknown;
-  try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 100_000); } catch { return fail("Cannot read this request."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
   const draft = p.data.proposal;
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   if (document && !document.ok) return fail(document.message,422);
   const { room, invoice } = p.data;
   if (invoice && (!document || getInvoice(invoice)?.proposal.threadId !== draft.threadId)) {
-    return fail("Facture expirée ou sans rapport avec le dossier.", 422);
+    return fail("Invoice expired or unrelated to this case.", 422);
   }
   const entry = decide(p.data,currentBrain(req).settings);
   if (entry.action !== "approved") return ok(entry);

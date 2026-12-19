@@ -30,7 +30,7 @@ export async function submitNoteToApi(
       ok: false,
       kind: "offline",
       message:
-        "Pas de connexion réseau. Votre note est gardée sur le téléphone et partira dès le retour du signal.",
+        "Offline. Your note is saved on this phone and will sync when you reconnect.",
     };
   }
 
@@ -56,7 +56,7 @@ export async function submitNoteToApi(
       const msg =
         data && "error" in data && typeof data.error === "string"
           ? data.error
-          : "Impossible de lire la note pour le moment. Réessayez dans un instant.";
+          : "Cannot read this note right now. Try again shortly.";
       return { ok: false, kind: "server", message: msg };
     }
 
@@ -64,7 +64,7 @@ export async function submitNoteToApi(
       return {
         ok: false,
         kind: "server",
-        message: "Réponse inattendue du serveur. Réessayez.",
+        message: "Unexpected server response. Try again.",
       };
     }
 
@@ -76,14 +76,14 @@ export async function submitNoteToApi(
         ok: false,
         kind: "timeout",
         message:
-          "La réponse met trop de temps (réseau lent). Votre note est gardée en attente pour être renvoyée.",
+          "Slow connection. Your note is queued for another attempt.",
       };
     }
     return {
       ok: false,
       kind: "offline",
       message:
-        "Connexion coupée pendant l'envoi. Votre note est gardée en sécurité sur le téléphone.",
+        "Disconnected. Your note is saved on your phone.",
     };
   }
 }

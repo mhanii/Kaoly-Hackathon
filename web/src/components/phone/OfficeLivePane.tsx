@@ -229,7 +229,7 @@ export function OfficeLivePane({
                       </div>
                       {typeof prop.amountHt === "number" && (
                         <span className="font-mono text-sm font-semibold text-[var(--ink)]">
-                          {formatEur(prop.amountHt, lang)} HT
+                          {formatEur(prop.amountHt, lang)} excl. VAT
                         </span>
                       )}
                     </div>
@@ -287,7 +287,7 @@ export function OfficeLivePane({
                         {prop.needsApproval && !decision
                           ? t(
                               `Décider dans /fil (${prop.owner.name})`,
-                              `Approve in /fil (${prop.owner.name})`,
+                              `Review in the case (${prop.owner.name})`,
                             )
                           : t("Voir le fil", "View thread")}
                         <ArrowUpRight className="w-3.5 h-3.5" />

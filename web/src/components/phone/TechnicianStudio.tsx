@@ -502,7 +502,7 @@ export function TechnicianStudio({ initialJobs }: Props) {
               </div>
             )}
 
-            {/* Plain-French structured result after sending a note */}
+            {/* Plain-English structured result after sending a note */}
             {currentOutcome && (
               <NoteFeedbackPanel
                 result={currentOutcome.result}
@@ -510,7 +510,7 @@ export function TechnicianStudio({ initialJobs }: Props) {
                 busy={busy}
                 onReplyMissing={async (answer) => {
                   const combined = currentOutcome.result.transcript.trim()
-                    ? `${currentOutcome.result.transcript} — Précision : ${answer}`
+                    ? `${currentOutcome.result.transcript} — Follow-up: ${answer}`
                     : answer;
                   await sendPayload(selectedJob, { text: combined });
                 }}

@@ -585,7 +585,7 @@ export function VoiceRecorderDock({
                   )
                 : t(
                     "10 secondes en français suffisent",
-                    "10 seconds in French is enough",
+                    "A ten-second note is enough",
                   )}
             </span>
           </span>

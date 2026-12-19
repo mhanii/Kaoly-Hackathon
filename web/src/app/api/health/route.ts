@@ -6,5 +6,5 @@ import { ok } from "../_util";
 export async function GET() {
   // The key exists only at run time.
   await connection();
-  return ok({ ok: true, jobs: getPlan().summary.total, privacy: knownLoaded(), ai: process.env.GEMINI_API_KEY ? "configurée" : "absente (lecteur de règles)" });
+  return ok({ ok: true, jobs: getPlan().summary.total, privacy: knownLoaded(), ai: process.env.GEMINI_API_KEY ? "configured" : "unavailable (rules reader)" });
 }

@@ -131,11 +131,11 @@ export async function POST(req: Request) {
     req.headers.get("sec-fetch-site") === "cross-site" ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
-    return fail("Origine ou format invalide.", 403);
+    return fail("Invalid origin or format.", 403);
   const input = request.safeParse(
     await readJson(req, 100000).catch(() => null),
   );
-  if (!input.success) return fail("Demande invalide.");
+  if (!input.success) return fail("Invalid request.");
   const body = input.data;
   const { s, scope } = await session();
   if (body.action === "stop") {
@@ -153,7 +153,7 @@ export async function POST(req: Request) {
   const queue = (id: QueueId) =>
     getQueue(brain.settings).find((g) => g.id === id)!.cases;
   const skipped = new Set([...body.seen, ...s.approved]);
-  const conflict = () => fail("Aperçu expiré. Vérifiez les règles.", 409);
+  const conflict = () => fail("Preview expired. Review the rules.", 409);
   if (body.action === "release") {
     if (!s.hold || s.version !== body.version || Date.now() < s.hold.at)
       return conflict();

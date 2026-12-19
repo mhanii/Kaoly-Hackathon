@@ -191,7 +191,7 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
               steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
             ).size
           }{" "}
-          {t("lignes sources", "source rows")}
+          {t("lignes sources", "source rows")} · Translated from the source
         </summary>
         {steps.map((step) => (
           <details key={step.n}>
@@ -234,7 +234,7 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
               charges.length +
               t(" trouvées.", " found.")}
         </h2>
-        <small>{t("TTC", "Incl. VAT")}</small>
+        <small><span style={{whiteSpace:"nowrap"}}>incl. VAT</span></small>
       </div>
       <div className="i-sheets">
         {charges.map((row, i) => {
@@ -277,7 +277,7 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
                   : t("Échéance ", "Due ") + date(row.due, true)}
               </small>
               <small>
-                {eur(row.net)} {t("HT", "before tax")}
+                {eur(row.net)} {t("HT", "excl. VAT")}
               </small>
             </details>
           );

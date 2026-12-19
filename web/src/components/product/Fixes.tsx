@@ -58,7 +58,7 @@ function Fix({
   attachment?: string;
   attach: (token: string) => void;
 }) {
-  const { t, eur, owner } = useProduct();
+  const { t, eur, owner, date, time } = useProduct();
   const { decided, decide, journal } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -126,7 +126,7 @@ function Fix({
       }
     } catch (e) {
       setError(
-        e instanceof Error && e.message.startsWith("Document bloqué")
+        e instanceof Error && e.message.startsWith("Document blocked")
           ? e.message
           : t(
               "Échec de la validation. Réessayez.",
@@ -155,11 +155,11 @@ function Fix({
       ))}
       {p.amountHt !== undefined && (
         <strong className="i-money">
-          {eur(p.amountHt)} <small>{t("HT", "before tax")}</small>
+          {eur(p.amountHt)} <small>{t("HT", "excl. VAT")}</small>
         </strong>
       )}
       {p.message && (
-        <blockquote lang="fr">
+        <blockquote lang="en">
           {document ? (
             <Scramble
               parts={fillParts(document.segments)}
@@ -206,7 +206,7 @@ function Fix({
                 "Open draft credit note · PDF",
               )
             : t(
-                "Ouvrir le projet de facture · PDF",
+                "Open attached draft · PDF",
                 "Open draft invoice · PDF",
               )}
         </a>
@@ -230,14 +230,15 @@ function Fix({
               <div>
                 <strong>
                   {done === "approve"
-                    ? t("Approuvé", "Approved")
-                    : t("Refusé", "Refused")}{" "}
+                    ? t("Approved", "Approved")
+                    : t("Rejected", "Refused")}{" "}
                   · {owner(log?.actor ?? p.owner.name)}
                 </strong>
+                {log && <small>{date(log.at, true)} · {time(log.at)} · {p.rule.id} · {p.evidence.map(e => e.rowId).join(" · ")}</small>}
                 {p.message && (
                   <small>
                     {sending
-                      ? t("Envoi…", "Sending…")
+                      ? t("Sending…", "Sending…")
                       : sent
                         ? t("Remis au téléphone", "Delivered to phone")
                         : t("Aucun envoi", "Not sent")}
@@ -279,7 +280,7 @@ function Fix({
       {document?.delivery && wantsReply && !sent && !sending && (
         <Button onClick={() => deliver(document.delivery!)}>
           <Send size={15} />
-          {t("Envoyer au téléphone", "Send to phone")}
+          {t("Send au téléphone", "Send to phone")}
         </Button>
       )}
     </article>

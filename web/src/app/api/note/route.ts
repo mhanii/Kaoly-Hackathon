@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (error) return error;
   let raw: unknown;
   try { raw = await readJson(req, MAX_AUDIO_B64 + 4096); } catch (e) {
-    return fail(e instanceof Error && e.message === "too_big" ? "Note trop longue (3 Mo d'audio ou 2000 caractères au maximum)." : "Requête illisible.", e instanceof Error && e.message === "too_big" ? 413 : 400);
+    return fail(e instanceof Error && e.message === "too_big" ? "Note too long (3 MB audio or 2,000 characters maximum)." : "Cannot read this request.", e instanceof Error && e.message === "too_big" ? 413 : 400);
   }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
@@ -27,6 +27,6 @@ export async function POST(req: Request) {
     return ok(await readNote(p.data,currentBrain(req).settings));
   } catch (e) {
     if (e instanceof EngineError) return fail(e.message, e.status);
-    return fail("La note n'a pas pu être lue. Réessayez.", 500);
+    return fail("Could not read the note. Try again.", 500);
   }
 }

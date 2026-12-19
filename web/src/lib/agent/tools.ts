@@ -514,7 +514,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: inv.file,
         branch: inv.branch,
         date: inv.date,
-        label: `${inv.nature ?? "INVOICE"} · ${inv.totalHt !== null ? eur(inv.totalHt) + " HT" : "?"} (${inv.totalTtc !== null ? eur(inv.totalTtc) + " TTC" : "?"}) · ${inv.paidDate ? `PAID ${inv.paidDate}` : "UNPAID"} · due ${inv.dueDate ?? "?"} · reminders=${inv.reminders ?? 0}`,
+        label: `${inv.nature ?? "INVOICE"} · ${inv.totalHt !== null ? eur(inv.totalHt) + " excl. VAT" : "?"} (${inv.totalTtc !== null ? eur(inv.totalTtc) + " incl. VAT" : "?"}) · ${inv.paidDate ? `PAID ${inv.paidDate}` : "UNPAID"} · due ${inv.dueDate ?? "?"} · reminders=${inv.reminders ?? 0}`,
         quote: inv.visitId ? `Linked visit ${inv.visitId}` : "No linked visit ref",
         fields: {
           clientRef: inv.clientRef,
@@ -675,7 +675,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "stock_vehicules",
           branch: "Shared",
           label: `Van stock for ${args.technicianId}: ${vanQty} unit(s) of ${ref}`,
-          quote: `quantite=${vanQty}`,
+          quote: `quantity=${vanQty}`,
           fields: { technicianId: args.technicianId, partRef: ref, vanQty },
         });
       }
@@ -697,7 +697,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: p.ref,
             file: "catalogue_pieces",
             branch: "Shared",
-            label: `${p.label} (${p.family}, ${p.brand ?? "Universal"}): buy ${p.buyHt !== null ? eur(p.buyHt) : "?"} HT, sell ${p.sellHt !== null ? eur(p.sellHt) : "?"} HT`,
+            label: `${p.label} (${p.family}, ${p.brand ?? "Universal"}): buy ${p.buyHt !== null ? eur(p.buyHt) : "?"} excl. VAT, sell ${p.sellHt !== null ? eur(p.sellHt) : "?"} excl. VAT`,
             quote: `sellHt=${p.sellHt} EUR, buyHt=${p.buyHt} EUR`,
             fields: { ref: p.ref, label: p.label, family: p.family, brand: p.brand, buyHt: p.buyHt, sellHt: p.sellHt },
           });
@@ -708,7 +708,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         rowId: "grille_tarifaire_2026.md",
         file: "grille_tarifaire_2026",
         branch: agencies.length === 1 ? agencies[0] : "Shared",
-        label: agencies.map((ag) => `${RATES[ag].label}: travel ${eur(RATES[ag].travel)} HT, labour ${eur(RATES[ag].hour)} HT/h (1h min, 0.5h steps)`).join(" | "),
+        label: agencies.map((ag) => `${RATES[ag].label}: travel ${eur(RATES[ag].travel)} excl. VAT, labour ${eur(RATES[ag].hour)} excl. VAT/h (1h min, 0.5h steps)`).join(" | "),
         quote: "IDF travel 79, hour 92; Lyon travel 69, hour 86",
         fields: { idfTravel: RATES.Gennevilliers.travel, idfHour: RATES.Gennevilliers.hour, lyTravel: RATES["Vénissieux"].travel, lyHour: RATES["Vénissieux"].hour },
       });
@@ -721,7 +721,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           rowId: "conditions_contrats_2026.md",
           file: "conditions_contrats_2026",
           branch: "Shared",
-          label: "Contract tiers & return rules: Essentiel (travel covered; initial labour & parts billed), Confort (travel & labour covered; parts billed), Premium (travel, labour & parts covered). On ANY return visit (revisite/RETOUR), travel=0 and return labour=0 under any active contract. NO misuse exclusion clause exists in the terms; never invent one — ask a human. Accounting cut-off: reports unbilled after 6 weeks (42 days, e.g. 2026-11-23 -> " + addDays("2026-11-23", 42) + ") are never invoiced.",
+          label: "Contract tiers & return rules: Essentiel (travel covered; initial labour & parts billed), Confort (travel & labour covered; parts billed), Premium (travel, labour & parts covered). On ANY return visit (repeat visit), travel=0 and return labour=0 under any active contract. NO misuse exclusion clause exists in the terms; never invent one — ask a human. Accounting cut-off: reports unbilled after 6 weeks (42 days, e.g. 2026-11-23 -> " + addDays("2026-11-23", 42) + ") are never invoiced.",
           quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts. Return labour=0 under active contract. NO misuse exclusion clause.",
         },
         {
@@ -735,8 +735,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           rowId: "garanties_fabricants.md",
           file: "garanties_fabricants",
           branch: "Shared",
-          label: `Manufacturer warranty: ${Object.entries(WARRANTY_MONTHS).map(([b, m]) => `${b} ${m}m`).join(", ")}; consumables excluded; claim within ${WARRANTY_CLAIM_DAYS} days for buy price + ${WARRANTY_LABOUR_HT} EUR HT.`,
-          quote: `Claim deadline = +${WARRANTY_CLAIM_DAYS} days; labour allowance = ${WARRANTY_LABOUR_HT} EUR HT.`,
+          label: `Manufacturer warranty: ${Object.entries(WARRANTY_MONTHS).map(([b, m]) => `${b} ${m}m`).join(", ")}; consumables excluded; claim within ${WARRANTY_CLAIM_DAYS} days for buy price + ${WARRANTY_LABOUR_HT} EUR excl. VAT.`,
+          quote: `Claim deadline = +${WARRANTY_CLAIM_DAYS} days; labour allowance = ${WARRANTY_LABOUR_HT} EUR excl. VAT.`,
         },
       ];
       return { tool, system: "rules", branch: "Shared", rows, found: "Loaded official company rules (contracts, cut-off, dispatch, warranties)." };

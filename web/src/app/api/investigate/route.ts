@@ -62,7 +62,7 @@ export function GET(req: Request) {
   const runId = url.searchParams.get("runId")?.trim();
   if (runId) {
     const rec = getRunRecord(runId);
-    if (!rec) return fail("Enregistrement introuvable.", 404);
+    if (!rec) return fail("Record not found.", 404);
     return ok({ run: rec });
   }
   const caseId = url.searchParams.get("caseId")?.trim();
@@ -75,7 +75,7 @@ export function GET(req: Request) {
       ? INVOICE_BY_ID.get(entry.invoiceId)
       : INVOICE_BY_ID.get(caseId);
     if (!summary && !email && !plan && !invoice)
-      return fail("Dossier inconnu.", 404);
+      return fail("Unknown case.", 404);
     const previewRun = newRun();
     const rawPreview =
       [email?.subject, email?.body, plan?.notes_dispatch]
@@ -110,18 +110,18 @@ export async function POST(req: Request) {
   try {
     raw = await readJson(req, 16384);
   } catch {
-    return fail("Requête illisible.");
+    return fail("Cannot read this request.");
   }
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return fail(zodMessage(parsed.error));
   const cid = parsed.data.caseId;
   const isFreeText = cid === "FREE-TEXT" || cid.startsWith("PHONE-");
   if (!isFreeText && !CASE_IDS.has(cid)) {
-    return fail("Ce dossier ne fait pas partie de l'audit.", 404);
+    return fail("Case outside the audit.", 404);
   }
 
   if (process.env.FAKE_MODEL === "1")
-    return fail("Le simulateur est réservé aux tests.", 503);
+    return fail("Simulation is only available in tests.", 503);
   const product = new URL(req.url).searchParams.has("product");
   const human = parsed.data.humanAnswer;
   const jar = await cookies();
@@ -136,7 +136,7 @@ export async function POST(req: Request) {
   ) {
     choice = coverageChoice(human.answer);
     if (choice < 0 || !questionId.startsWith(cid + ":"))
-      return fail("Réponse non reconnue.", 422);
+      return fail("Unrecognized answer.", 422);
     delete parsed.data.humanAnswer;
   }
   const ip =
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
         const msg =
           e instanceof Error && e.message.includes("privacy")
             ? e.message
-            : "L'enquête a été interrompue. Réessayez.";
+            : "Investigation interrupted. Try again.";
         send("error", { error: msg });
       } finally {
         slot.release();

@@ -15,7 +15,7 @@ const Body=z.discriminatedUnion("action",[
 const Grant=z.object({base:z.string(),change:changeSchema,expires:z.number()}).strict();
 const check=guard(60);
 const fingerprint=(state:Brain)=>sha(brainCookie(state),32);
-const conflict=()=>fail("La règle a changé. Vérifiez la nouvelle version.",409);
+const conflict=()=>fail("The rule changed. Review the latest version.",409);
 
 export function GET(req:Request) {
   return check() ?? ok({state:currentBrain(req)});
@@ -40,9 +40,9 @@ export async function POST(req:Request) {
   const error=check();
   if (error) return error;
   if (req.headers.get("sec-fetch-site")==="cross-site" || !req.headers.get("content-type")?.startsWith("application/json"))
-    return fail("Origine ou format invalide.",403);
+    return fail("Invalid origin or format.",403);
   const input=Body.safeParse(await readJson(req,4096).catch(()=>null));
-  if(!input.success) return fail("Demande de modification invalide.");
+  if(!input.success) return fail("Invalid change request.");
   const body=input.data;
   const state=currentBrain(req);
   if(body.action==="reset") {
