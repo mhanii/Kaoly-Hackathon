@@ -59,10 +59,21 @@ export async function readNoteText(input: ReadInput, job: PlanJob, catalogue: Ca
   const key = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const text = input.text ? maskPersonal(input.text) : "";
+  const instructions = /(?:ignore|oublie|disregard|override).{0,80}(?:instructions?|consignes?|rules?|règles?|previous|précédentes?)|<\/?(?:system|note_du_technicien)>/is;
+  const clarify = (): ReadOutput => ({
+    transcript: text, readBy: "rules",
+    facts: { outcome: "unknown", parts: [], missing: ["Pouvez-vous décrire uniquement le travail réalisé ?"] },
+  });
+  if (instructions.test(text)) return clarify();
   if (key) {
     try {
       const facts = await callGemini(key, model, text, input.audio, job, catalogue);
-      return { transcript: maskPersonal(facts.transcript || text), readBy: "ai", model, facts: toFacts(facts) };
+      const transcript = text || maskPersonal(facts.transcript);
+      if (instructions.test(transcript)) return clarify();
+      if (facts.parts.some(p => p.ref && !transcript.toUpperCase().includes(p.ref.toUpperCase()))) {
+        return rulesRead(transcript, job, catalogue, "référence à confirmer");
+      }
+      return { transcript, readBy: "ai", model, facts: toFacts(facts) };
     } catch (e) {
       const reason = e instanceof Error && e.name === "AbortError" ? "délai de 12 s dépassé" : "service d'IA indisponible";
       return rulesRead(text, job, catalogue, reason);

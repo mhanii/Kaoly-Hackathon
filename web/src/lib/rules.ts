@@ -163,7 +163,7 @@ const FAMILY_WORDS: [RegExp, string, string][] = [
   [/charniere|ferme-porte|ferme porte/, "CHARN", "charnière / ferme-porte"],
   [/moteur d extraction|moteur extraction/, "MOTEX", "moteur d'extraction"],
 ];
-const REF_RE = /\b([A-Z]{3,6}-[A-Z]{3}-\d{3})\b/gi;
+const REF_RE = /\b([A-Z]{2,12}-(?:[A-Z]{2,10}-)?\d{2,8})\b/gi;
 
 export function parseMinutes(t: string): number | undefined {
   const s = norm(t);
@@ -336,6 +336,7 @@ export function proposalsFromFacts(job: PlanJob, ctx: ThreadCtx, facts: Facts, c
   const byRef = new Map(catalogue.map((c) => [c.ref, c]));
   const contract = ctx.contract && job.contract ? { plan: ctx.contract.plan, active: ctx.contract.active } : null;
   const contractEv: Evidence[] = ctx.contract ? [{ file: "contrats_maintenance", rowId: ctx.contract.id, quote: `${ctx.contract.plan}, ${ctx.contract.status}` }] : [];
+  if (facts.missing.some(q => q.includes("catalogue"))) return [];
   const knownParts = facts.parts.filter((p) => p.ref && byRef.get(p.ref));
   const unknownParts = facts.parts.filter((p) => !p.ref);
 

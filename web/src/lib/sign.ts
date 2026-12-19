@@ -3,7 +3,12 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import type { Proposal } from "./types";
 
 const g = globalThis as unknown as { __lefilSecret?: string };
+export function signingReady() {
+  return process.env.NODE_ENV !== "production" || (process.env.SIGNING_SECRET?.trim().length ?? 0) >= 16;
+}
+
 function secret(): string {
+  if (!signingReady()) throw new Error("Signature indisponible.");
   const env = process.env.SIGNING_SECRET;
   if (env && env.length >= 16) return env;
   // No secret configured: one random key per server process. Never shipped to the browser.
@@ -31,7 +36,7 @@ export function signProposal(p: Omit<Proposal, "signature">): Proposal {
 }
 
 export function verifyProposal(p: Proposal): boolean {
-  if (!p || typeof p.signature !== "string") return false;
+  if (!p || typeof p.signature !== "string" || !/^[a-f0-9]{64}$/.test(p.signature) || !signingReady()) return false;
   const { signature, ...rest } = p;
   const want = createHmac("sha256", secret()).update(canonical(rest)).digest();
   let got: Buffer;
