@@ -45,8 +45,10 @@ export function useRoom(room: string, onIncoming?: (m: Msg) => void) {
     poll = setInterval(() => { if (!dead) void catchUp(); }, 4000); // safety net: bad proxies, sleeping tabs
     const onVis = () => { if (document.visibilityState === "visible") void catchUp(); };
     document.addEventListener("visibilitychange", onVis);
+    const onOff = () => setStatus((x) => (x === "expired" ? x : "reconnecting"));
     window.addEventListener("online", onVis);
-    return () => { dead = true; es?.close(); if (poll) clearInterval(poll); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("online", onVis); };
+    window.addEventListener("offline", onOff);
+    return () => { dead = true; es?.close(); if (poll) clearInterval(poll); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("online", onVis); window.removeEventListener("offline", onOff); };
   }, [room, take]);
 
   const send = useCallback(async (text: string): Promise<{ ok: boolean; error?: string }> => {

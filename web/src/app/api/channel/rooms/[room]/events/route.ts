@@ -1,6 +1,5 @@
 import { getRoom, since, subscribe } from "@/lib/channel/rooms";
 
-export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ room: string }> };
 
 /** Server-sent events. Reconnect with Last-Event-ID (or ?after=) and the missed messages come first. */
