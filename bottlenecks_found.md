@@ -1,5 +1,7 @@
 # Bottlenecks found at Brévane
 
+[Versión en español](problemas_encontrados.md)
+
 **Version 3, 19 Dec 2026, 10:45.** Cross-checked by four independent analyses: money, customers, operations and root cause.
 Ideas for what to build: [`solution_ideas.md`](solution_ideas.md).
 
