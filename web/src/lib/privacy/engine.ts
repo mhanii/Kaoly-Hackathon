@@ -169,7 +169,11 @@ export function view(real: string, run: Run): PrivacyView {
   return { seen: m.text, shown: unmask(m.text, run), masked: m.masked, kinds: m.kinds, note: "Pseudonymisation et minimisation des données : des étapes qui soutiennent le RGPD. Jeu de données synthétique." };
 }
 
+export class PrivacyUnavailable extends Error { constructor() { super("privacy list missing: model calls refused"); this.name = "PrivacyUnavailable"; } }
+/** In production (or PRIVACY_REQUIRE=1) a missing names list means NO model call at all. */
+export const privacyReady = (): boolean => loadKnown().loaded || !(process.env.NODE_ENV === "production" || process.env.PRIVACY_REQUIRE === "1");
 export async function throughGateway(prompt: string, run: Run, send: (maskedPrompt: string) => Promise<string>) {
+  if (!privacyReady()) throw new PrivacyUnavailable();
   const m = mask(prompt, run);
   const answerMasked = await send(m.text);
   const answer = unmask(answerMasked, run);
