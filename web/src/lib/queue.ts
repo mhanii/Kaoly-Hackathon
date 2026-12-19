@@ -11,9 +11,13 @@ type Row = {
 const data = rows as Row[];
 export const queueIds = new Set(data.map(r=>r.id));
 // Reuse the formatter across all invoice and renewal drafts in one queue.
-const money = new Intl.NumberFormat('en-GB',{style:'currency',currency:'EUR'}).format;
-const date = new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:"EUR"}).format;
+const date = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 const day = (s:string) => date.format(new Date(s));
+const planName = (plan:string) => plan === "Essentiel" ? "Essential" : plan === "Confort" ? "Comfort" : plan;
+// The export has the same field note in four case/accent variants.
+const note = (excerpt:string) => /^armoire ancienne, pr[eé]voir remplacement$/i.test(excerpt)
+  ? "Old cabinet. Plan for replacement." : excerpt;
 const offset = (date:string) => (Date.parse(date)-Date.UTC(2026,11,1))/86400000;
 
 export function routing(r:Row, s:Settings) {
@@ -39,25 +43,25 @@ function draft(r:Row, owner:Proposal["owner"], s:Settings):ProposalDraft {
     case "quotes": return {...common,kind:"draft_quote",title:"Review a replacement quote",
       why:"The maintenance report recommends replacing the cabinet. No quote is linked.",
       rule:{id:"R-DEVIS-REMPLACEMENT",text:"Draft a quote when a report recommends replacement. Leave pricing to sales."},
-      evidence:[ev(r.source!,r.id,"Old refrigerated cabinet. Plan for replacement.",r.date)],
-      message:"Replace the refrigerated cabinet. Confirm model and dimensions before pricing."};
+      evidence:[ev(r.source!,r.id,note(r.excerpt!),r.date)],
+      message:"Replacement refrigerated cabinet. Confirm the model and dimensions before pricing."};
     case "billing": return {...common,kind:"block_invoice",title:"Check the contract before billing",
-      why:`${money(r.charged!)} billed excl. VAT. Contract calculation gives ${money(r.due!)}. Verify the difference before any credit.`,
+      why:`Billed ${money(r.charged!)} excl. VAT. The contract allows ${money(r.due!)} excl. VAT. Check the difference before issuing credit.`,
       amountHt:r.due,
-      rule:{id:"R-CONTRAT-COUVERTURE",text:"Travel is covered. Return labour is covered, as is initial labour on Confort and Premium. Premium covers parts."},
+      rule:{id:"R-CONTRAT-COUVERTURE",text:"All plans cover travel and labour on return visits. Comfort and Premium also cover labour on the first visit. Premium covers parts."},
       evidence:[ev("factures_lyon_ebp",r.id,money(r.charged!)+" excl. VAT",r.date),
         ev("interventions_lyon",r.visit!,"Labour due · "+money(r.labour!)),
-        ev("parc_equipements",r.equipment!,r.contract!),ev("contrats_maintenance",r.contract!,r.plan!)]};
+        ev("parc_equipements",r.equipment!,r.contract!),ev("contrats_maintenance",r.contract!,planName(r.plan!))]};
     case "renewals": return {...common,kind:"customer_message",title:"Review the renewal letter",
       why:`Estimated expiry ${day(r.date)}. No renewal email found for this term. Verify the date first.`,
       rule:{id:"R-RENEW",text:`Review express renewals within ${s.renewalDays} days. Estimate the end as one year less one day from renewal or start.`},
-      evidence:[ev("contrats_maintenance",r.id,`${r.plan} · ${money(r.amount!)} excl. VAT per year`,r.start)],
-      amountHt:r.amount!,message:`Hello, would you like to renew your ${r.plan} contract ${r.id} at the current annual rate of ${money(r.amount!)} excl. VAT? We can send the proposal for signature. Kind regards, Brévane.`};
+      evidence:[ev("contrats_maintenance",r.id,`${planName(r.plan!)} · ${money(r.amount!)} per year excl. VAT`,r.start)],
+      amountHt:r.amount!,message:`Hello,\n\nWould you like to renew your ${planName(r.plan!)} contract ${r.id} at the current annual rate of ${money(r.amount!)} excl. VAT? We can send you a renewal proposal to sign.\n\nKind regards,\nBrévane`};
     case "reminders": return {...common,kind:"customer_message",title:"Review the payment reminder",
       why:`${-offset(r.date)} days overdue. No payment recorded. Confirm the customer and balance before contact.`,
       rule:{id:"R-REMIND",text:`At least ${s.reminderDays} day(s) overdue with zero recorded reminders. A blank count is unknown.`},
       evidence:[ev(r.agency==="Vénissieux"?"factures_lyon_ebp":"factures_idf_sage",r.id,money(r.amount!)+" incl. VAT · 0 reminders",r.date)],
-      message:`Hello, our records show that invoice ${r.id} for ${money(r.amount!)} incl. VAT was due on ${day(r.date)}. Could you confirm the expected payment date? Please ignore this reminder if you’ve already paid. Kind regards, Brévane.`};
+      message:`Hello,\n\nOur records show an outstanding balance of ${money(r.amount!)} incl. VAT on invoice ${r.id}, due on ${day(r.date)}. Could you confirm when we can expect payment? If you’ve already paid, please disregard this reminder.\n\nKind regards,\nBrévane`};
   }
 }
 const agents = {quotes:"Quote drafter",billing:"Billing guard",renewals:"Renewal agent",reminders:"Reminder agent"};
@@ -84,7 +88,7 @@ export function groups(dispatch:QueueCase[], sign:(id:string,d:ProposalDraft)=>P
     group("quotes","Missed quotes","No linked quote followed these replacement notes before September. Prices need review.","unpriced"),
     group("billing","Lyon billing","328 of 612 invoices checked exceed estimated contract charges excl. VAT.","refunds"),
     group("renewals","Upcoming renewals",`Estimated expiry within ${s.renewalDays} days, with no renewal email found this term.`,"annual"),
-    group("reminders","Overdue invoices","Unpaid balances including tax with zero recorded reminders. Blank counts excluded.","receivable"),
+    group("reminders","Overdue invoices","Unpaid balances incl. VAT with zero recorded reminders. Blank counts excluded.","receivable"),
   ];
 }
 

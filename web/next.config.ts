@@ -13,6 +13,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  serverExternalPackages: ["node:sqlite"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

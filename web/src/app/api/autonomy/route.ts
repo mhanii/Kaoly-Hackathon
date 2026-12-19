@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { guard, fail, ok, readJson } from "../_util";
-import { currentBrain } from "@/lib/policy";
 import { getQueue, decide } from "@/lib/engine";
 import { sealPolicy, openPolicy, sha } from "@/lib/sign";
+import {
+  attachSessionCookies,
+  enforcePermission,
+  readSession,
+  rejectForgedSession,
+} from "@/lib/access/server";
+import { appendAudit, getBrainState, getDecision, saveDecision } from "@/lib/db/index";
 import {
   agents,
   cap,
@@ -50,7 +55,7 @@ const permit = z
   })
   .strict();
 const check = guard(90);
-type Session = {
+type AutonomyState = {
   version: number;
   grants: Grants;
   approved: Set<string>;
@@ -60,46 +65,38 @@ type Session = {
   hold?: { ids: string[]; at: number; brain: number };
 };
 const root = globalThis as typeof globalThis & {
-  __autonomy?: Map<string, Session>;
+  __autonomy?: Map<string, AutonomyState>;
 };
 const sessions = (root.__autonomy ??= new Map());
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(
     new Date(),
   );
-async function session() {
-  const jar = await cookies();
-  const cookie = openPolicy(jar.get("churro-autonomy")?.value ?? "") as {
-    scope?: string;
-  } | null;
+
+function getWorkspaceAutonomy(workspaceId: string): AutonomyState {
   const now = Date.now();
   for (const [id, s] of sessions) if (s.until <= now) sessions.delete(id);
-  let scope = cookie?.scope;
-  if (!scope || !sessions.has(scope)) {
-    scope = randomUUID();
+  let s = sessions.get(workspaceId);
+  if (!s) {
     if (sessions.size >= 500) sessions.delete(sessions.keys().next().value!);
-    sessions.set(scope, {
+    s = {
       version: 1,
       grants: {},
       approved: new Set(),
       day: today(),
       used: 0,
       until: now + 7200000,
-    });
-    jar.set("churro-autonomy", sealPolicy({ scope }), {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-    });
+    };
+    sessions.set(workspaceId, s);
   }
-  const s = sessions.get(scope)!;
   if (s.day !== today()) {
     s.day = today();
     s.used = 0;
   }
-  return { s, scope };
+  return s;
 }
-function state(s: Session): Control {
+
+function state(s: AutonomyState): Control {
   return {
     version: s.version,
     grants: s.grants,
@@ -108,55 +105,92 @@ function state(s: Session): Control {
     used: s.used,
   };
 }
-function log(summary: string): AuditEntry {
+
+function buildLog(actorName: string, summary: string): AuditEntry {
   return {
     id: "B-" + randomUUID(),
     threadId: "brain",
-    actor: "Management",
+    actor: actorName,
     at: new Date().toISOString(),
     ruleId: "B-autonomy",
     summary,
     action: "approved",
   };
 }
-export async function GET() {
+
+export async function GET(req: Request) {
   const error = check();
   if (error) return error;
-  return ok({ state: state((await session()).s) });
+  const session = readSession(req);
+  if (session.forged) return rejectForgedSession(session, "autonomy");
+  const s = getWorkspaceAutonomy(session.workspaceId);
+  return attachSessionCookies(
+    ok({ state: state(s) }),
+    session.workspaceId,
+    session.actor.id,
+  );
 }
+
 export async function POST(req: Request) {
   const error = check();
   if (error) return error;
   if (
     req.headers.get("sec-fetch-site") === "cross-site" ||
     !req.headers.get("content-type")?.startsWith("application/json")
-  )
+  ) {
     return fail("Invalid origin or format.", 403);
+  }
+  const session = readSession(req);
+  if (session.forged) return rejectForgedSession(session, "autonomy");
+
   const input = request.safeParse(
     await readJson(req, 100000).catch(() => null),
   );
   if (!input.success) return fail("Invalid request.");
   const body = input.data;
-  const { s, scope } = await session();
+  const brain = getBrainState(session.workspaceId);
+
+  // Director-only guard on all autonomy changes (server rule wins over UI).
+  const gate = enforcePermission(
+    session,
+    "set_autonomy",
+    { settings: brain.settings },
+    { threadId: "brain", ruleId: "B-autonomy" },
+  );
+  if (!gate.ok) return gate.response;
+
+  const scope = session.workspaceId;
+  const s = getWorkspaceAutonomy(scope);
+
   if (body.action === "stop") {
     s.hold = undefined;
-    for (const agent of agents)
-      if (s.grants[agent]?.mode === "auto")
+    for (const agent of agents) {
+      if (s.grants[agent]?.mode === "auto") {
         s.grants[agent] = { ...s.grants[agent]!, mode: "ask" };
+      }
+    }
     s.version++;
-    return ok({
-      state: state(s),
-      entries: [log("Automatic drafts stopped · manual review restored")],
-    });
+    const entry = appendAudit(
+      scope,
+      buildLog(session.actor.name, "Automatic drafts stopped · manual review restored"),
+      { actorId: session.actor.id, actorRole: session.actor.role },
+    );
+    return attachSessionCookies(
+      ok({ state: state(s), entries: [entry] }),
+      scope,
+      session.actor.id,
+    );
   }
-  const brain = currentBrain(req);
+
   const queue = (id: QueueId) =>
     getQueue(brain.settings).find((g) => g.id === id)!.cases;
   const skipped = new Set([...body.seen, ...s.approved]);
-  const conflict = () => fail("Preview expired. Review the rules.", 409);
+  const conflict = () => fail("Preview expired. Please check the rules.", 409);
+
   if (body.action === "release") {
-    if (!s.hold || s.version !== body.version || Date.now() < s.hold.at)
+    if (!s.hold || s.version !== body.version || Date.now() < s.hold.at) {
       return conflict();
+    }
     const hold = s.hold;
     s.hold = undefined;
     s.version++;
@@ -172,27 +206,56 @@ export async function POST(req: Request) {
       for (const id of hold.ids) {
         if (!fresh.includes(id) || s.used >= cap) continue;
         const proposal = items.find((c) => c.id === id)!.proposal;
+        const already = getDecision(scope, proposal.id);
         const entry = decide(
           {
             proposal,
             actor: "Reminder agent",
-            seen: [...skipped],
+            seen: already ? [proposal.id, ...skipped] : [...skipped],
             decision: "approve",
+            skipGlobalReplay: true,
           },
           brain.settings,
         );
         if (entry.action === "approved") {
-          s.used++;
-          s.approved.add(proposal.id);
-          skipped.add(proposal.id);
+          const inserted = saveDecision(
+            scope,
+            proposal,
+            "approve",
+            session.actor,
+            null,
+            entry.at,
+          );
+          if (inserted) {
+            s.used++;
+            s.approved.add(proposal.id);
+            skipped.add(proposal.id);
+          }
         }
-        entries.push(entry);
+        entries.push(
+          appendAudit(scope, entry, {
+            actorId: "AG-CHURRO",
+            actorRole: "agent",
+          }),
+        );
       }
     }
-    if (!entries.length)
-      entries.push(log("Hold cancelled · no eligible draft"));
-    return ok({ state: state(s), entries });
+    if (!entries.length) {
+      entries.push(
+        appendAudit(
+          scope,
+          buildLog(session.actor.name, "Hold cancelled · no eligible draft"),
+          { actorId: session.actor.id, actorRole: session.actor.role },
+        ),
+      );
+    }
+    return attachSessionCookies(
+      ok({ state: state(s), entries }),
+      scope,
+      session.actor.id,
+    );
   }
+
   if (s.hold) return conflict();
   const parsed =
     body.action === "apply" ? permit.safeParse(openPolicy(body.token)) : null;
@@ -210,7 +273,11 @@ export async function POST(req: Request) {
       digest,
       expires: Date.now() + 300000,
     });
-    return ok({ state: state(s), preview: { ...list, token } });
+    return attachSessionCookies(
+      ok({ state: state(s), preview: { ...list, token } }),
+      scope,
+      session.actor.id,
+    );
   }
   const verified = parsed?.data;
   if (
@@ -219,22 +286,29 @@ export async function POST(req: Request) {
     verified.version !== s.version ||
     verified.expires < Date.now() ||
     verified.digest !== digest
-  )
+  ) {
     return conflict();
+  }
   s.grants[agent] = grant;
   s.version++;
-  if (list.automatic.length)
+  if (list.automatic.length) {
     s.hold = {
       ids: list.automatic,
       at: Date.now() + holdMs,
       brain: brain.version,
     };
-  return ok({
-    state: state(s),
-    entries: [
-      log(
-        `${agent} · ${grant.mode}${grant.mode === "auto" ? ` < €${grant.limit} · ${list.automatic.length} held` : ""}`,
-      ),
-    ],
-  });
+  }
+  const entry = appendAudit(
+    scope,
+    buildLog(
+      session.actor.name,
+      `${agent} · ${grant.mode}${grant.mode === "auto" ? ` < €${grant.limit} · ${list.automatic.length} held` : ""}`,
+    ),
+    { actorId: session.actor.id, actorRole: session.actor.role },
+  );
+  return attachSessionCookies(
+    ok({ state: state(s), entries: [entry] }),
+    scope,
+    session.actor.id,
+  );
 }

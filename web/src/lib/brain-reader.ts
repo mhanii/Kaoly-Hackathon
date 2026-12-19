@@ -5,10 +5,10 @@ import type { Guidance } from "./brain";
 
 const hintSchema=z.object({topic:z.enum(["approval","renewal","reminder","dispute","unknown"])});
 const hints={
-  approval:["Which invoice amount in euros should trigger CFO review?","Quel montant en euros doit déclencher la validation du DAF ?"],
-  renewal:["How many days before expiry should we review renewals?","Combien de jours avant l’échéance faut-il examiner le renouvellement ?"],
-  reminder:["How many days overdue before a reminder?","Combien de jours de retard avant une relance ?"],
-  dispute:["Should Paris or Lyon handle Lyon disputes?","Qui doit traiter les litiges de Lyon, Paris ou Lyon ?"],
+  approval:"Which invoice amount in euros should trigger CFO review?",
+  renewal:"How many days before expiry should we review renewals?",
+  reminder:"How many days overdue before a reminder?",
+  dispute:"Should Paris or Lyon handle Lyon disputes?",
 };
 
 // The optional model can narrow a question. It cannot provide a policy value or a permission.
@@ -31,7 +31,6 @@ export async function clarifyWithModel(input:string,fallback:Guidance):Promise<G
     });
     const {topic}=hintSchema.parse(JSON.parse(gated.answer));
     if(topic==="unknown") return fallback;
-    const [en]=hints[topic];
-    return {kind:"question",en,fr:en};
+    return {kind:"question",en:hints[topic]};
   } catch {return fallback;}
 }
