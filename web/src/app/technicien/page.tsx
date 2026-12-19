@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPlan } from "@/lib/engine";
 import { TechnicianStudio } from "@/components/phone/TechnicianStudio";
 
 export const metadata: Metadata = {
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function TechnicienPage() {
-  return <TechnicianStudio />;
+  const { jobs } = getPlan();
+  return <TechnicianStudio initialJobs={jobs} />;
 }

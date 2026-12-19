@@ -20,6 +20,7 @@ import type {
   Proposal,
   ThreadEvent,
 } from "@/lib/types";
+import type { Decision } from "@/lib/store";
 import { Badge, useLang } from "@/components/ui";
 import {
   formatCheckKind,
@@ -31,8 +32,10 @@ import {
 type Props = {
   job: PlanJob;
   baseEvents: ThreadEvent[];
+  baseProposals: Proposal[];
   liveEvents: ThreadEvent[];
   liveProposals: Proposal[];
+  decided: Record<string, Decision>;
   journal: AuditEntry[];
   pendingCount: number;
   simulateOffline: boolean;
@@ -43,8 +46,10 @@ type Props = {
 export function OfficeLivePane({
   job,
   baseEvents,
+  baseProposals,
   liveEvents,
   liveProposals,
+  decided,
   journal,
   pendingCount,
   simulateOffline,
@@ -55,18 +60,23 @@ export function OfficeLivePane({
   const reduced = useReducedMotion();
 
   const allEvents = [...baseEvents, ...liveEvents];
-  const jobJournal = journal.filter((j) => j.threadId === job.id).slice(0, 5);
-
-  const decisionByProposal = new Map<string, AuditEntry>();
-  for (const entry of journal) {
-    if (
-      entry.proposalId &&
-      (entry.action === "approved" || entry.action === "rejected") &&
-      !decisionByProposal.has(entry.proposalId)
-    ) {
-      decisionByProposal.set(entry.proposalId, entry);
+  const mergedProposals = (() => {
+    const seen = new Set<string>();
+    const list: Proposal[] = [];
+    for (const p of [...liveProposals, ...baseProposals]) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        list.push(p);
+      }
     }
-  }
+    return list;
+  })();
+
+  // Store journal is newest-last; display most recent first
+  const jobJournal = journal
+    .filter((j) => j.threadId === job.id)
+    .slice(-5)
+    .reverse();
 
   return (
     <aside
@@ -174,11 +184,11 @@ export function OfficeLivePane({
             {t("Propositions issues des règles", "Rule proposals for the office")}
           </h3>
           <span className="font-mono text-xs text-[var(--muted)]">
-            {liveProposals.length}
+            {mergedProposals.length}
           </span>
         </div>
 
-        {liveProposals.length === 0 ? (
+        {mergedProposals.length === 0 ? (
           <div className="rounded-xl bg-[#FAFAFA] border border-dashed border-black/15 p-4 text-[13.5px] text-[var(--secondary)] leading-relaxed">
             {pendingCount > 0
               ? t(
@@ -193,9 +203,9 @@ export function OfficeLivePane({
         ) : (
           <div className="space-y-2.5">
             <AnimatePresence initial={false}>
-              {liveProposals.map((prop) => {
+              {mergedProposals.map((prop) => {
                 const kind = formatProposalKind(prop.kind, t);
-                const decided = decisionByProposal.get(prop.id);
+                const decision = decided[prop.id];
                 return (
                   <motion.div
                     key={prop.id}
@@ -207,15 +217,11 @@ export function OfficeLivePane({
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Badge tone={kind.tone}>{kind.label}</Badge>
-                        {decided && (
+                        {decision && (
                           <Badge
-                            tone={
-                              decided.action === "approved"
-                                ? "success"
-                                : "block"
-                            }
+                            tone={decision === "approve" ? "success" : "block"}
                           >
-                            {decided.action === "approved"
+                            {decision === "approve"
                               ? t("Approuvé", "Approved")
                               : t("Refusé", "Refused")}
                           </Badge>
@@ -261,7 +267,10 @@ export function OfficeLivePane({
                     {prop.message && (
                       <div className="rounded-lg bg-white border border-black/[0.06] px-3 py-2 text-xs text-[var(--secondary)]">
                         <span className="font-semibold text-[var(--ink)]">
-                          {t("Message prêt (jamais envoyé seul) :", "Draft message (never sent automatically):")}
+                          {t(
+                            "Message prêt (jamais envoyé seul) :",
+                            "Draft message (never sent automatically):",
+                          )}
                         </span>{" "}
                         {prop.message}
                       </div>
@@ -275,7 +284,7 @@ export function OfficeLivePane({
                         href={`/fil/${job.id}`}
                         className="font-sans font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
                       >
-                        {prop.needsApproval && !decided
+                        {prop.needsApproval && !decision
                           ? t(
                               `Décider dans /fil (${prop.owner.name})`,
                               `Approve in /fil (${prop.owner.name})`,
