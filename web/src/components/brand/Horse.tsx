@@ -23,24 +23,36 @@ type HorseProps = {
   state?: HorseState;
   size?: CSSProperties["width"];
   paused?: boolean;
+  /** Render a still instead of attaching playback. */
+  elapsedMs?: number;
   className?: string;
   label?: string;
   style?: CSSProperties;
 };
 
-export function Horse({ state = "idle", size = 48, paused = false, className, label, style }: HorseProps) {
+export function Horse({ state = "idle", size = 48, paused = false, elapsedMs, className, label, style }: HorseProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playback = useRef<Playback | null>(null);
   useEffect(() => {
-    const player = window.Horse.mount(canvas.current!);
+    const node = canvas.current!;
+    if (elapsedMs !== undefined) {
+      const draw = () => window.Horse.draw(node, state, elapsedMs);
+      const observer = new ResizeObserver(draw);
+      observer.observe(node);
+      draw();
+      return () => observer.disconnect();
+    }
+    const player = window.Horse.mount(node, { state });
     playback.current = player;
-    return () => player.destroy();
-  }, []);
-  useEffect(() => playback.current?.setState(state), [state]);
+    return () => {
+      player.destroy();
+      playback.current = null;
+    };
+  }, [state, elapsedMs]);
   useEffect(() => {
     if (paused) playback.current?.pause();
     else playback.current?.play();
-  }, [paused]);
+  }, [paused, state, elapsedMs]);
   return (
     <canvas ref={canvas} className={className} role={label ? "img" : undefined}
       aria-label={label} aria-hidden={!label}
