@@ -66,8 +66,7 @@ svg.lucide {
 .fil-head nav,
 .fil-head a,
 .fil-btn,
-.fil-badge,
-.fil-language {
+.fil-badge {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -109,25 +108,6 @@ svg.lucide {
 }
 .fil-head nav a[aria-current] svg {
   color: var(--accent);
-}
-.fil-language {
-  min-height: 44px;
-  font-size: 13px;
-  gap: 5px;
-  letter-spacing: -0.02em;
-}
-.fil-language svg {
-  margin-right: 4px;
-}
-.fil-language span {
-  opacity: 0.65;
-}
-.fil-language span[data-active="true"],
-.fil-language:hover span {
-  opacity: 1;
-}
-.fil-language span[data-active="true"] {
-  font-weight: 650;
 }
 .fil-btn,
 .fil-badge {
