@@ -161,21 +161,21 @@ test("a note with no part named produces no order and no invoice", () => {
 const recommendations = [
   "Compresseur changé, ça refroidit. Par contre l armoire à côté est très vieille, il faut prévoir un remplacement.",
   "L’armoire est ancienne, prévoir un remplacement.",
-  "La vitrine est en fin de vie.",
-  "Elle est fatiguee.",
   "Machine à changer bientôt.",
   "Faudrait la remplacer.",
   "Proposer un devis pour la vitrine.",
-  "L'armoire est vieille.",
-  "Cette hotte est fatiguée.",
-  "L appareil est vetuste.",
   "Il faudrait changer cette armoire.",
-  "Réparé mais le frigo est trop vieux.",
   "Machine a changer bientot.",
   "Il faut le remplacer.",
   "Je conseille de remplacer le meuble.",
 ];
 const noAdvice = [
+  "La vitrine est en fin de vie.",
+  "Elle est fatiguee.",
+  "L'armoire est vieille.",
+  "Cette hotte est fatiguée.",
+  "L appareil est vetuste.",
+  "Réparé mais le frigo est trop vieux.",
   "Pas besoin de la remplacer.",
   "Je l ai remplacée.",
   "Je l’ai remplacée, OK.",
@@ -198,3 +198,25 @@ for (const text of [...recommendations, ...noAdvice]) {
     if (text === recommendations[0]) assert(props.some(p=>p.kind==="block_invoice" && p.title.includes("FA2026-013806")));
   });
 }
+
+test("age alone is not replacement advice and refusal overrides advice", () => {
+  const j = job("PLAN-2026-0145");
+  for (const text of [
+    "Réparé. La vitrine est ancienne mais elle tourne bien, rien à changer",
+    "Je pensais remplacer cette armoire, finalement rien à changer.",
+    "Frigo vétuste.",
+  ]) assert.equal(readRules(text, j, catalogue).replacementAdvised, undefined);
+});
+test("unnamed unavailable part needs clarification", () => {
+  const j = job("PLAN-2026-0145");
+  const f = readRules("J'ai pas la bonne pièce, faut que je repasse", j, catalogue);
+  assert.equal(f.outcome, "part_needed");
+  assert.deepEqual(f.missing, ["Quelle pièce ?"]);
+});
+test("spoken duration and completed repair", () => {
+  const j = job("PLAN-2026-0145");
+  const f = readRules("Dépannage fini, une heure et demie sur place, tout refroidit", j, catalogue);
+  assert.equal(f.outcome, "fixed");
+  assert.equal(f.minutesOnSite, 90);
+  assert.equal(parseMinutes("deux heures et demie"),150);
+});
