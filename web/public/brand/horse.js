@@ -1,0 +1,180 @@
+// Classic script for the walkthrough; also imported by the React adapter.
+// Horse.mount(canvas, {state}) -> {setState, pause, play, destroy}
+// Horse.draw(canvas, state, elapsedMs) paints a single, seekable frame.
+(function () {
+  if (typeof window === "undefined") return;
+  const colors = ["", "#bb400f", "#de470c", "#ff6719", "#ff9434", "#ffc361", "#fff1d2", "#160e0c"];
+  const N = 56;
+  const mix = (a, b, t) => a + (b - a) * t;
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const ease = x => (1 - Math.cos(Math.PI * clamp(x))) / 2;
+
+  // Four beats, then suspension with all four feet gathered under the barrel.
+  // Timing study: Muybridge, Sallie Gardner (1878), plates 1–11.
+  // vertical travel, poll drop, then [joint x/y, foot x/y] for each leg.
+  const stride = [
+    [ 0, 0, 12,36,  9,40, 16,36, 21,44, 32,38, 25,41, 34,38, 33,46],
+    [-2,-1, 14,36, 21,40, 19,35, 28,41, 36,36, 28,38, 32,37, 26,40],
+    [-3,-1, 17,35, 27,40, 22,34, 32,42, 40,33, 34,37, 36,34, 29,36],
+    [-2, 0, 19,36, 27,46, 21,35, 32,42, 43,32, 41,38, 39,34, 34,37],
+    [ 0, 1, 15,37, 20,46, 21,37, 30,45, 44,34, 50,39, 41,33, 38,39],
+    [ 1, 2, 12,38, 13,46, 18,38, 23,46, 43,37, 49,45, 43,34, 50,39],
+    [ 2, 2, 10,37,  5,45, 14,38, 16,46, 39,38, 42,46, 44,36, 53,42],
+    [ 2, 1, 10,36,  3,40, 11,38,  9,46, 35,38, 35,46, 43,38, 49,46],
+    [ 2, 0, 10,35,  3,39, 10,37,  4,44, 31,38, 28,46, 39,38, 42,46],
+    [ 1,-1, 11,35,  5,38, 10,36,  3,41, 30,38, 21,44, 36,38, 36,46],
+  ];
+  const stand = [0,0, 18,37,20,46, 13,37,12,46, 33,38,31,46, 38,38,39,46];
+  const rear = [2,0, 21,38,22,46, 16,37,14,46, 36,25,31,32, 42,22,40,30];
+  const jump = [-6,-1, 11,30, 5,36, 10,28, 3,30, 40,26,35,31, 45,25,51,29];
+  const tween = (a,b,t) => a.map((x,i) => mix(x,b[i],t));
+
+  // Paint on a tiny indexed grid. Integer cell edges stay sharp even when
+  // the canvas width isn't divisible by the grid size.
+  function art(state, ms) {
+    const run = state === "thinking", listen = state === "listening";
+    const rise = state === "blocked" ? ease((ms-60)/350) : 0;
+    const leap = state === "approved" ? ease((ms-80)/300) - ease((ms-380)/340) : 0;
+    const alert = state === "found" ? ease(ms/190) : 0;
+    const frame = (ms % 680) / 68, i = Math.floor(frame);
+    const pose = run ? tween(stride[i],stride[(i+1)%stride.length],frame-i)
+      : tween(tween(stand,rear,rise),jump,leap);
+    const wave = Math.sin(run ? frame*Math.PI/5 : ms/480);
+    const breath = run ? 0 : wave*.55;
+    const hip = 17+rise*3, back = 26+pose[0];
+    const chest = 35-rise*4, shoulder = back-12*rise-2*leap+breath;
+    const poll = 42+3*Number(run)-6*rise+2*leap;
+    const top = 12+pose[0]+pose[1]+3*Number(run)-6*rise-2*alert-listen*2+breath;
+    const pixels = new Uint8Array(N*N);
+    function dot(c,x,y,w=1,h=1) {
+      x=Math.round(x); y=Math.round(y);
+      for(let r=Math.max(y,0);r<Math.min(N,y+h);r++) {
+        if(x<N && x+w>0) pixels.fill(c,r*N+Math.max(0,x),r*N+Math.min(N,x+w));
+      }
+    }
+    function line(c,x,y,X,Y,width,end=width) {
+      const steps=Math.ceil(Math.hypot(X-x,Y-y)*1.5)+1;
+      for(let k=0;k<=steps;k++) {
+        const t=k/steps, d=Math.round(mix(width,end,t));
+        dot(c,mix(x,X,t)-(d-1)/2,mix(y,Y,t)-(d-1)/2,d,d);
+      }
+    }
+    function oval(c,x,y,w,h) {
+      for(let r=Math.ceil(y-h);r<=y+h;r++){
+        const half=w*Math.sqrt(Math.max(0,1-((r-y)/h)**2));
+        dot(c,x-half,r,Math.round(2*half)+1);
+      }
+    }
+    // Tail streams behind the pelvis, rippling later at the tips.
+    for(let k=0;k<12;k++){
+      const t=k/11, u=run?1:Math.max(rise,leap);
+      const x=hip-4-k*(.64+.26*u)+Math.sin(5*t+ms/360)*t;
+      const y=back-3+15*t*(1-u)+Math.sin(5*t-wave)*t*2;
+      dot(2,x-1,y,2,Math.round(6-4*t));
+      dot(4,x-1,y-1,2,2);
+      if(k<9) dot(3,x-1,y+1,2,2);
+    }
+    function leg(index,front,far) {
+      const [kx,ky,x,y]=pose.slice(index,index+4), c=far?1:3;
+      const sx=front?chest:hip, sy=front?shoulder:back;
+      const elbow=front?sx-1:sx+2, ey=sy+5;
+      line(c,sx,sy,elbow,ey,7,front?4:6);
+      line(c,elbow,ey,kx,ky,front?3:4,2);
+      line(c,kx,ky,x,y-1,2);
+      dot(far?1:5,x-1,y-2,2,2);
+      dot(far?2:4,x-1,y,3,2);
+    }
+    leg(2,false,true); leg(10,true,true);
+    line(2,hip,back+1,chest,shoulder+1,10,11);
+    line(3,hip,back,chest,shoulder,10,10);
+    oval(3,hip,back,6,6); oval(3,chest-1,shoulder,6,7);
+    oval(3,(hip+chest)/2,(back+shoulder)/2+1,8,5);
+    line(2,hip+2,back+3,chest-2,shoulder+5,3,3);
+    leg(6,false,false); leg(14,true,false);
+    // A high arched crest, isolated ears, cheek, long taper and pale blaze.
+    line(3,chest,shoulder,poll-2,top+1,10,6);
+    line(4,chest-4,shoulder-5,poll-4,top,3,4);
+    for(let k=0;k<6;k++){
+      const x=mix(poll-3,chest-4,k/6), y=mix(top-2,shoulder-5,k/6);
+      line(k%2?4:5,x,y,x-4-k*.6+wave,y+1+wave,2,1);
+    }
+    line(4,hip-3,back-5,hip+1,back-5,2,1);
+    line(4,hip-4,back-3,hip-5,back,1);
+    line(2,chest-3,shoulder+3,chest-1,shoulder+6,1,2);
+    line(4,chest+2,shoulder-1,poll-1,top+2,2,1);
+    line(2,poll-2,top,poll-4,top-5,2,1);
+    line(4,poll,top,poll+(listen?2:1),top-5,3,1);
+    oval(3,poll,top+1,4,4);
+    const nose=poll+6, low=top+7-rise*2+wave*.4;
+    line(3,poll+1,top,nose,low,6,4);
+    line(6,poll+3,top-1,nose+1,low-2,2,1);
+    dot(4,nose-1,low-1,4,3);
+    dot(1,nose+1,low-1);
+    dot(7,poll+1,top,2,ms%3700>3550?1:2);
+    if(listen) {
+      for(let k=0;k<3;k++) dot(4+k%2,49+2*k,5-k,1,2+Math.round(1.5+1.5*Math.sin(ms/120+k)));
+    }
+    if(alert) {
+      const y=7+3*(1-alert);
+      dot(5,52,y-2,1,5); dot(5,50,y,5); dot(6,52,y);
+    }
+    if(state==="approved" && ms>240){
+      const x=21, y=7;
+      line(5,x,y,x+3,y+3,2); line(5,x+3,y+3,x+9,y-3,2);
+    }
+    return pixels;
+  }
+  function draw(canvas,state="idle",ms=0) {
+    const ctx=canvas.getContext("2d");
+    if(!ctx) return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.round(canvas.clientWidth*dpr), h=Math.round(canvas.clientHeight*dpr);
+    if(!w||!h) return;
+    if(canvas.width!==w) canvas.width=w;
+    if(canvas.height!==h) canvas.height=h;
+    ctx.clearRect(0,0,w,h);
+    const p=art(state,Math.max(0,ms));
+    const step=Math.min(w,h)/N, gap=step>=6?1:0;
+    const x0=(w-step*N)/2, y0=(h-step*N)/2;
+    for(let i=0;i<p.length;i++) {
+      if(!p[i]) continue;
+      const x=x0+i%N*step, y=y0+Math.floor(i/N)*step;
+      ctx.fillStyle=colors[p[i]];
+      ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(x+step)-Math.round(x)-gap),Math.max(1,Math.round(y+step)-Math.round(y)-gap));
+    }
+  }
+  function mount(canvas,{state="idle",paused=false}={}) {
+    const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible=false, elapsed=0, last=null, id=0;
+    function tick(now){
+      if(last!==null) elapsed+=now-last;
+      last=now;
+      draw(canvas,state,media.matches ? (state==="thinking"?476:420) : elapsed);
+      if(!paused && !media.matches && visible && !document.hidden &&
+          !((state==="blocked"||state==="found"||state==="approved") && elapsed>=800))
+        id=requestAnimationFrame(tick);
+    }
+    function refresh(){
+      cancelAnimationFrame(id);
+      last=null;
+      if(visible && !document.hidden) tick(performance.now());
+    }
+    const intersection=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()});
+    const resize=new ResizeObserver(refresh);
+    intersection.observe(canvas); resize.observe(canvas);
+    media.addEventListener("change",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return {
+      setState(next){state=next;elapsed=0;refresh()},
+      pause(){paused=true;refresh()},
+      play(){paused=false;refresh()},
+      destroy(){
+        visible=false;
+        cancelAnimationFrame(id); intersection.disconnect(); resize.disconnect();
+        media.removeEventListener("change",refresh);
+        document.removeEventListener("visibilitychange",refresh);
+      }
+    };
+  }
+  window.Horse={mount,draw};
+})();
