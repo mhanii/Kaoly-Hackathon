@@ -83,7 +83,9 @@ export function Agents() {
   const graphics = useGraphics();
   const [staticOnly, setStaticOnly] = useState(false);
   const current = items[active];
-  const href = current.id === "brain" ? "/brain" : "/queue?group=" + current.id;
+  const destination = (id: string) =>
+    id === "brain" ? "/brain" : "/queue?group=" + id;
+  const href = destination(current.id);
   const step = (by: number) => {
     if (controls.current && stage.current?.querySelector("[data-painted]")) {
       controls.current.step(by);
@@ -112,21 +114,27 @@ export function Agents() {
         </div>
       </div>
       <div className="agent-stage" ref={stage}>
-        <div className="agent-strip" aria-hidden="true">
+        <div className="agent-strip">
           {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
             const item = items[(active + offset + items.length) % items.length];
             return (
-              <Image
+              <button
                 key={offset}
-                alt=""
-                src={item.src}
-                width={dispatch.width}
-                height={dispatch.height}
-                unoptimized
+                aria-label={item.title}
+                tabIndex={-1}
+                onClick={() => (offset ? step(offset) : router.push(href))}
                 style={{
                   transform: `translateY(${offset * offset * 1.5}%) rotate(${offset * 2.8}deg)`,
                 }}
-              />
+              >
+                <Image
+                  alt=""
+                  src={item.src}
+                  width={dispatch.width}
+                  height={dispatch.height}
+                  unoptimized
+                />
+              </button>
             );
           })}
         </div>
@@ -137,7 +145,7 @@ export function Agents() {
             items={items}
             onChange={setActive}
             focusOnClick={false}
-            onSelect={() => router.push(href)}
+            onSelect={(index) => router.push(destination(items[index].id))}
             gap={14}
             cardHeight={0.84}
             intro="none"
@@ -162,6 +170,9 @@ export function Agents() {
       <footer className="foyer-width">
         <a href="#top" className="foyer-logo">
           <Wordmark light />
+        </a>
+        <a href="/walkthrough.html">
+          {t("Visite guidée", "Walkthrough")} <ArrowUpRight size={17} />
         </a>
         <Link href="/brain">
           {t("Modifier une règle", "Change a company rule")}{" "}

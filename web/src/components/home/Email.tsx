@@ -18,14 +18,14 @@ export function Email({
   const [original, setOriginal] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [settled, setSettled] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const visible = useInView(box, { amount: 0.85, once: true });
+  const sender = useRef<HTMLDivElement>(null);
+  const visible = useInView(sender, { amount: 0.85, once: true });
   const french = original || lang === "fr";
   return (
-    <div className="ticket-mail" ref={box}>
+    <div className="ticket-mail">
       <div className="ticket-mail-meta">
         <Mail size={17} />
-        <time dateTime={dispute.date + "+01:00"}>
+        <time dateTime={dispute.date + "+01:00"} title={dispute.id}>
           {t("1 déc. 2026", "1 Dec 2026")} · {dispute.date.slice(11, 16)}
         </time>
         {lang === "en" && (
@@ -47,7 +47,7 @@ export function Email({
           </>
         )}
       </blockquote>
-      <div className="ticket-sender">
+      <div className="ticket-sender" ref={sender}>
         <div>
           {visible && !reveal && preview.count > 0 ? (
             <Scramble
@@ -93,9 +93,10 @@ export function Invoices({ eur }: { eur: (amount: number) => string }) {
           <details key={String(paid)}>
             <summary>
               <span>
+                {rows.length}{" "}
                 {paid
-                  ? t("Déjà réglées", "Already paid")
-                  : t("Non réglées", "Still unpaid")}
+                  ? t("déjà réglées", "already paid")
+                  : t("non réglées", "still unpaid")}
                 <small>
                   {paid
                     ? t("Vérifier le remboursement", "Review for a refund")

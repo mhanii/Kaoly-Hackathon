@@ -100,6 +100,7 @@
 }
 .foyer-header,
 .foyer-bottom,
+.foyer-utilities,
 .foyer-header nav,
 .foyer-header a,
 .foyer-bottom a,
@@ -141,6 +142,12 @@
 }
 .foyer-header .fil-language {
   font-size: 14px;
+}
+.foyer-utilities {
+  gap: clamp(14px, 2.5vw, 44px);
+}
+.foyer-utilities a {
+  gap: 4px;
 }
 .foyer-stage {
   display: flex;
@@ -515,6 +522,14 @@
 .ticket-source code {
   font-size: 13px;
 }
+.ticket-source span svg {
+  display: inline;
+  margin: 0 0 2px 4px;
+}
+a.ticket-source:hover span {
+  color: var(--accent);
+  text-decoration: underline;
+}
 .ticket-source strong {
   font-size: 17px;
   font-weight: 540;
@@ -677,9 +692,11 @@
 }
 .agent-stage [role="region"] {
   opacity: 0;
+  pointer-events: none;
 }
 .agent-stage [role="region"]:has([data-painted]) {
   opacity: 1;
+  pointer-events: auto;
 }
 .agent-stage:has([data-painted]) .agent-strip {
   display: none;
@@ -692,9 +709,12 @@
   justify-content: center;
   gap: 14px;
 }
-.agent-strip img {
+.agent-strip button {
   flex: none;
   height: 84%;
+}
+.agent-strip img {
+  height: 100%;
   width: auto;
   max-width: none;
   border-radius: 16px;
@@ -734,6 +754,10 @@
   margin-right: auto;
 }
 @media (max-width: 960px) {
+  .foyer-header nav {
+    font-size: 14px;
+    gap: 16px;
+  }
   .foyer-stage h1 {
     font-size: 8.6vw;
   }
@@ -773,6 +797,9 @@
   }
   .foyer-header nav {
     display: none;
+  }
+  .foyer-utilities {
+    font-size: 14px;
   }
   .foyer-stage {
     flex-direction: column-reverse;
@@ -992,6 +1019,18 @@
   }
 }
 
+@media (max-width: 370px) {
+  .foyer-header .fil-language svg,
+  .foyer-utilities a svg {
+    display: none;
+  }
+  .ticket-header a:first-child {
+    max-width: 58%;
+  }
+  .ticket-header a:last-child {
+    white-space: nowrap;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .foyer-copy,
   .foyer-stallion,

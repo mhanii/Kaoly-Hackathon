@@ -12,16 +12,7 @@ import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import { Horse } from "@/components/brand/Horse";
 import { LanguageSwitch, useLang, Wordmark } from "@/components/ui";
 import { Scene } from "./Scene";
-
-function QueueLink() {
-  const { t } = useLang();
-  return (
-    <Link className="foyer-action" href="/queue">
-      {t("Ouvrir la file en direct", "Open the live queue")}
-      <ArrowUpRight size={21} />
-    </Link>
-  );
-}
+import { dispute } from "./dispute";
 
 export function Hero() {
   const { t } = useLang();
@@ -90,12 +81,17 @@ export function Hero() {
             <Wordmark light />
           </Link>
           <nav aria-label={t("Découvrir", "Explore")}>
-            <a href="#proof">{t("Démonstration", "How it works")}</a>
+            <a href="/walkthrough.html">{t("Visite guidée", "Walkthrough")}</a>
             <a href="#cases">{t("Les dossiers", "Cases")}</a>
             <a href="#agents">{t("Les agents", "Agents")}</a>
             <Link href="/brain">{t("Les règles", "Company brain")}</Link>
           </nav>
-          <LanguageSwitch />
+          <div className="foyer-utilities">
+            <Link href="/queue">
+              {t("File", "Queue")} <ArrowUpRight size={16} />
+            </Link>
+            <LanguageSwitch />
+          </div>
         </header>
         <div className="foyer-stage foyer-width">
           <motion.div className="foyer-copy" style={{ y: lift }}>
@@ -110,7 +106,10 @@ export function Hero() {
                 "A customer disputes one invoice. Churro finds four to check in your CRM.",
               )}
             </p>
-            <QueueLink />
+            <Link className="foyer-action" href={`/case/${dispute.id}`}>
+              {t("Ouvrir l’enquête", "Open the investigation")}
+              <ArrowUpRight size={21} />
+            </Link>
           </motion.div>
           <motion.button
             className="foyer-stallion"
@@ -147,7 +146,7 @@ export function Hero() {
         <div className="foyer-bottom foyer-width">
           <a href="#proof">
             <ArrowDown size={18} />
-            {t("Suivre l’e-mail", "Follow the email")}
+            {t("Voir les preuves", "See the evidence")}
           </a>
 
           <button
