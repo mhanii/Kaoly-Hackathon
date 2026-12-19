@@ -279,10 +279,12 @@
   }
 }
 .c-receipt {
+  flex-wrap: wrap;
   animation: receipt 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
 }
-.c-receipt .p-row {
-  gap: 20px;
+.c-receipt > .p-row {
+  flex-wrap: wrap;
+  gap: 12px 20px;
 }
 @keyframes receipt {
   from {
