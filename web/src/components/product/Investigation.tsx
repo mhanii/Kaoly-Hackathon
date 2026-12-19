@@ -494,7 +494,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
   const inputs = result?.inputs ?? [];
   const title = lead
     ? "Another travel charge?"
-    : t("Enquête", "Investigation");
+    : job ? (job.kind === "revisite" ? "Is this return still needed?" : "Check this visit") : t("Enquête", "Investigation");
   const ready = phase === "idle" || phase === "error";
   return (
     <main className="product i-case" data-phase={phase}>
@@ -516,7 +516,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
           <header className="i-letter">
             <div className="p-between">
               <span className="p-row">
-                {job ? <CalendarDays size={17} /> : <Mail size={17} />}
+                {job ? <><CalendarDays size={19} aria-label="Planned visit"/>Planned visit · </> : <Mail size={17} />}
                 {lead ? t("Comptabilité · Lyon", "Lyon accounting") : id}
               </span>
               {(lead || current || job) && (
@@ -576,6 +576,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 source
               )}
             </blockquote>
+            {job?.part && <p>{job.part.label} · <code>{job.part.ref}</code></p>}
             {!received && <small>Translated from the source</small>}
             {received && (
               <small className="i-incoming">
@@ -676,6 +677,12 @@ export default function Investigation({ id, customer, job, email }: Props) {
               )}
             </div>
           )}
+          {ready && job && <dl className="i-remit">
+            <div><dt>Reads</dt><dd>Schedule, job sheets, calls and van stock</dd></div>
+            <div><dt>Checks</dt><dd>{job.kind === "revisite" ? "Was this part already fitted?" : "Does the visit match the service history?"}</dd></div>
+            <div><dt>Drafts</dt><dd>Next steps for dispatch</dd></div>
+            <div><dt>Never does</dt><dd>Cancel a visit without approval</dd></div>
+          </dl>}
           {!ready && !privacy && (
             <div className="i-mode p-between">
               <span role="status">
