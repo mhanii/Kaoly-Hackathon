@@ -9,7 +9,7 @@ import { AgentMark, agents, iconNames, PixelIcon } from "@/components/brand/Icon
 import s from "./studio.module.css";
 
 const states: HorseState[] = ["idle", "listening", "thinking", "found", "blocked", "approved"];
-const frames = Array.from({ length: 10 }, (_, i) => i * 68);
+const frames = Array.from({ length: 10 }, (_, i) => i * 50);
 const assets = ["mark", "wordmark", "wordmark-light", "favicon", "app-icon", "social"];
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribe(update: () => void) {

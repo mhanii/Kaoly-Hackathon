@@ -5,6 +5,7 @@
   if (typeof window === "undefined") return;
   const colors = ["", "#bb400f", "#de470c", "#ff6719", "#fc762f", "#ffc361", "#fff1d2", "#160e0c"];
   const N = 56;
+  const cycle = 500;
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => (1 - Math.cos(Math.PI * clamp(x))) / 2;
@@ -55,7 +56,7 @@
     if (state === "thinking") {
       // Preserve single-cell legs and use a hand-hinted head, not a
       // browser downsample of the full horse (which loses the ears).
-      const frame = (ms % 680) / 68,
+      const frame = ((ms % cycle) / cycle) * stride.length,
         i = Math.floor(frame);
       const pose = tween(stride[i], stride[(i + 1) % stride.length], frame - i);
       const dy = Math.round(pose[0] / 3);
@@ -111,7 +112,7 @@
     const rise = state === "blocked" ? ease((ms - 60) / 350) : 0;
     const leap = state === "approved" ? ease((ms - 80) / 300) - ease((ms - 380) / 340) : 0;
     const alert = state === "found" ? ease(ms / 190) : 0;
-    const frame = (ms % 680) / 68,
+    const frame = ((ms % cycle) / cycle) * stride.length,
       i = Math.floor(frame);
     const pose = run
       ? tween(stride[i], stride[(i + 1) % stride.length], frame - i)
@@ -123,7 +124,7 @@
     const chest = 35 - rise * 4,
       shoulder = back - 12 * rise - 2 * leap + breath;
     const poll = 42 + 3 * Number(run) - 6 * rise + 2 * leap;
-    const top = 12 + pose[0] + pose[1] + 3 * Number(run) - 6 * rise - 2 * alert - listen * 2 + breath;
+    const top = 12 + pose[0] + pose[1] + 2 * leap + 3 * Number(run) - 6 * rise - 2 * alert - listen * 2 + breath;
     const pixels = new Uint8Array(N * N);
     function dot(c, x, y, w = 1, h = 1) {
       x = Math.round(x);
@@ -146,13 +147,16 @@
         dot(c, x - half, r, Math.round(2 * half) + 1);
       }
     }
-    // Tail streams behind the pelvis, rippling later at the tips.
+    // Carry the wave down the tail. Separate ribbons come back together
+    // on impact, then part again as the hind feet leave the ground.
+    const phase = (frame * Math.PI) / 5;
     for (let k = 0; k < 12; k++) {
       const t = k / 11,
         u = run ? 1 : Math.max(rise, leap);
-      const x =
-        hip - 4 - k * (0.64 + 0.26 * u) + Math.sin(5 * t + (run ? (frame * Math.PI) / 5 : ms / 360)) * t;
-      const y = back - 3 + 15 * t * (1 - u) + Math.sin(5 * t - wave) * t * 2;
+      const x = run ? hip - 4 - k : hip - 4 - k * (0.64 + 0.26 * u) + Math.sin(5 * t + ms / 360) * t;
+      const y = run ? back - 3 - 3 * t + Math.sin(phase - 4 * t) * (1 + t)
+        : back - 3 + 15 * t * (1 - u) + Math.sin(5 * t - wave) * t * 2;
+      if (run) dot(2, x - 2, y + 4 + t * (1 + 2 * Math.sin(phase - 5 * t)), 2, 2);
       dot(2, x - 1, y, 2, Math.round(6 - 4 * t));
       dot(k < 6 ? 4 : 5, x - 1, y - 1, 2, 2);
       if (k < 9) dot(3, x - 1, y + 1, 2, 2);
@@ -186,7 +190,13 @@
     for (let k = 0; k < 6; k++) {
       const x = mix(poll - 3, chest - 4, k / 6),
         y = mix(top - 2, shoulder - 5, k / 6);
-      line(k % 2 ? 4 : 5, x, y, x - 4 - k * 0.6 + wave - (run ? 2 : 0), y + 1 + wave, 2, 1);
+      if (run) {
+        const drift = Math.sin(phase - k * 0.8);
+        const length = 7 + k + 2 * drift;
+        line(k % 2 ? 4 : 5, x, y, x - length, y - 1 + drift, 2, 1);
+      } else {
+        line(k % 2 ? 4 : 5, x, y, x - 4 - k * 0.6 + wave, y + 1 + wave, 2, 1);
+      }
     }
     line(4, hip - 3, back - 5, hip + 1, back - 5, 2, 1);
     line(4, hip - 4, back - 3, hip - 5, back, 1);
@@ -220,6 +230,23 @@
     }
     return pixels;
   }
+  // Two speeds below the hoof line; the nearest stones pass in one stride.
+  // Derive positions from elapsed time so scrubbing backwards is exact.
+  function ground(ctx, ms, x0, y0, side) {
+    const unit = side / N;
+    for (let i = 0; i < 13; i++) {
+      const near = i % 3 === 0;
+      const travel = (ms / cycle) * (near ? 1.5 : 1);
+      const x = 1 - ((i * 0.618 + travel) % 1);
+      const size = Math.max(1, Math.round(unit * (near ? 1 : 0.6)));
+      ctx.fillStyle = near ? "#fc762f" : i % 2 ? "#de470c" : "#ffc361";
+      ctx.fillRect(
+        x0 + Math.round(x * (side - size)),
+        y0 + Math.round((near ? 52 : 49 + (i % 2)) * unit),
+        size, size,
+      );
+    }
+  }
   function draw(canvas, state = "idle", ms = 0) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -250,6 +277,7 @@
     const edges = new Int32Array(size + 1);
     for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
     const rim = Math.round((side / size) * 0.3);
+    if (state === "thinking" && side >= 56) ground(ctx, ms, x0, y0, side);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
       const col = i % size, row = Math.floor(i / size);
@@ -284,7 +312,7 @@
     function tick(now) {
       if (last !== null) elapsed += Math.max(0, now - last);
       last = now;
-      draw(canvas, state, media.matches ? (state === "thinking" ? 476 : 420) : elapsed);
+      draw(canvas, state, media.matches ? (state === "thinking" ? cycle * 0.7 : 420) : elapsed);
       if (
         !paused &&
         !media.matches &&
