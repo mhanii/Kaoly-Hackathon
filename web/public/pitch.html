@@ -106,8 +106,8 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 .cap{position:absolute;top:calc(100% + var(--u)*1.2);left:0;right:0;font-size:calc(var(--u)*1.8);color:var(--soft);letter-spacing:-.03em;line-height:1.25}
 .cap b{display:block;color:var(--paper);font-size:1.15em;font-weight:620}
 #today .spot{--s:calc(var(--u)*25);left:calc(var(--u)*37.5)}
-#today.has .spot{--s:calc(var(--u)*21);left:calc(var(--u)*2)}#today.three .spot{--s:calc(var(--u)*13);left:calc(var(--u)*76);bottom:calc(var(--floor) + var(--u)*18.1)}
-#today.has:not(.three) #media{left:calc(var(--u)*24)}
+#today.has .spot{--s:calc(var(--u)*21);left:calc(var(--u)*2)}#today.trio .spot{--s:calc(var(--u)*13);left:calc(var(--u)*76);bottom:calc(var(--floor) + var(--u)*18.1)}
+#today.has:not(.trio) #media{left:calc(var(--u)*24)}
 #end .line{font-size:calc(var(--u)*7.6);top:calc(var(--u)*6.4);font-weight:600}
 #end .spot{--s:calc(var(--u)*25);left:calc(var(--u)*37.5)}
 #end .site{position:absolute;left:50%;translate:-50%;bottom:calc(var(--u)*5);font-size:calc(var(--u)*3.2);font-weight:580;border-bottom:.08em solid var(--orange)}
@@ -185,12 +185,12 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   #o2 h2{font-size:calc(var(--u)*19);top:calc(var(--u)*28);white-space:normal}#o2 p{top:calc(var(--u)*72)}
   #o3 h2{font-size:calc(var(--u)*15);top:calc(var(--u)*27);white-space:normal}#o3 h2 span{margin-bottom:.15em}
   #today .line{font-size:calc(var(--u)*13);top:calc(var(--u)*24)}#today.has .line{font-size:calc(var(--u)*8.6);top:calc(var(--u)*18)}
-  #today #media,#today.has:not(.three) #media{flex-direction:column;align-items:center;gap:calc(var(--u)*16.5);left:0;right:0}
-  #today.three #media{bottom:calc(var(--u)*23);gap:calc(var(--u)*15.5)}#today.two .line,#today.three .line{text-align:left;font-size:calc(var(--u)*7.9);padding:0 calc(var(--u)*18) 0 calc(var(--u)*5.5)}
+  #today #media,#today.has:not(.trio) #media{flex-direction:column;align-items:center;gap:calc(var(--u)*16.5);left:0;right:0}
+  #today.trio #media{bottom:calc(var(--u)*23);gap:calc(var(--u)*15.5)}#today.two .line,#today.trio .line{text-align:left;font-size:calc(var(--u)*7.9);padding:0 calc(var(--u)*18) 0 calc(var(--u)*5.5)}
   #media .slot{width:calc(var(--u)*var(--wp,74));padding:0;transform:none}.slot:before,.slot:after{display:none}
   .frame.vid:after{width:calc(var(--u)*14);height:calc(var(--u)*14)}
   .cap{font-size:calc(var(--u)*3.8);top:calc(100% + var(--u)*1.2);line-height:1.15}
-  #today.has .spot{--s:calc(var(--u)*56);left:calc(var(--u)*22);bottom:calc(var(--floor) + var(--u)*41.5)}#today.two .spot,#today.three .spot{--s:calc(var(--u)*20);left:calc(var(--u)*79);top:calc(var(--u)*16);bottom:auto}
+  #today.has .spot{--s:calc(var(--u)*56);left:calc(var(--u)*22);bottom:calc(var(--floor) + var(--u)*41.5)}#today.two .spot,#today.trio .spot{--s:calc(var(--u)*20);left:calc(var(--u)*79);top:calc(var(--u)*16);bottom:auto}
   #end .line{font-size:calc(var(--u)*13.6);top:calc(var(--u)*24)}#end .site{font-size:calc(var(--u)*7);bottom:calc(var(--u)*24)}
   .card{padding:calc(var(--u)*7) calc(var(--u)*6);border-top-width:6px}.card h2{font-size:calc(var(--u)*8)}.card li{font-size:calc(var(--u)*6)}
   .card dl{display:block}.card dt{padding-bottom:0}.card dd{border:0;padding-top:.1em}
@@ -204,6 +204,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   .three #clash #rule{font-size:calc(var(--u)*5.6);top:calc(var(--u)*35)}
   .three #o1 p:not(.note){font-size:calc(var(--u)*9.4);top:calc(var(--u)*21)}
   .three #o2 h2{font-size:calc(var(--u)*13.5);top:calc(var(--u)*21)}.three #o2 p{top:calc(var(--u)*52)}
+  .three #o3 .under{bottom:calc(var(--u)*20)}.three #o2 p{top:calc(var(--u)*40)!important}.cap.afloat{font-size:calc(var(--u)*3.6)}
   .three #o3 h2{font-size:calc(var(--u)*12);top:calc(var(--u)*21)}
   .three #end .line{font-size:calc(var(--u)*12.6);top:calc(var(--u)*21)}
 }
@@ -834,7 +835,7 @@ function paint(now=performance.now()){
 
 let ambient,painted=-100;
 function animate(now){
-  if(stage){stage.pace(now);paint(now)}
+  if(stage){stage.pace(now,target!==undefined);paint(now)}
   else if(now-painted>=(position%1?14:32)){paint(now);painted=now}
   ambient=requestAnimationFrame(animate);
 }
@@ -868,7 +869,7 @@ function go(to){
   (function move(now){
     const f=ms?clamp((now-then)/ms):1;
     position=f<1?mix(from,to,mix(f,ease(f),.45)):to;
-    scrollTo(0,position*unit);
+    if(!stage||f===1)scrollTo(0,position*unit);
     if(f<1)glide=requestAnimationFrame(move);
     else{target=undefined;rest=to;history.replaceState({beat:to},'');if(reduced.matches||!ms)paint()}
   })(then);
@@ -971,7 +972,6 @@ const sound=(()=>{
       before=t;
     }
   };
-if(/[?&]probe\b/.test(location.search)){window.__seek=t=>{clearTimeout(settle);cancelAnimationFrame(glide);target=0;position=t;scrollTo(0,t*unit);if(stage)stage.pace=()=>{};paint()};window.__go=go;window.__stage=()=>stage;window.__pos=()=>position}
 })();
 addEventListener('resize',resize);
 reduced.addEventListener('change',resize);
@@ -1013,7 +1013,7 @@ Promise.all([captions,...slots]).then(([words,...found])=>{
     stage.setMedia(shelf);
   }
   const n=$('media').children.length;
-  if(n)$('today').classList.add('has',['one','two','three'][n-1]);
+  if(n)$('today').classList.add('has',['one','two','trio'][n-1]);
   $('media').style.setProperty('--w',[0,40,34,29.2][n]);$('media').style.setProperty('--wp',[0,86,80,62][n]);
   resize();
 });

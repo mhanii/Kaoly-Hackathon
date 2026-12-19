@@ -317,27 +317,29 @@ window.Churro3D=function(canvas,opts){
   }
 
   // ---------- screens built from him
-  let screens=[],frameSpots=[],wide=6;
+  let screens=[],frameSpots=[],wide=6,shelf=[],stacked=false;
   function setMedia(list){
     for(const s of screens)root.remove(s.mesh);screens=[];frameSpots=[];
-    const n=list.length,gap=.7,H=[0,3.1,2.1,1.8][n];
+    shelf=list;stacked=portrait;const n=list.length,gap=.7,H=[0,3.1,2.1,1.8][n];
     const sizes=list.map(item=>{if(item.video)return [H*16/9,H];const r=3.55,w=n===1?10:n===2?9.4:9;return [w,w/r]});
     // Clips left and right, the message in the widest place.
     const order=list.map((item,i)=>i);if(n===3)order.splice(0,3,0,2,1);
     const total=sizes.reduce((a,b)=>a+b[0],0)+gap*(n-1);let left=-total/2;const places=[];
     for(const i of order){places[i]=left+sizes[i][0]/2;left+=sizes[i][0]+gap}
-    wide=total;
+    wide=stacked?6:total;
+    // On a phone they stand one above the other.
+    const lift=[];if(stacked){let top=.35;for(let i=n-1;i>=0;i--){const k=5.6/sizes[i][0];sizes[i]=[5.6,sizes[i][1]*k];lift[i]=top+sizes[i][1]/2+.75;top+=sizes[i][1]+1.15}}
     list.forEach((item,i)=>{
       const tex=item.video?new T.VideoTexture(item.media):new T.CanvasTexture(trim(item.media));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
       const [w,h]=sizes[i],mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));
-      const k=places[i]/(total/2),x=Q+places[i],z=k*k*1.1,ry=-k*.22,cy=1.75;mesh.position.set(x,cy,z);mesh.rotation.y=ry;root.add(mesh);
+      const k=stacked?0:places[i]/(total/2),x=stacked?Q:Q+places[i],z=k*k*1.1,ry=-k*.22,cy=stacked?lift[i]:1.75;mesh.position.set(x,cy,z);mesh.rotation.y=ry;root.add(mesh);
       screens.push({mesh,media:item.media,w,h,item});
       const s=.135,cols=Math.round((w+s)/s),rows=Math.round((h+s)/s);
       for(let layer=0;layer<2;layer++){
         for(let a=0;a<=cols;a++)for(const b of [0,rows])frameSpots.push([x,cy,z,ry,(a/cols-.5)*(w+s),(b/rows-.5)*(h+s),(layer-1)*s]);
         for(let b=1;b<rows;b++)for(const a of [0,cols])frameSpots.push([x,cy,z,ry,(a/cols-.5)*(w+s),(b/rows-.5)*(h+s),(layer-1)*s]);
       }
-      const drop=Math.round((cy-h/2-.1)/s);for(const a of [-.3,.3])for(let b=0;b<drop;b++)for(let layer=0;layer<2;layer++)frameSpots.push([x,cy,z,ry,a*w,-h/2-.2-b*s,(layer-1)*s]);
+      const drop=stacked?0:Math.round((cy-h/2-.1)/s);for(const a of [-.3,.3])for(let b=0;b<drop;b++)for(let layer=0;layer<2;layer++)frameSpots.push([x,cy,z,ry,a*w,-h/2-.2-b*s,(layer-1)*s]);
     });
     if(!n){ // Nothing to show yet: he simply stays himself.
     }
@@ -387,12 +389,13 @@ window.Churro3D=function(canvas,opts){
   }
   const V3=()=>new T.Vector3(),cp=V3(),cl=V3(),off=V3(),hv=V3();
   let width=1,height=1,portrait=false,tier=1;
-  const tiers=[{dpr:1.5,shadow:1024},{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:512},{dpr:.7,shadow:512}];
+  const tiers=[{dpr:1.5,shadow:1024},{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:512}];
   function resize(w,h){
     width=w;height=h;portrait=w<=h;const q=tiers[tier];
     renderer.setPixelRatio(q.dpr);renderer.setSize(w,h,false);
     camera.aspect=w/h;
     if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);sun.shadow.map?.dispose();sun.shadow.map=null}
+    if(stacked!==portrait&&shelf.length)setMedia(shelf);
     dirty=true;
   }
   const state={};let flow=0,before=0,tickS=0;
@@ -545,8 +548,8 @@ window.Churro3D=function(canvas,opts){
     cp.x+=Math.sin(sec*.21)*.35*hold;cp.y+=Math.sin(sec*.29+1)*.13*hold;
     for(const [at,amp] of [[hit,.17],[1.9,.1],[8.03,.06],[8.86,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
     let fov=mix(A.f,B.f,s)+7*w;
-    if(b===12||a===12){const need=1.1+(wide+.9)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=Math.max(9.6,need)}
-    if(portrait){fov=mix(fov,64,.9);const pull=mix(1.72,1.05,w);cp.sub(cl).multiplyScalar(pull).add(cl);cp.y=Math.max(.35,cp.y)}
+    if(b===12||a===12){const need=1.1+(wide+1.5)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=portrait?9.5:Math.max(9.6,need);D[12].l[1]=portrait?3:2.25}
+    if(portrait){fov=mix(fov,64,.9);const pull=mix(2.1,1.05,w);cp.sub(cl).multiplyScalar(pull).add(cl);cp.y=Math.max(.35,cp.y)}
     cp.y=Math.max(.3,cp.y);camera.fov=fov;camera.position.copy(cp);camera.lookAt(cl);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     const fx=mix(x,cl.x,.6);sun.target.position.set(fx,0,0);sun.position.set(fx-4.5,11,7.5);rim.target.position.set(fx,1,0);rim.position.set(fx+5,4,-8);
     sky.position.copy(cp);
@@ -554,16 +557,18 @@ window.Churro3D=function(canvas,opts){
     state.day=day;state.burst=burst;
     return state;
   }
-  // Give up resolution before giving up smoothness.
-  let slow=0,fast=0,lastAt=0;
-  function pace(now){
+  // Give up resolution before smoothness, and take it back when the machine
+  // has room again. Upgrades wait for a still moment.
+  let slow=0,smooth=0,lastAt=0,barred=0;
+  function pace(now,moving){
     const d=now-lastAt;lastAt=now;if(d<=0||d>250)return;
-    slow=slow*.96+(d>20.5?1:0)*.04;
-    if(slow>.55&&tier<tiers.length-1){tier++;slow=0;resize(width,height)}
+    slow=slow*.96+(d>20.5?.04:0);smooth=d<18.5?smooth+1:Math.max(0,smooth-12);
+    if(slow>.55&&tier<tiers.length-1){barred=now+25000;tier++;slow=smooth=0;resize(width,height)}
+    else if(smooth>170&&!moving&&tier&&now>barred){tier--;smooth=0;resize(width,height)}
   }
-  function label(i){const s=screens[i];off.set(s.mesh.position.x,-.12,s.mesh.position.z+.5).project(camera);return [(off.x+1)/2*width,(1-off.y)/2*height]}
+  function label(i){const s=screens[i];off.set(s.mesh.position.x,stacked?s.mesh.position.y-s.h/2-.2:-.12,s.mesh.position.z+.5).project(camera);return [(off.x+1)/2*width,(1-off.y)/2*height]}
   const ray=new T.Raycaster();
   function pick(px,py){ray.setFromCamera(new T.Vector2(px/width*2-1,1-py/height*2),camera);const h=ray.intersectObjects(screens.map(s=>s.mesh).filter(m=>m.visible))[0];return h?screens.find(s=>s.mesh===h.object).item:null}
   makeShapes();makeSlabs();makeCoin();
-  return {render,resize,pace,setMedia,label,pick,get tier(){return tier},set tier(v){tier=v;resize(width,height)},get count(){return hn},info:renderer.info,D,R,dbg:{renderer,sun,floor,sky,horse,block,scene}};
+  return {render,resize,pace,setMedia,label,pick,get tier(){return tier},set tier(v){tier=v;resize(width,height)},get count(){return hn},info:renderer.info,D,R};
 };
