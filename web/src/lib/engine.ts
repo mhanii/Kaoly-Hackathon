@@ -85,17 +85,20 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
-  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId))) {
+  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId))) {
     return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
   }
-  if (queueIds.has(p.threadId)) {
-    const expected=queueDraft(p.threadId,settings);
-    if (!expected || p.signature!==finish(p.threadId,expected,{rule:expected.rule.id}).signature)
-      return {id:id("stale"),...base,action:"invalid_blocked",summary:"La règle a changé. Actualisez le dossier."};
-  } else if (p.kind==="draft_invoice" || (p.kind==="block_invoice" && p.amountHt!==undefined)) {
-    const lyon=JOBS.get(p.threadId)!.agency==="Vénissieux";
-    if (invoiceOwner(settings,p.amountHt??0,lyon && p.kind==="block_invoice",lyon?"Lyon":"Paris").name!==p.owner.name)
-      return {id:id("stale"),...base,action:"invalid_blocked",summary:"Le responsable a changé. Relisez la note."};
+  const qExpected = queueIds.has(p.threadId) ? queueDraft(p.threadId, settings) : null;
+  if (qExpected && p.id === proposalId(p.threadId, qExpected.kind, { rule: qExpected.rule.id })) {
+    if (p.signature !== finish(p.threadId, qExpected, { rule: qExpected.rule.id }).signature)
+      return { id: id("stale"), ...base, action: "invalid_blocked", summary: "La règle a changé. Actualisez le dossier." };
+  } else if (p.kind === "draft_invoice" || (p.kind === "block_invoice" && p.amountHt !== undefined)) {
+    const agency = JOBS.get(p.threadId)?.agency ?? CASE_BY_ID.get(p.threadId)?.agency;
+    if (agency) {
+      const lyon = agency === "Vénissieux";
+      if (invoiceOwner(settings, p.amountHt ?? 0, lyon && p.kind === "block_invoice", lyon ? "Lyon" : "Paris").name !== p.owner.name)
+        return { id: id("stale"), ...base, action: "invalid_blocked", summary: "Le responsable a changé. Relisez la note." };
+    }
   }
   const now = Date.now();
   for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
@@ -115,6 +118,7 @@ export { RULES };
 
 import { groups, queueIds, queueDraft } from "./queue";
 import { defaults, invoiceOwner } from "./settings";
+import { CASE_BY_ID, CASE_IDS } from "./agent/data";
 // Building and signing every case costs about a second of CPU, so keep the last few settings.
 const queues = new Map<string, ReturnType<typeof buildQueue>>();
 export function getQueue(settings=defaults) {
