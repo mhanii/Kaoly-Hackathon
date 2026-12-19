@@ -135,7 +135,7 @@ function BillingCase({
               </strong>
             ) : (
               <>
-                <span>For approval ·{owner(p.owner.name)}</span>
+                <span>For approval · {owner(p.owner.name)}</span>
                 <div>
                   <button
                     className="fil-btn primary"

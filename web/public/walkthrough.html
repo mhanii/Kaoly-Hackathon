@@ -19,7 +19,7 @@ figure{margin:0;position:relative;min-height:0}
 #glow{width:146%;height:120%;left:-23%;top:0;background:radial-gradient(ellipse closest-side,#fb6c1c36,#ff4a0710 54%,transparent 96%)}
 main:before{content:'';inset:0;background-image:radial-gradient(#ffe8c522 .95px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(transparent 6%,#000 46%,#000 73%,transparent 94%)}
 #stage{width:100%;height:100%;overflow:hidden}
-#horse{left:0;top:0;transform-origin:0 0;image-rendering:pixelated}
+#horse{left:0;top:0;transform-origin:0 0;image-rendering:auto}
 #stage text{fill:var(--ink);text-anchor:middle;letter-spacing:-.035em}
 #stage .accent{fill:var(--accent)}#stage .gold{fill:#ffc361}
 #stage .muted{fill:#c2bfba;letter-spacing:-.01em}
@@ -366,44 +366,56 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
     }
   }
 
-  // A fixed 4× pixel buffer avoids a layout read, thousands of individual
-  // canvas fills and any bitmap reallocations while the camera zooms.
-  const cell=4, side=N*cell;
+  // Orthographic camera on the brand's original 56 × 56 stride. Each occupied
+  // cell is a column of cubes. Only exposed tops and ends need depth faces;
+  // the complete front plane is a single image, painted last to avoid seams.
+  const cell=7,side=N*cell;
   const sprite=document.createElement('canvas');
   sprite.width=sprite.height=side;
   const pen=sprite.getContext('2d');
-  const image=pen.createImageData(side,side);
-  const pixels=new Uint32Array(image.data.buffer);
-  const rgba=new Uint8ClampedArray(4);
-  const packed=new Uint32Array(rgba.buffer);
-  function paintColor(hex){
-    const c=parseInt(hex.slice(1),16);
-    rgba.set([c>>16,(c>>8)&255,c&255,255]);
-    return packed[0];
-  }
-  const palette=colors.map(paintColor), light=paintColor('#ffcf79'), shadow=paintColor('#952b0b');
-  function draw(canvas,state,ms){
-    const ctx=canvas.getContext('2d');
-    const p=art(state,ms);
-    pixels.fill(0);
-    for(let i=0;i<p.length;i++){
-      if(!p[i])continue;
-      const col=i%N, top=(Math.floor(i/N)*side+col)*cell;
-      const rim=p[i]<3?palette[4]:light;
-      for(let j=0;j<cell;j++){
-        const k=top+j*side;
-        const base=j===0&&!p[i-N]?rim:j===cell-1&&!p[i+N]?shadow:palette[p[i]];
-        pixels.fill(base,k,k+cell);
-        if((!col||!p[i-1])&&base!==shadow)pixels[k]=rim;
-        if(col===N-1||!p[i+1])pixels[k+cell-1]=shadow;
-      }
-    }
-    pen.putImageData(image,0,0);
+  const tops=['','#ff8744','#ff9f52','#ffb65f','#ffd487','#ffe1a1','#fff7dc','#80300e'];
+  const ends=['','#712009','#8d2104','#b13508','#c9440c','#e16b1b','#e99253','#240e04'];
+  function draw(canvas,state,ms,time){
+    const ctx=canvas.getContext('2d'), pixels=art(state,ms);
     ctx.clearRect(0,0,side,side);
     if(state==='thinking')ground(ctx,ms,0,0,side);
     if(state==='approved')burst(ctx,ms,0,0,side);
     if(state==='blocked')skid(ctx,ms,0,0,side);
-    ctx.drawImage(sprite,0,0);
+    const yaw=.39+.12*Math.cos(time*1.45),pitch=.19+.035*Math.sin(time);
+    const across=Math.cos(yaw),away=Math.sin(yaw),rise=Math.sin(pitch);
+    const along=rise*away,down=Math.cos(pitch);
+    // Depth in camera space, converted back into front-plane coordinates.
+    const dx=away/across,dy=(-rise*across-dx*along)/down;
+    ctx.save();
+    ctx.scale(cell,cell);
+    ctx.fillStyle='#05030275';
+    ctx.beginPath();ctx.ellipse(28,48,20,1.5,0,0,2*Math.PI);ctx.fill();
+    ctx.translate(27,47.75);
+    ctx.transform(across,along,0,down,0,0);
+    ctx.translate(-28,-48);
+    ctx.lineWidth=.075;
+    ctx.lineJoin='round';
+    pen.clearRect(0,0,side,side);
+    function face(x,y,u,v,d,ink){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+u,y+v);
+      ctx.lineTo(x+u+d*dx,y+v+d*dy);ctx.lineTo(x+d*dx,y+d*dy);
+      ctx.closePath();ctx.fillStyle=ctx.strokeStyle=ink;ctx.fill();ctx.stroke();
+    }
+    // Back to front: the camera sees the right and upper faces.
+    for(let y=N-1;y>=0;y--)for(let x=0;x<N;x++){
+      const i=y*N+x,c=pixels[i];
+      if(!c)continue;
+      const top=!pixels[i-N],end=x===N-1||!pixels[i+1];
+      const depth=(x>46&&y<10)||y<5?1:y>35||x<10?3:6;
+      if(top)face(x,y,1,0,depth,tops[c]);
+      if(end)face(x+1,y,0,1,depth,ends[c]);
+      const l=x*cell,h=y*cell;
+      pen.fillStyle=colors[c];pen.fillRect(l,h,cell,cell);
+      pen.fillStyle=top?tops[c]:'#fff3d333';pen.fillRect(l,h,cell,1);
+      pen.fillStyle=end?ends[c]:'#7421032b';pen.fillRect(l+cell-1,h,1,cell);
+    }
+    ctx.drawImage(sprite,0,0,N,N);
+    ctx.restore();
   }
   window.Horse={draw,side};
 })();
@@ -543,7 +555,7 @@ function compose(phone,box){
   // Screen coordinates are in design units. The thread follows the hooves,
   // even as the mail shrinks into the route and the receipts fan out.
   const route=phone?[
-    [185,590,157],[185,590,157],[185,590,148],[91,393,129],[83,572,123],[177,583,122],
+    [185,590,157],[185,590,157],[185,590,148],[91,393,129],[83,572,123],[177,592,106],
     [252,579,124],[293,575,121],[81,567,92],[184,500,158],[49,570,113],[139,570,120],[230,570,120],[319,570,113],[129,491,192],
     [129,491,174],[185,581,135],[277,581,144],[83,581,144],[185,585,172],[185,585,169],[185,539,138],
     [185,533,139],[185,533,143],[54,430,94],[185,426,257]
@@ -637,7 +649,7 @@ function compose(phone,box){
     if(t>=16.56&&t<=17.34){state='approved';ms=(t-16.56)*900}
     if(t>=22.56&&t<=23.34){state='approved';ms=(t-22.56)*900}
     if(t>=23.95)state=t>24.16&&t<24.88?'thinking':'listening';
-    Horse.draw(canvas,state,ms);
+    Horse.draw(canvas,state,ms,t);
     const left=(box.width-(W-gutter)*scale)/2+(x-s/2)*scale;
     const top=(box.height-H*scale)/2+(y-s*48/56)*scale;
     canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98||t>15.85&&t<23.48?' translateX(100%) scaleX(-1)':'');
@@ -757,7 +769,7 @@ function compose(phone,box){
         return move(stemX+enter*p(18,45),y+enter*p(24,50));
       },'front',.08-i*.04);
     });
-    if(index===1)layer(n,n,text(p(C,680),p(491,633),'Translated from the source',p(13,18),'muted'));
+    if(index===1)layer(n,n,text(p(C,680),p(482,628),'Translated from the source',p(13,18),'muted'));
   });
 
   // Keep the original receipt in view as three more peel out from behind it.
@@ -1081,7 +1093,7 @@ addEventListener("resize",resize);
 reduced.addEventListener("change",resize);
 history.scrollRestoration="manual";
 resize();
-document.fonts.ready.then(()=>{if(!playing)resize()});
+document.fonts.ready.then(()=>{if(!playing&&destination===undefined)resize()});
 if(new URLSearchParams(location.search).has("autoplay")) autoplay(0);
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
