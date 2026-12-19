@@ -126,7 +126,10 @@ function Fix({
       }
     } catch (e) {
       setError(
-        e instanceof Error && e.message.startsWith("Document blocked")
+        e instanceof Error &&
+          /^(Document blocked|Only |Your role|You cannot|Technicians can)/.test(
+            e.message,
+          )
           ? e.message
           : t(
               "Échec de la validation. Réessayez.",
@@ -205,10 +208,7 @@ function Fix({
                 "Ouvrir le projet d’avoir · PDF",
                 "Open draft credit note · PDF",
               )
-            : t(
-                "Open attached draft · PDF",
-                "Open draft invoice · PDF",
-              )}
+            : t("Open attached draft · PDF", "Open draft invoice · PDF")}
         </a>
       )}
       {!done && wantsReply && attachment && (
@@ -234,7 +234,12 @@ function Fix({
                     : t("Rejected", "Refused")}{" "}
                   · {owner(log?.actor ?? p.owner.name)}
                 </strong>
-                {log && <small>{date(log.at, true)} · {time(log.at)} · {p.rule.id} · {p.evidence.map(e => e.rowId).join(" · ")}</small>}
+                {log && (
+                  <small>
+                    {date(log.at, true)} · {time(log.at)} · {p.rule.id} ·{" "}
+                    {p.evidence.map((e) => e.rowId).join(" · ")}
+                  </small>
+                )}
                 {p.message && (
                   <small>
                     {sending

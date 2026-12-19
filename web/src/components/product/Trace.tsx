@@ -182,35 +182,54 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
           )}
         </div>
       )}
-
     </section>
   );
 }
 
-export function Steps({steps}: Pick<TraceProps, "steps">) {
-  const {t}=useProduct();
-  const mapping=systems(t);
-  const list=useRef<HTMLOListElement>(null);
-  useEffect(()=>{
-    const rail=list.current;
-    if(rail && !rail.querySelector("details[open]")) rail.scrollTop=rail.scrollHeight;
-  },[steps.length]);
+export function Steps({ steps }: Pick<TraceProps, "steps">) {
+  const { t } = useProduct();
+  const mapping = systems(t);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const rail = list.current;
+    if (rail && !rail.querySelector("details[open]"))
+      rail.scrollTop = rail.scrollHeight;
+  }, [steps.length]);
   if (!steps.length) return null;
-  return <section className="i-log" aria-label="Investigation steps">
-    <h2>Churro’s steps</h2>
-    <small>{steps.length} lookups · {new Set(steps.flatMap(s=>s.rows.map(r=>r.file+":"+r.rowId))).size} source rows</small>
-    <ol ref={list}>{steps.map((step,index)=><li key={step.n}>
-      <details>
-        <summary>
-          <code>{String(index+1).padStart(2,"0")}</code>
-          <span><strong>{mapping[step.system]?.[1] ?? step.system}</strong>{step.why}</span>
-          <ChevronDown size={15}/>
-        </summary>
-        <p>{step.found}</p>
-        {step.rows.map((row,i)=><SourceRow row={row} key={row.rowId+i}/>)}
-      </details>
-    </li>)}</ol>
-  </section>;
+  return (
+    <section className="i-log" aria-label="Investigation steps">
+      <h2>Churro’s steps</h2>
+      <small>
+        {steps.length} lookups ·{" "}
+        {
+          new Set(
+            steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
+          ).size
+        }{" "}
+        source rows
+      </small>
+      <ol ref={list}>
+        {steps.map((step, index) => (
+          <li key={step.n}>
+            <details>
+              <summary>
+                <code>{String(index + 1).padStart(2, "0")}</code>
+                <span>
+                  <strong>{mapping[step.system]?.[1] ?? step.system}</strong>
+                  {step.why}
+                </span>
+                <ChevronDown size={15} />
+              </summary>
+              <p>{step.found}</p>
+              {step.rows.map((row, i) => (
+                <SourceRow row={row} key={row.rowId + i} />
+              ))}
+            </details>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
@@ -243,12 +262,18 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
       </div>
       <div className="i-sheets">
         {charges.map((row, i) => {
-          const verdict = result?.invoiceVerdicts?.find(v=> v.invoiceId===row.id && v.rowIds.includes(row.id) && v.rowIds.every(id=>seen.has(id)));
-          const question = verdict ? verdict.verdict === "ask_human" :
-            !!result?.question &&
-            !result.question.answered &&
-            row.sheet === "LY25-4997" &&
-            seen.has(row.sheet);
+          const verdict = result?.invoiceVerdicts?.find(
+            (v) =>
+              v.invoiceId === row.id &&
+              v.rowIds.includes(row.id) &&
+              v.rowIds.every((id) => seen.has(id)),
+          );
+          const question = verdict
+            ? verdict.verdict === "ask_human"
+            : !!result?.question &&
+              !result.question.answered &&
+              row.sheet === "LY25-4997" &&
+              seen.has(row.sheet);
           return (
             <details
               key={row.id}
@@ -262,10 +287,28 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
                   <ArrowUpRight size={14} />
                 </span>
                 <strong>{eur(row.gross)}</strong>
-                <span>{row.paid?"Paid":"Unpaid"}</span>
-                {result && <b className="i-verdict">{verdict ? ({proven_wrong:"Overcharged",not_proven:"Not proven",ask_human:"Needs review",correct:"Correct"})[verdict.verdict] : question?"Needs review":"No verdict"}</b>}
+                <span>{row.paid ? "Paid" : "Unpaid"}</span>
+                {result && (
+                  <b className="i-verdict">
+                    {verdict
+                      ? {
+                          proven_wrong: "Overcharged",
+                          not_proven: "Not proven",
+                          ask_human: "Needs review",
+                          correct: "Correct",
+                        }[verdict.verdict]
+                      : question
+                        ? "Needs review"
+                        : "No verdict"}
+                  </b>
+                )}
               </summary>
-              {verdict && <small className="i-reason">{verdict.reason}<code>{verdict.rowIds.join(" · ")}</code></small>}
+              {verdict && (
+                <small className="i-reason">
+                  {verdict.reason}
+                  <code>{verdict.rowIds.join(" · ")}</code>
+                </small>
+              )}
               <small>
                 {date(row.date, true)} · {row.sheet}
               </small>
