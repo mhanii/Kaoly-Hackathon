@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { readBrain } from "@/components/product/server";
 import { getQueue } from "@/lib/engine";
 import { signingReady } from "@/lib/sign";
@@ -8,6 +9,8 @@ import { Agents } from "@/components/home/Agents";
 import "@/components/home/home.css";
 
 async function LiveCase() {
+  // The signing secret exists only at run time: never prerender this part.
+  await connection();
   if (!signingReady()) return <NoProof />;
   const { settings } = await readBrain();
   const groups = getQueue(settings);
