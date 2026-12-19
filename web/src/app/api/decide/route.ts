@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { decide } from "@/lib/engine";
-import { fail, ok, readJson, zodMessage } from "../_util";
+import { guard, fail, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
 const Line = z.object({ label: z.string().max(300), qty: z.number(), unitHt: z.number(), totalHt: z.number(), coveredBy: z.string().max(300).optional() });
@@ -21,7 +21,10 @@ const Body = z.object({
   seen: z.array(z.string().max(100)).max(1000),
 }).strict();
 
+const check = guard(90);
 export async function POST(req: Request) {
+  const error = check();
+  if (error) return error;
   let raw: unknown;
   try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
   const p = Body.safeParse(raw);

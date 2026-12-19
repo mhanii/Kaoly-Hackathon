@@ -248,7 +248,7 @@ for p in plan:
                  "installation": "Installation", "visite_devis": "Visite avant devis"}
     res_label = {"resolu": "résolu", "piece_a_commander": "pièce à commander", "non_resolu": "non résolu", "devis_a_faire": "devis à faire"}
     for i in hist:
-        if i["req"]:
+        if i["req"] and i["typ"] != "revisite":
             events.append(dict(id=f"{i['id']}:call", at=i["req"], kind="call", title="Demande du client", detail=clean(i["symptom"]) or None,
                                evidence=dict(file=i["file"], rowId=i["id"], date=i["req"][:10], quote=clean(i["symptom"] or "")[:200])))
         if i["start"]:
@@ -260,18 +260,17 @@ for p in plan:
         for x in parts_used[i["id"]]:
             c = catalogue.get(x["ref_piece"], {})
             events.append(dict(id=f"{i['id']}:part:{x['ref_piece']}", at=i["start"] or i["req"], kind="part",
-                               title=f"Pièce posée : {c.get('libelle', x['ref_piece'])}", detail=f"Réf. {x['ref_piece']}, quantité {int(x['quantite'] or 1)}, sortie {x['origine']}",
-                               amountHt=num(c.get("prix_vente_ht")),
+                               title=f"Pièce posée : {c.get('libelle', x['ref_piece'])}", detail=f"Réf. {x['ref_piece']}, quantité {int(x['quantite'] or 1)}, origine : {x['origine'].replace("_", " ")}",
                                evidence=dict(file="pieces_utilisees", rowId=f"{i['id']}/{x['ref_piece']}", quote=f"{x['ref_piece']} x{int(x['quantite'] or 1)}")))
         for d in quotes.get(i["id"], []):
             events.append(dict(id=f"{d['devis_id']}:quote", at=d["date_envoi"] or d["date_demande"], kind="quote",
-                               title=f"Devis : {d['objet']}", detail=f"Statut : {d['statut'].replace('_', ' ')}", amountHt=num(d["montant_ht"]),
-                               evidence=dict(file="devis", rowId=d["devis_id"], date=d["date_demande"], quote=f"{d['objet']} — {eur(d['montant_ht'])} HT")))
+                               title=f"Devis : {d['objet']}", detail=f"Statut : {d['statut'].replace('_', ' ')}",
+                               evidence=dict(file="devis", rowId=d["devis_id"], date=d["date_demande"], quote=f"{d['objet']}")))
         for b in invoices.get(i["id"], []):
             events.append(dict(id=f"{b['id']}:invoice", at=b["date"], kind="invoice", title=f"Facture {b['id']}", amountHt=num(b["ht"]),
                                evidence=dict(file=b["file"], rowId=b["id"], date=b["date"], quote=f"{eur(b['ht'])} HT")))
             if b["paid"]:
-                events.append(dict(id=f"{b['id']}:payment", at=b["paid"], kind="payment", title="Facture réglée", amountHt=num(b["ht"]),
+                events.append(dict(id=f"{b['id']}:payment", at=b["paid"], kind="payment", title="Facture réglée",
                                    evidence=dict(file=b["file"], rowId=b["id"], date=b["paid"], quote=f"Réglée le {b['paid']}")))
     start = p["creneau_prevu"].split("-")[0]
     events.append(dict(id=f"{jid}:planned", at=f"{p['date_prevue']} {start}", kind="planned",
