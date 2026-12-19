@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui";
 import Horse from "@/components/brand/Horse";
 import { QrCode } from "@/components/channel/QrCode";
+import { recordBrain } from "@/lib/store";
 import { useHostRoom } from "@/lib/channel/useHostRoom";
 import type {
   InvestigateCaseSummary,
@@ -44,14 +45,80 @@ type Directory = {
 };
 type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
 type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
+type ModelInput = { seen: string; masked: number };
+
+function ModelView({ inputs }: { inputs: ModelInput[] }) {
+  const { t } = useProduct();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  if (!inputs.length) return null;
+  return (
+    <>
+      <button
+        className="p-link"
+        role="switch"
+        aria-checked={open}
+        onClick={() => {
+          setOpen(true);
+          ref.current?.showModal();
+        }}
+      >
+        {t("Ce que l’IA a vu", "What the AI saw")}
+        <span className="i-switch" />
+      </button>
+      <dialog
+        className="p-dialog i-model"
+        ref={ref}
+        onClose={() => setOpen(false)}
+      >
+        <div>
+          <div className="p-between">
+            <h2>{t("Ce que l’IA a vu", "What the AI saw")}</h2>
+            <button
+              className="p-icon"
+              aria-label={t("Fermer", "Close")}
+              onClick={() => ref.current?.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <p>
+            {t(
+              "Messages masqués envoyés au modèle. Un nom dans du texte libre peut échapper au filtre.",
+              "Masked messages sent to the model. Names in free text can slip through the filter.",
+            )}
+          </p>
+          {inputs.map(({ seen, masked }, i) => (
+            <details key={i} open={i === 0}>
+              <summary>
+                <ChevronDown size={16} />
+                {t("Appel", "Call")} {i + 1} · {masked}{" "}
+                {t("éléments masqués", "masked")}
+              </summary>
+              <pre>
+                {seen
+                  .split(
+                    /(\b(?:CLIENT|PERSON|EMAIL|PHONE|ADDRESS|IBAN|SIRET)_\d+\b)/g,
+                  )
+                  .map((s, k) => (k % 2 ? <mark key={k}>{s}</mark> : s))}
+              </pre>
+            </details>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
   const { t } = useProduct();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(30);
   const dialog = useRef<HTMLDialogElement>(null);
+  const match = normalize(query);
   const options = cases.filter((c) =>
-    normalize([c.clientName, c.id, c.title].join(" ")).includes(
-      normalize(query),
+    normalize([c.clientName, c.id, c.title, c.invoiceId].join(" ")).includes(
+      match,
     ),
   );
   return (
@@ -81,7 +148,12 @@ function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
               <X />
             </button>
           </div>
-          {options.map((c) => (
+          <small>
+            {options.length} {t("dossiers", "cases")} ·{" "}
+            {options.filter((c) => c.category === "email_dispute").length}{" "}
+            {t("courriels", "emails")}
+          </small>
+          {options.slice(0, limit).map((c) => (
             <Link
               href={`/case/${encodeURIComponent(c.id)}?investigate=1`}
               prefetch={false}
@@ -97,6 +169,11 @@ function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
               <ChevronRight size={15} />
             </Link>
           ))}
+          {options.length > limit && (
+            <button className="p-link" onClick={() => setLimit((n) => n + 50)}>
+              {t("Voir plus", "Show more")}
+            </button>
+          )}
           {!options.length && (
             <p className="p-empty">{t("Aucun dossier.", "No matches.")}</p>
           )}
@@ -156,7 +233,7 @@ function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {t("Projet de facture · PDF", "Draft invoice · PDF")}
+                        {t("Document joint · PDF", "Attachment · PDF")}
                       </a>
                     )}
                   </p>
@@ -181,8 +258,13 @@ function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
   );
 }
 
-type Props = { id: string; customer?: string; job?: PlanJob };
-export default function Investigation({ id, customer, job }: Props) {
+type Props = {
+  id: string;
+  customer?: string;
+  job?: PlanJob;
+  email?: { subject: string; body: string };
+};
+export default function Investigation({ id, customer, job, email }: Props) {
   const { t, lang, date } = useProduct();
   const lead = id === mail.id || id === mail.invoices[0].id;
   const [directory, setDirectory] = useState<Directory>();
@@ -191,7 +273,9 @@ export default function Investigation({ id, customer, job }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [mask, setMask] = useState<Prepared>();
   const [showMask, setShowMask] = useState(false);
-  const [result, setResult] = useState<InvestigateResultEvent>();
+  const [result, setResult] = useState<
+    InvestigateResultEvent & { inputs?: ModelInput[] }
+  >();
   const [steps, setSteps] = useState<InvestigateStepEvent[]>([]);
   const [mode, setMode] = useState<string>();
   const [answer, setAnswer] = useState("");
@@ -201,19 +285,26 @@ export default function Investigation({ id, customer, job }: Props) {
   const received = host.messages.filter((m) => m.from === "customer").at(-1);
   const current = directory?.cases.find((c) => c.id === id);
   const sender = customer ?? current?.clientName ?? "";
-  const source = lead
-    ? mail.body
-    : job
+  const subject = lead ? mail.subject : (email?.subject ?? "");
+  const [locked, setLocked] = useState<string>();
+  const incoming = lead ? (received?.text ?? mail.body) : email?.body;
+  const source =
+    locked ??
+    incoming ??
+    (job
       ? t(job.equipment?.label ?? "", equipment(job.equipment?.label ?? "")) +
         " · " +
         job.slot
-      : (current?.title ?? "");
+      : (current?.title ?? ""));
   const busy =
     phase === "preparing" || phase === "masking" || phase === "running";
   const question = result?.question;
   useEffect(() => {
     const abort = new AbortController();
-    fetch("/api/investigate", { signal: abort.signal, cache: "no-store" })
+    fetch("/api/investigate?directory=1", {
+      signal: abort.signal,
+      cache: "no-store",
+    })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data: Directory = await r.json();
@@ -240,8 +331,15 @@ export default function Investigation({ id, customer, job }: Props) {
     setError("");
     setResult(undefined);
     try {
-      const payload: InvestigateRequest = { caseId: id, lang, humanAnswer };
-      const res = await fetch("/api/investigate", {
+      const payload: InvestigateRequest = {
+        caseId: id,
+        lang,
+        humanAnswer,
+        ...(lead && source !== mail.body && mask
+          ? { message: mask.body.text }
+          : {}),
+      };
+      const res = await fetch("/api/investigate?product=1", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -250,13 +348,52 @@ export default function Investigation({ id, customer, job }: Props) {
         body: JSON.stringify(payload),
         signal: ctrl.signal,
       });
-      await readInvestigation(res, (e) => {
+      if (res.status === 429) {
+        setError(
+          t(
+            "Quota atteint. Réessayez plus tard.",
+            "Investigation limit reached. Please try later.",
+          ),
+        );
+        setPhase("error");
+        return;
+      }
+      // Parallel tool calls can land in a single network chunk. Give each
+      // returned step a frame of its own; don't delay already-spaced events.
+      const animate =
+        !humanAnswer && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let nextFrame = 0;
+      await readInvestigation(res, async (e) => {
+        if (animate && (e.event === "step" || e.event === "result")) {
+          const delay = nextFrame - performance.now();
+          if (delay > 0 && !ctrl.signal.aborted)
+            await new Promise((resolve) => window.setTimeout(resolve, delay));
+          nextFrame = performance.now() + 420;
+        }
         if (ctrl.signal.aborted) return;
         if (e.event === "error") throw Error();
         if (e.event === "start") setMode(e.data.modeLabel);
         if (e.event === "step") setSteps((s) => [...s, e.data]);
         if (e.event === "result") {
           if (e.data.caseId !== id) throw Error();
+          if (
+            humanAnswer &&
+            lead &&
+            (e.data.question?.answered ||
+              (e.data.mode === "ai" && e.data.status === "complete"))
+          ) {
+            recordBrain({
+              id: "B-coverage-" + Date.now().toString(36),
+              threadId: "brain",
+              at: new Date().toISOString(),
+              actor: "Management",
+              action: "approved",
+              ruleId: "B-coverage",
+              summary: e.data.question?.answered
+                ? "LY25-4997 · " + e.data.question.answered
+                : "M033418 · " + t("Décision enregistrée", "Decision recorded"),
+            });
+          }
           setResult(e.data);
           setMode(e.data.modeLabel);
           setPhase("done");
@@ -279,13 +416,16 @@ export default function Investigation({ id, customer, job }: Props) {
   async function begin() {
     if (busy) return;
     setError("");
+    const documentSource = incoming ?? source;
+    setLocked(documentSource);
     setPhase("preparing");
+    setMask(undefined);
     setShowMask(false);
     setSteps([]);
     setResult(undefined);
     setMode(undefined);
     try {
-      const prepared = await prepareDocument(sender, source);
+      const prepared = await prepareDocument(sender, documentSource, subject);
       setMask(prepared);
       setPhase("masking");
     } catch {
@@ -301,6 +441,9 @@ export default function Investigation({ id, customer, job }: Props) {
   function stop() {
     controller.current?.abort();
     setPhase("idle");
+    setLocked(undefined);
+    setMask(undefined);
+    setShowMask(false);
     setSteps([]);
     setMode(undefined);
   }
@@ -309,8 +452,22 @@ export default function Investigation({ id, customer, job }: Props) {
     setShowMask(true);
     void investigate();
   }
+  useEffect(() => {
+    if (!result) return;
+    const focus = window.document.querySelector(
+      result.question?.answered ? ".i-story" : ".i-trace",
+    );
+    if (focus && focus.getBoundingClientRect().top > 80)
+      focus.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+  }, [result]);
   const available = !!current;
-  const showRaw = mask && showMask;
+  const showMasked = mask && showMask;
+  const inputs = result?.inputs ?? [];
   const title = lead
     ? t("Encore des frais de déplacement ?", "Another travel charge?")
     : t("Enquête", "Investigation");
@@ -349,24 +506,45 @@ export default function Investigation({ id, customer, job }: Props) {
               {privacy ? (
                 <Scramble
                   parts={[{ from: sender, to: mask.sender }]}
-                  onDone={mask.body.masked ? undefined : startMasked}
+                  onDone={
+                    mask.body.masked || mask.heading.masked
+                      ? undefined
+                      : startMasked
+                  }
                 />
-              ) : showRaw ? (
+              ) : showMasked ? (
                 mask.sender
               ) : (
                 sender
               )}
             </div>
-            {lead && <div className="i-subject">{mail.subject}</div>}
-            <blockquote lang={lead ? "fr" : lang}>
+            {subject && (
+              <div className="i-subject">
+                {privacy ? (
+                  <Scramble
+                    parts={maskParts(subject, mask.heading)}
+                    onDone={
+                      mask.heading.masked && !mask.body.masked
+                        ? startMasked
+                        : undefined
+                    }
+                  />
+                ) : showMasked ? (
+                  mask.heading.text
+                ) : (
+                  subject
+                )}
+              </div>
+            )}
+            <blockquote lang={lead || email ? "fr" : lang}>
               {privacy ? (
                 <Scramble
                   parts={maskParts(source, mask.body)}
                   onDone={mask.body.masked ? startMasked : undefined}
                 />
-              ) : showRaw ? (
+              ) : showMasked ? (
                 mask.body.text
-              ) : lead ? (
+              ) : lead && source === mail.body ? (
                 <>
                   <mark>{source.split(" ")[0]}</mark>
                   {source.slice(source.indexOf(" "))}
@@ -375,7 +553,7 @@ export default function Investigation({ id, customer, job }: Props) {
                 source
               )}
             </blockquote>
-            {lead && lang === "en" && (
+            {lead && source === mail.body && lang === "en" && (
               <p>
                 Another travel charge when we have a contract. Please correct
                 it.
@@ -389,8 +567,8 @@ export default function Investigation({ id, customer, job }: Props) {
                       "Message received from phone",
                     )
                   : t(
-                      "Le message du téléphone diffère. L’enquête utilise le courriel d’origine.",
-                      "Phone message differs. This investigation uses the original email.",
+                      "Nouveau message reçu. Relancez l’enquête pour le traiter.",
+                      "New phone message. Run again to investigate it.",
                     )}
               </small>
             )}
@@ -423,6 +601,7 @@ export default function Investigation({ id, customer, job }: Props) {
                 "Names are masked before the AI reads.",
               )
             )}
+            <ModelView inputs={inputs} />
           </div>
           {ready && (
             <div className="i-start">
@@ -446,12 +625,21 @@ export default function Investigation({ id, customer, job }: Props) {
                   </p>
                 ) : (
                   <strong>
-                    {lead
+                    {lead && /encore/i.test(source)
                       ? t("Pourquoi « encore » ?", "Why “again”?")
                       : t("Vérifier les sources", "Check the sources")}
                   </strong>
                 )}
-                {directory && <small>{directory.modeLabel}</small>}
+                {directory && (
+                  <small>
+                    {directory.mode === "checklist"
+                      ? t(
+                          "Vérification par règles, sans IA",
+                          directory.modeLabel,
+                        )
+                      : directory.modeLabel}
+                  </small>
+                )}
               </div>
               {failed ? (
                 <Button
@@ -475,7 +663,13 @@ export default function Investigation({ id, customer, job }: Props) {
               <span role="status">
                 {phase === "preparing"
                   ? t("Préparation…", "Preparing…")
-                  : (mode ?? directory?.modeLabel)}
+                  : (mode ?? directory?.modeLabel)?.replace(
+                      "fixed checklist, no AI",
+                      t(
+                        "Vérification par règles, sans IA",
+                        "fixed checklist, no AI",
+                      ),
+                    )}
               </span>
               {phase === "running" && (
                 <button className="p-link" onClick={stop}>
@@ -492,6 +686,7 @@ export default function Investigation({ id, customer, job }: Props) {
             </div>
           )}
           <Trace
+            key={steps.length ? "active" : "empty"}
             steps={steps}
             result={result}
             running={phase === "running"}
@@ -502,6 +697,34 @@ export default function Investigation({ id, customer, job }: Props) {
               <div className="i-story" data-blocked={result.contradiction}>
                 <h2>{result.headline}</h2>
                 {result.story !== result.headline && <p>{result.story}</p>}
+                {question?.answered && (
+                  <Link className="p-link" href="/brain#coverage">
+                    {t("Décision mémorisée", "Remembered decision")} ·{" "}
+                    {question.answered}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
+                {result.refused.length > 0 && (
+                  <details>
+                    <summary>
+                      <LockKeyhole size={16} />
+                      {t("Actions bloquées", "Blocked actions")} ·{" "}
+                      {result.refused.length}
+                    </summary>
+                    {result.refused.map((r, i) => (
+                      <p key={i}>{r.reason}</p>
+                    ))}
+                  </details>
+                )}
+                {result.droppedClaimsCount > 0 && (
+                  <p>
+                    {result.droppedClaimsCount}{" "}
+                    {t(
+                      "affirmations écartées faute de preuve",
+                      "claims dropped for lack of evidence",
+                    )}
+                  </p>
+                )}
                 {result.claims.length > 0 && (
                   <details>
                     <summary>

@@ -57,7 +57,11 @@ export async function invoicePdf(p: Proposal, at: string) {
   const contract = DATA.contracts.find(
     (ct) => evidence.has(ct.contrat_id) && ct.client_ref === c?.clientRef,
   );
-  const reference = original?.id ?? p.threadId;
+  const credit =
+    p.kind === "block_invoice" &&
+    !!p.lines?.length &&
+    p.lines.every((l) => l.label.startsWith("Credit "));
+  const reference = credit ? p.threadId : (original?.id ?? p.threadId);
   const plan = q?.plan ?? contract?.formule;
   const originalHt = q?.charged ?? original?.totalHt;
   const customer = q?.client ?? c?.clientName ?? p.threadId;
@@ -104,9 +108,11 @@ export async function invoicePdf(p: Proposal, at: string) {
     );
     rule(727);
     text(
-      p.kind === "block_invoice"
-        ? "Facture rectificative"
-        : "Projet de facture",
+      credit
+        ? "Projet d’avoir"
+        : p.kind === "block_invoice"
+          ? "Facture rectificative"
+          : "Projet de facture",
       44,
       682,
       28,
@@ -132,7 +138,18 @@ export async function invoicePdf(p: Proposal, at: string) {
       );
       y -= 20;
     }
-    if (originalHt != null && p.kind === "block_invoice") {
+    if (credit && plan === "Premium") {
+      text(
+        "Déplacements, main-d’œuvre et pièces inclus dans le contrat.",
+        44,
+        y,
+        11,
+        normal,
+        muted,
+      );
+      y -= 20;
+    }
+    if (!credit && originalHt != null && p.kind === "block_invoice") {
       text(
         "Montant initial HT : " + money(originalHt),
         44,
@@ -181,7 +198,14 @@ export async function invoicePdf(p: Proposal, at: string) {
         },
       ];
   for (const row of rows) {
-    const label = linesOf(row.label, 267, bold, 11);
+    const label = linesOf(
+      row.label
+        .replace(/^Credit /, "Avoir · ")
+        .replace("overcharge", "trop-perçu"),
+      267,
+      bold,
+      11,
+    );
     const note = row.coveredBy ? linesOf(row.coveredBy, 277, normal, 10) : [];
     if (y - (label.length + note.length) * 15 < 110) {
       page = add();
@@ -226,7 +250,13 @@ export async function invoicePdf(p: Proposal, at: string) {
   }
   y -= 14;
   page.drawRectangle({ x: 44, y: y - 31, width: 507, height: 57, color: pale });
-  text("Total du projet HT", 60, y - 8, 15, bold);
+  text(
+    credit ? "Total à créditer HT" : "Total du projet HT",
+    60,
+    y - 8,
+    15,
+    bold,
+  );
   text(money(p.amountHt!), 535, y - 9, 21, bold, ink, true);
   text(
     "TVA et montant TTC à confirmer avant émission.",

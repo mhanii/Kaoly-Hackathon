@@ -300,7 +300,11 @@ export function analyzeCaseDeterministic(
         title: `Credit unpaid invoices ${invIds.join(" + ")}: ${eur(unpaidHt)} HT (${eur(unpaidTtc)} TTC) & stop reminders`,
         why: `Active Premium contract ${primary.contract?.contrat_id ?? ""} covers travel, labour, and parts on all machines. Stop payment reminders.`,
         rule: RULES.invoice_block,
-        evidence: primaryEv,
+        evidence: [
+          ...primaryEv,
+          ...unpaidOver.filter(({ inv }) => inv.id !== invTarget.id)
+            .map(({ inv, charged }) => makeEvidence(inv.id, returnedRows, inv.file, `${eur(charged)} HT`)),
+        ],
         needsApproval: true,
         owner: billingOwnerFor(unpaidHt, true),
         lines: unpaidOver.map((x) => ({ label: `Credit ${x.inv.id} (${x.sheet?.id ?? "visit"})`, qty: 1, unitHt: x.delta, totalHt: x.delta })),

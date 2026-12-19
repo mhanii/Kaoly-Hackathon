@@ -59,12 +59,12 @@ export async function POST(req: Request) {
   const error = check();
   if (error) return error;
   if (req.headers.get("sec-fetch-site") === "cross-site" || !req.headers.get("content-type")?.startsWith("application/json"))
-    return fail("Origine ou format invalide.", 403);
+    return fail("Invalid origin or format.", 403);
   const session = readSession(req);
   if (session.forged) return rejectForgedSession(session, "brain");
 
   const input = Body.safeParse(await readJson(req, 4096).catch(() => null));
-  if (!input.success) return fail("Demande de modification invalide.");
+  if (!input.success) return fail("Invalid change request.");
   const body = input.data;
   const state = getBrainState(session.workspaceId);
 
@@ -90,7 +90,10 @@ export async function POST(req: Request) {
       },
       { actorId: session.actor.id, actorRole: session.actor.role },
     );
-    return save(session.workspaceId, session.actor.id, initial, entry);
+    const res = save(session.workspaceId, session.actor.id, initial, entry);
+    res.headers.append("set-cookie", "churro-coverage=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    res.headers.append("set-cookie", "churro-autonomy=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    return res;
   }
 
   if (body.action === "interpret") {
