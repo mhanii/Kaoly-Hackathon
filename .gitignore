@@ -1,0 +1,12 @@
+.inbox*
+dashboard/status.json
+dashboard/.tmp-*
+.env
+.env.*
+!.env.example
+data
+__pycache__/
+node_modules/
+
+# Offline Drive docs and generated briefs (may contain personal data about judges)
+context/
