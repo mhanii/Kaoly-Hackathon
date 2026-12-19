@@ -45,7 +45,12 @@ export async function POST(req:Request) {
   if(!input.success) return fail("Demande de modification invalide.");
   const body=input.data;
   const state=currentBrain(req);
-  if(body.action==="reset") return save(initial);
+  if(body.action==="reset") {
+    const res=save(initial);
+    res.cookies.delete("churro-coverage");
+    res.cookies.delete("churro-autonomy");
+    return res;
+  }
   if(body.action==="interpret") {
     const reading=interpret(body.text,state.settings);
     if(reading.kind!=="change") return ok({state,...await clarifyWithModel(body.text,reading)});

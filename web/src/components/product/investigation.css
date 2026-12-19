@@ -273,6 +273,14 @@
   align-items: center;
   gap: 10px;
 }
+.i-trace,
+.i-story {
+  scroll-margin-top: 82px;
+}
+.i-story .p-link {
+  margin-top: 10px;
+  font-size: 14px;
+}
 .i-stations {
   overflow-x: auto;
   scrollbar-width: thin;

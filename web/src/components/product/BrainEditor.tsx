@@ -199,7 +199,8 @@ function Transfers({
   );
 }
 export default function BrainEditor({ state }: { state: Brain }) {
-  useSession();
+  const { journal } = useSession();
+  const coverage = journal.findLast((e) => e.ruleId === "B-coverage");
   useRuleRefresh();
   const { t, lang, date, time, owner, router } = useProduct();
   const { label, value } = useLabels();
@@ -512,6 +513,16 @@ export default function BrainEditor({ state }: { state: Brain }) {
           </button>
         ))}
       </div>
+      {coverage && (
+        <Link href="/case/M033418" id="coverage" className="p-link">
+          {t(
+            "Décision sur ce bon uniquement",
+            "Decision for this job sheet only",
+          )}{" "}
+          · {coverage.summary}
+          <ArrowUpRight size={15} />
+        </Link>
+      )}
       <p className="b-source">
         {t(
           "Valeurs initiales : exemples.",

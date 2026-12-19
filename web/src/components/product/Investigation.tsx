@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui";
 import Horse from "@/components/brand/Horse";
 import { QrCode } from "@/components/channel/QrCode";
+import { recordBrain } from "@/lib/store";
 import { useHostRoom } from "@/lib/channel/useHostRoom";
 import type {
   InvestigateCaseSummary,
@@ -323,6 +324,17 @@ export default function Investigation({ id, customer, job }: Props) {
         if (e.event === "step") setSteps((s) => [...s, e.data]);
         if (e.event === "result") {
           if (e.data.caseId !== id) throw Error();
+          if (humanAnswer && lead && e.data.question?.answered) {
+            recordBrain({
+              id: "B-coverage-" + Date.now().toString(36),
+              threadId: "brain",
+              at: new Date().toISOString(),
+              actor: "Management",
+              action: "approved",
+              ruleId: "B-coverage",
+              summary: "LY25-4997 · " + e.data.question.answered,
+            });
+          }
           setResult(e.data);
           setMode(e.data.modeLabel);
           setPhase("done");
@@ -375,6 +387,19 @@ export default function Investigation({ id, customer, job }: Props) {
     setShowMask(true);
     void investigate();
   }
+  useEffect(() => {
+    if (!result) return;
+    const focus = window.document.querySelector(
+      result.question?.answered ? ".i-story" : ".i-trace",
+    );
+    if (focus && focus.getBoundingClientRect().top > 80)
+      focus.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+  }, [result]);
   const available = !!current;
   const showMasked = mask && showMask;
   const inputs = result?.inputs ?? [];
@@ -580,6 +605,13 @@ export default function Investigation({ id, customer, job }: Props) {
               <div className="i-story" data-blocked={result.contradiction}>
                 <h2>{result.headline}</h2>
                 {result.story !== result.headline && <p>{result.story}</p>}
+                {question?.answered && (
+                  <Link className="p-link" href="/brain#coverage">
+                    {t("Décision mémorisée", "Remembered decision")} ·{" "}
+                    {question.answered}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
                 {result.claims.length > 0 && (
                   <details>
                     <summary>

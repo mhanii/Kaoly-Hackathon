@@ -320,7 +320,7 @@ export async function runInvestigation(
           return JSON.stringify(step.parsed);
         });
         hooks.onMasked?.({seen, masked: exchange.masked});
-        const parsed = ModelStepSchema.parse(JSON.parse(exchange.answer));
+        const parsed = ModelStepSchema.parse(JSON.parse(exchange.answerMasked));
         estimatedCostUsd += costUsd;
 
         if (parsed.action === "finish" && parsed.final) {
