@@ -19,6 +19,7 @@ figure{margin:0;position:relative;min-height:0}
 #glow{width:146%;height:120%;left:-23%;top:0;background:radial-gradient(ellipse closest-side,#fb6c1c36,#ff4a0710 54%,transparent 96%)}
 main:before{content:'';inset:0;background-image:radial-gradient(#ffe8c522 .95px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(transparent 6%,#000 46%,#000 73%,transparent 94%)}
 #stage{width:100%;height:100%;overflow:hidden}
+#brain-core{position:absolute;pointer-events:none;top:0;left:0;mask-image:radial-gradient(ellipse,#000 53%,transparent 70%)}
 #horse{left:0;top:0;transform-origin:0 0;image-rendering:auto}
 #stage text{fill:var(--ink);text-anchor:middle;letter-spacing:-.035em}
 #stage .accent{fill:var(--accent)}#stage .gold{fill:#ffc361}
@@ -114,6 +115,7 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
     <small>Illustration of a real case in synthetic data</small>
   </header>
   <figure>
+    <canvas id="brain-core" hidden aria-hidden="true"></canvas>
     <svg id="stage" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="scan" x2="0" y2="1"><stop stop-color="#ff9b44" stop-opacity="0"/><stop offset="1" stop-color="#ff9b44" stop-opacity=".66"/></linearGradient>
@@ -419,6 +421,49 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
   }
   window.Horse={draw,side};
 })();
+// Same filaments as product/BrainCore.tsx (ecea4c2), with the film playhead
+// in place of wall time. The single-file cut must also work from file://.
+function drawBrain(c,time,state){
+  const tau = 2 * Math.PI;
+  c.clearRect(-300, -300, 600, 600);
+  c.globalCompositeOperation = "lighter";
+  const blocked = state === "blocked";
+  const pulse = state === "listening" ? 10 : 4;
+  for (let i = 0; i < 88; i++) {
+    const band = i % 4;
+    const lane = Math.floor(i / 4) / 22;
+    const twist = time + lane * 1.3 + (band * tau) / 4;
+    c.beginPath();
+    for (let j = 0; j <= 160; j++) {
+      const a = (j * tau) / 160;
+      const fold = Math.sin(3 * a + twist);
+      const radius =
+        168 +
+        39 * fold +
+        14 * Math.sin(5 * a - twist + lane * 3) +
+        pulse * Math.sin(9 * a + time * 3);
+      const x = Math.cos(a) * radius;
+      const y = Math.sin(a) * radius * (0.88 + 0.12 * Math.cos(twist));
+      c.lineTo(x + y * 0.21 * Math.sin(twist), y);
+    }
+    c.closePath();
+    c.strokeStyle = blocked
+      ? "#ff311e68"
+      : band === 0
+        ? "#ffa84c68"
+        : "#ff510d60";
+    c.lineWidth = i % 11 === 0 ? 2 : 0.95;
+    c.stroke();
+  }
+  for (let i = 0; i < 900; i++) {
+    const a = i * 2.4 + time * (0.3 + (i % 5) * 0.05);
+    const r = 100 + ((i * 119) % 181) + 10 * Math.cos(a * 4 + time);
+    const size = i % 13 ? 1.6 : 4;
+    c.fillStyle = i % 3 ? "#ff7127b0" : "#ffc47c";
+    c.fillRect(Math.cos(a) * r, Math.sin(a) * r * 0.88, size, size);
+  }
+}
+
 const $ = id => document.getElementById(id);
 const captions=[
   "Brévane bought a Lyon branch. The two systems still disagree.",
@@ -554,12 +599,12 @@ function compose(phone,box){
   const route=phone?[
     [185,590,157],[185,590,157],[185,590,148],[91,393,129],[83,572,123],[177,592,106],
     [252,579,124],[293,575,121],[81,567,92],[184,500,158],[49,570,113],[139,570,120],[230,570,120],[319,570,113],[129,491,192],
-    [129,491,174],[185,581,135],[277,581,144],[83,581,144],[185,585,172],[185,585,169],[185,539,138],
+    [129,491,174],[185,551,78],[185,551,78],[185,551,78],[185,551,85],[185,551,79],[185,539,138],
     [185,533,139],[185,533,143],[54,430,94],[185,426,257]
   ]:[
     [949,492,330],[920,552,226],[898,567,223],[178,419,262],[156,347,224],[182,398,266],
     [202,466,268],[212,526,265],[600,558,142],[600,520,240],[173,545,278],[199,545,305],[192,545,285],[196,545,286],[336,480,310],
-    [336,480,290],[964,518,288],[972,518,292],[963,518,264],[983,505,367],[973,511,313],[950,488,303],
+    [336,480,290],[990,397,157],[990,397,157],[990,397,157],[990,397,162],[990,397,157],[950,488,303],
     [937,483,296],[937,483,306],[324,436,239],[600,420,367]
   ];
   function interpolate(t){
@@ -615,15 +660,42 @@ function compose(phone,box){
       node.style.transform=move(0,i*stride,1-.09*(1-active));
     });
   });
-  // The luminous branch leaves the current event and meets Churro's hooves.
+  // While editing a rule, the signal enters the crystal between the prompt
+  // and the result, keeping the text clear of the line.
+  const brainStrength=t=>phase(t,15.42,15.95)*(1-phase(t,20.12,20.6));
   const track=layer(0,last,path('M0 0',2.3)+rect(0,-.5,1250,1,'#ffffff38')+rect(-5,-5,10,10,'#ffc361'),
-    t=>move(...interpolate(t).slice(0,2)),'back');
+    ()=>'', 'back');
   paints.push(t=>{
-    const [x,y]=interpolate(t), dx=spine-x, dy=phone?0:anchor-y;
+    const [x,feet]=interpolate(t), strength=brainStrength(t);
+    const y=mix(feet,p(551,334),strength), dx=spine-x, dy=phone?0:anchor-y;
     const bend=phone?dx:dx+260;
-    track.children[1].style.opacity=1-phase(t,3.4,4)+phase(t,7.3,8);
+    track.style.transform=move(x,y);
+    track.style.opacity=(phone?.52:.78)*(1-strength*.58);
+    track.children[1].style.opacity=(1-phase(t,3.4,4)+phase(t,7.3,8))*(1-strength);
     track.firstElementChild.setAttribute('d','M'+dx+' '+dy+'H'+bend+'C'+(bend+36)+' '+dy+' '+bend+' 0 '+(bend+52)+' 0H0');
   });
+  const core=$('brain-core'), ink=core.getContext('2d');
+  const diameter=p(236,490)*scale;
+  const resolution=Math.round(diameter*Math.min(devicePixelRatio,1.5));
+  core.width=core.height=resolution;
+  core.style.width=core.style.height=diameter+'px';
+  ink.setTransform(resolution/600,0,0,resolution/600,resolution/2,resolution/2);
+  let lastPose;
+  function crystalAt(t,x,y,s,state){
+    const strength=brainStrength(t);
+    core.hidden=!strength;
+    if(!strength)return;
+    const cx=(box.width-(W-gutter)*scale)/2+x*scale;
+    const cy=(box.height-H*scale)/2+(y-s*.36)*scale;
+    core.style.transform=move(cx-diameter/2,cy-diameter/2,.68+.32*strength);
+    core.style.opacity=strength;
+    // Bound the expensive part to discrete poses, independent of scroll speed.
+    const pose=Math.round((t-15.4)*36);
+    const key=pose+state;
+    if(key===lastPose)return;
+    drawBrain(ink,pose/23,state);
+    lastPose=key;
+  }
   const canvas=$('horse'), side=Horse.side;
   canvas.width=canvas.height=side;
   canvas.style.width=canvas.style.height=side+'px';
@@ -637,17 +709,18 @@ function compose(phone,box){
     if(t>=9.7&&t<13.7)state=t%1>.15&&t%1<.84?'thinking':'listening';
     if(t>=13.7&&t<14.64){state='blocked';ms=(t-13.7)*1330}
     if(t>=14.64&&t<=15.2){state='found';ms=(t-14.64)*900}
+    if(t>15.84&&t<16.35)state='listening';
     if(t>=18.62&&t<19.59){state='blocked';ms=(t-18.62)*1050}
     if(t>=19.6&&t<20.3){state='approved';ms=(t-19.6)*1000}
     if(t>=16.56&&t<=17.34){state='approved';ms=(t-16.56)*900}
     if(t>=22.56&&t<=23.34){state='approved';ms=(t-22.56)*900}
     if(t>=23.95)state=t>24.16&&t<24.88?'thinking':'listening';
+    crystalAt(t,x,y,s,state);
     Horse.draw(canvas,state,ms,t);
     const left=(box.width-(W-gutter)*scale)/2+(x-s/2)*scale;
     const top=(box.height-H*scale)/2+(y-s*48/56)*scale;
     canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98||t>15.85&&t<23.48?' translateX(100%) scaleX(-1)':'');
     $('glow').style.transform=move((x-C)*scale*.68,(y-H*.76)*scale*.68);
-    track.style.opacity=phone?.52:.78;
   });
 
   // Act I. The email has a structured sender but no phone or contact in its body.

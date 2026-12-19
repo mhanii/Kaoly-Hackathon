@@ -3,7 +3,8 @@ import { Suspense, type ComponentProps } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Inbox, SlidersHorizontal, CalendarDays, BookOpen } from "lucide-react";
+import { Inbox, CalendarDays, BookOpen } from "lucide-react";
+import BrainCore from "@/components/product/BrainCore";
 
 // Keep the existing call signature for screens consuming the shared hook.
 export function useLang(): {
@@ -45,13 +46,13 @@ function Header() {
     <header className="fil-head">
       <div>
         <Link href="/" className="fil-logo">
-          <Wordmark />
+          <Wordmark light />
         </Link>
         <nav aria-label="Primary navigation">
           {(
             [
               ["/queue", "Queue", Inbox],
-              ["/brain", "Brain", SlidersHorizontal],
+              ["/brain", "Brain", null],
               ["/planning", "Schedule", CalendarDays],
               ["/journal", "Audit log", BookOpen],
             ] as const
@@ -66,7 +67,11 @@ function Header() {
                 href={href}
                 aria-current={active ? "page" : undefined}
               >
-                <Icon size={17} />
+                {Icon ? (
+                  <Icon size={17} />
+                ) : (
+                  <BrainCore state={active ? "listening" : "idle"} />
+                )}
                 {name}
               </Link>
             );
