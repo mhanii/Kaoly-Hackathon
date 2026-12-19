@@ -557,6 +557,7 @@ const FlexCarousel = ({
         if (!alive || !slots.includes(slot)) return;
         texture.image = image;
         texture.update();
+        slot.ready = 1;
         slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
         slot.aspect = slot.image[0] / slot.image[1];
         try {
@@ -1042,6 +1043,10 @@ const FlexCarousel = ({
         lensUniforms.uStrength.value = effects.strength * (1 - focusEase);
         lensUniforms.uSceneAlpha.value = effects.sceneAlpha;
         renderer.render({ scene: lensMesh });
+        // Keep the full HTML ribbon in place until all six textures are on screen.
+        if (!canvas.hasAttribute('data-painted') && slots.every(slot => slot.loaded)) {
+          canvas.setAttribute('data-painted', '');
+        }
       }
 
       let nextHover = '';
