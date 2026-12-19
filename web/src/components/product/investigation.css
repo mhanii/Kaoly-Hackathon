@@ -1,12 +1,18 @@
 .product.i-case {
-  max-width: 1160px;
+  max-width: 1240px;
+  --lit: #ff9e64;
+  --blocked: #ff9a73;
+  --approved: #a1deb4;
   padding-top: clamp(16px, 3vw, 38px);
   --pad: clamp(20px, 3.4vw, 44px);
   overflow-wrap: anywhere;
 }
 .i-case > h1 {
   margin: 14px 0 34px;
-  font-size: clamp(34px, 4vw, 56px);
+  font-size: clamp(40px, 5.1vw, 76px);
+  font-weight: 450;
+  line-height: 1.02;
+  letter-spacing: -.065em;
 }
 .i-layout {
   display: grid;
@@ -19,10 +25,22 @@
 }
 .i-paper.fil-card {
   border-radius: 22px;
-  background: #fff;
-  box-shadow:
-    0 3px 6px #19191803,
-    0 15px 48px #19191804;
+  background: radial-gradient(ellipse 80% 360px at 0 0, #fb752510, transparent), #121211;
+  border-color: #3c3732;
+  box-shadow: 0 24px 70px #0005;
+}
+.i-case .fil-btn.secondary { background: #211f1d; border-color: #46413a; }
+.i-case .fil-btn.secondary:not(:disabled):hover { background: #302822; border-color: var(--lit); }
+.i-case .i-start button.primary { box-shadow: 0 0 30px #ff68172b, inset 0 1px #ffcf9680; }
+.i-start canvas,.i-runner canvas { filter: drop-shadow(0 2px 14px #ff731d38); }
+.i-case .i-letter .p-row svg,.i-case .i-phone .p-row svg { color: var(--orange); }
+.i-case .i-letter .i-subject { color: var(--secondary); }
+.i-letter { position: relative; isolation: isolate; }
+.i-letter:before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(#ffb88740 0.8px, transparent 1px) center/14px 14px;
+  mask-image: radial-gradient(ellipse 52% 90% at 100% 0%, black, transparent 95%);
+  pointer-events: none;
 }
 .i-case summary {
   min-height: 44px;
@@ -122,7 +140,7 @@
   overflow: auto;
 }
 .i-model mark {
-  background: #ffdfbc;
+  background: #ffb270; color: #191714;
 }
 .i-guard .p-link {
   font-size: 13px;
@@ -131,7 +149,7 @@
 .i-switch {
   display: inline-flex;
   padding: 3px;
-  background: #babbb7;
+  background: #504f4a;
   width: 32px;
   border-radius: 12px;
 }
@@ -139,7 +157,7 @@
   content: "";
   width: 14px;
   height: 14px;
-  background: #fff;
+  background: #151514;
   border-radius: 50%;
   transition: transform 0.2s;
 }
@@ -151,7 +169,7 @@
 }
 .i-start,
 .i-mode {
-  border-top: 1px dashed #d4d4ce;
+  border-top: 1px dashed var(--line);
   padding: 22px var(--pad);
   position: relative;
 }
@@ -201,7 +219,7 @@
   text-align: center;
   padding: 28px 20px;
   border-radius: 20px;
-  background: #fff;
+  background: #151514;
   border: 1px solid var(--line);
 }
 .i-phone .p-row {
@@ -259,7 +277,7 @@
   margin-top: 8px;
 }
 .i-feed p[data-sender="agent"] {
-  background: #eff8f1;
+  background: #193021;
   border-radius: 12px 12px 2px 12px;
 }
 .i-mode {
@@ -296,7 +314,7 @@
   height: 2px;
   background: repeating-linear-gradient(
     90deg,
-    #dfdfda 0 4px,
+    #65402c 0 4px,
     transparent 4px 10px
   );
   position: absolute;
@@ -323,7 +341,7 @@
   letter-spacing: -0.02em;
 }
 .i-track button > svg {
-  background: white;
+  background: var(--surface);
   padding: 9px;
   width: 40px;
   height: 40px;
@@ -337,7 +355,7 @@
 .i-track button[aria-current] > svg,
 .i-track button:hover > svg {
   background: var(--tint);
-  border-color: #ffcaac;
+  border-color: var(--orange);
 }
 .i-track button b {
   position: absolute;
@@ -346,12 +364,13 @@
   font-size: 11px;
   min-width: 18px;
   padding: 1px 4px;
-  background: var(--ink);
-  color: white;
+  background: #393834;
+  color: var(--ink);
   border-radius: 6px;
 }
 .i-track button[aria-current] b {
   background: var(--accent);
+  color: #1c1209;
 }
 .i-lookup,
 .i-log,
@@ -412,13 +431,13 @@
   text-align: right;
 }
 .i-story {
-  background: #f5f6f5;
+  background: #1b1b19;
 }
 .i-story[data-blocked="true"] {
   background:
-    repeating-linear-gradient(-45deg, #ffcdc4 0 4px, transparent 4px 9px)
+    repeating-linear-gradient(-45deg, #a94b1c 0 4px, transparent 4px 9px)
       left/8px 100% no-repeat,
-    #fff3f0;
+    #231911;
 }
 .i-story[data-blocked="true"] h2,
 .i-question > .p-row {
@@ -451,16 +470,16 @@
 .i-sheets details {
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: linear-gradient(145deg, #f8f8f6, white);
+  background: linear-gradient(145deg, #262522, #1b1b19);
   animation: charge 0.4s cubic-bezier(0.19, 0.8, 0.36, 1.15);
 }
 .i-sheets details:hover {
   border-color: var(--orange);
 }
 .i-sheets details[data-warning="true"] {
-  border-color: #dc7566;
+  border-color: var(--orange);
   color: var(--blocked);
-  background: #fff1ee;
+  background: #301d12;
   animation: clash 0.52s ease-out;
 }
 .i-sheets details {
@@ -545,6 +564,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
+  color: #1c1209;
 }
 .i-again time {
   font-weight: 620;

@@ -1,3 +1,4 @@
+body:has(.i-case),
 body:has(.b-brain),
 body:has(.q-desk) {
   --canvas: #090908;
@@ -14,24 +15,24 @@ body:has(.q-desk) {
   color: var(--ink);
   color-scheme: dark;
 }
-body:has(.b-brain, .q-desk) .fil-head {
+body:has(.b-brain, .q-desk, .i-case) .fil-head {
   background: transparent;
 }
-body:has(.b-brain, .q-desk) .fil-logo img {
+body:has(.b-brain, .q-desk, .i-case) .fil-logo img {
   content: url("/brand/wordmark-light.svg");
 }
-body:has(.b-brain, .q-desk) .p-dialog {
+body:has(.b-brain, .q-desk, .i-case) .p-dialog {
   background: var(--surface);
 }
-body:has(.b-brain, .q-desk) .fil-btn.primary {
+body:has(.b-brain, .q-desk, .i-case) .fil-btn.primary {
   color: #170d05;
   background: var(--orange);
   border-radius: 99px;
   padding-inline: 23px;
 }
-body:has(.b-brain, .q-desk) .fil-btn.primary:hover:not(:disabled) {
+body:has(.b-brain, .q-desk, .i-case) .fil-btn.primary:hover:not(:disabled) {
   background: #ff995d;
 }
-body:has(.b-brain, .q-desk) .fil-language {
+body:has(.b-brain, .q-desk, .i-case) .fil-language {
   display: none;
 }

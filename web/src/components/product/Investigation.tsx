@@ -37,6 +37,7 @@ import { Fixes } from "./Fixes";
 import { readInvestigation } from "./stream";
 import { prepareDocument } from "./prepare";
 import mail from "@/brevane/dispute.json";
+import "./BrainQueue.css";
 import "./investigation.css";
 
 type Directory = {
