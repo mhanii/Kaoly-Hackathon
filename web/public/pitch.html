@@ -135,7 +135,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 #stage{position:absolute;inset:0;width:100%;height:100%;display:none}
 .three #stage{display:block}
 .three main:before,.three #world,.three #horse,.three .sign,.three .sum,.three .fact,.three .window,.three #media,.three #o1 h2{display:none!important}
-.three section{transform:none!important;pointer-events:none;visibility:hidden}.three section button,.three section a{pointer-events:auto}
+.three section{transform:none!important;will-change:auto;perspective:none;pointer-events:none;visibility:hidden}.three section button,.three section a{pointer-events:auto}
 .three .line,.three .offer h2,.three .offer p,.three #say{transform:none!important}
 .three .fact2 .sum,.three .fact2 .animal,.three #o1 .note:empty{display:none}.three .fact2 .line,.three #see .line{font-size:calc(var(--u)*5);top:calc(var(--u)*5.4)}.three #late .note{top:calc(var(--u)*11.6);font-size:calc(var(--u)*2.1)}
 .three #say h1{font-size:calc(var(--u)*7.4)}.three #say p{font-size:calc(var(--u)*4.2);line-height:1.08;margin-top:calc(var(--u)*2.2);text-wrap:balance}
@@ -723,24 +723,27 @@ function paint3(now){
   const t=position,seen=stage.render(t,now);
   words.forEach((list,i)=>{
     const [p,q]=cue[i]??[.62,.92],o=i>t?phase(t,i-1+p,i-1+q):1-phase(t,i+(i===TAP?.1:.03),i+(i===TAP?.2:.18));
-    for(const el of list){el.style.opacity=o;el.style.visibility=o>.02?'visible':'hidden'}
+    const v=Math.round(o*50)/50;
+    if(list.shown!==v){list.shown=v;for(const el of list){el.style.opacity=v;el.style.visibility=v?'visible':'hidden'}}
   });
-  main.style.setProperty('--L',seen.day*100+'%');
+  const tone=Math.round(seen.day*40)*2.5;if(main.tone!==tone){main.tone=tone;main.style.setProperty('--L',tone+'%')}
   const yes=$('approve'),done=t>TAP+.004;
   if(yes.done!==done){yes.done=done;yes.textContent=done?'Approved ✓':'Approve'}
   const near=t>TODAY-.25&&t<TODAY+.15;
   shelf.forEach((item,i)=>{
     const o=near?phase(t,TODAY-.06,TODAY)*(1-phase(t,TODAY+.02,TODAY+.12)):0,c=item.cap;
-    c.style.opacity=o;c.style.visibility=o>.02?'visible':'hidden';
+    if(c.shown!==o){c.shown=o;c.style.opacity=o;c.style.visibility=o>.02?'visible':'hidden'}
     if(o>.02){const [x,y]=stage.label(i);c.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'}
     if(item.video&&!theatre.contains(item.media)){
       if(near&&item.media.paused&&!item.media.ended)item.media.play().catch(()=>{});
       else if(!near&&t<TODAY-.5||t>TODAY+.5){if(!item.media.paused)item.media.pause();if(item.media.currentTime)item.media.currentTime=0}
     }
   });
-  $('progress').style.transform='scaleX('+t/last+')';
-  const key=beats[Math.round(t)].key;
-  dots.forEach((el,i)=>i===key?el.setAttribute('aria-current','true'):el.removeAttribute('aria-current'));
+  if(main.at!==t){
+    main.at=t;$('progress').style.transform='scaleX('+t/last+')';
+    const key=beats[Math.round(t)].key;
+    dots.forEach((el,i)=>i===key?el.setAttribute('aria-current','true'):el.removeAttribute('aria-current'));
+  }
   sound.follow(t,now);
 }
 function paint(now=performance.now()){

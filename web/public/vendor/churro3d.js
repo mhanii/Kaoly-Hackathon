@@ -5,9 +5,9 @@
 window.Churro3D=function(canvas,opts){
   const T=THREE,clamp=n=>Math.min(1,Math.max(0,n)),ease=n=>n*n*(3-2*n),mix=(a,b,t)=>a+(b-a)*t;
   const phase=(n,a,b)=>ease(clamp((n-a)/(b-a))),hash=n=>{const s=Math.sin(n*127.1+11.7)*43758.5453;return s-Math.floor(s)};
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
   renderer.toneMapping=T.NoToneMapping;
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
   const scene=new T.Scene(),root=new T.Group();scene.add(root);
   const camera=new T.PerspectiveCamera(38,16/9,.1,400);
 
@@ -20,7 +20,7 @@ window.Churro3D=function(canvas,opts){
     const gen=new T.PMREMGenerator(renderer);scene.environment=gen.fromScene(room,.03).texture;gen.dispose();
   })();
   const sun=new T.DirectionalLight('#fff1e0',2.6),rim=new T.DirectionalLight('#ff7a30',2.2),hemi=new T.HemisphereLight('#ffe9d6','#4a1c08',.35);
-  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=5;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
+  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=3;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
   Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:34});sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun,sun.target,rim,rim.target,hemi);
 
@@ -32,7 +32,7 @@ window.Churro3D=function(canvas,opts){
   const sky=new T.Mesh(new T.SphereGeometry(300,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:U,
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec3 d;uniform float uSky;
-    void main(){float y=normalize(d).y;vec3 n=mix(vec3(.032,.014,.007),vec3(.0028,.0026,.0024),smoothstep(0.,.3,y));
+    void main(){float y=normalize(d).y;vec3 n=mix(vec3(.0125,.0062,.0035),vec3(.0028,.0026,.0024),smoothstep(0.,.3,y));
     vec3 day=mix(vec3(.80,.69,.585),vec3(.955,.94,.91),smoothstep(0.,.22,y));
     float k=smoothstep(-.06,.06,uSky*1.15-.06-max(y,0.));vec3 c=mix(n,day,k)+vec3(1.,.42,.12)*.5*k*(1.-k)*4.*step(.001,uSky);
     gl_FragColor=vec4(c,1.);
@@ -41,7 +41,7 @@ window.Churro3D=function(canvas,opts){
   sky.frustumCulled=false;scene.add(sky);
   const JAG='float jag(float z){return sin(z*1.7)*.22+sin(z*4.3+1.)*.13+(fract(sin(floor(z*2.2)*12.9)*43758.5)-.5)*.3;}';
   const jag=z=>Math.sin(z*1.7)*.22+Math.sin(z*4.3+1)*.13;
-  const floorMat=new T.MeshStandardMaterial({color:'#ffffff',roughness:.5,metalness:0,envMapIntensity:.25});
+  const floorMat=new T.MeshLambertMaterial({color:'#ffffff'});
   floorMat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wp;').replace('#include <project_vertex>','#include <project_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -52,9 +52,9 @@ window.Churro3D=function(canvas,opts){
     float ga=abs(wp.x-uGapA.x-jag(wp.z))-uGapA.y,gb=abs(wp.x-uGapB.x-jag(wp.z))-uGapB.y;
     if((uGapA.y>.001&&ga<0.)||(uGapB.y>.001&&gb<0.))discard;
     float od=distance(wp.xz,uOrigin);day=uWave<=0.?0.:1.-smoothstep(uWave-.7,uWave,od);
-    diffuseColor.rgb=mix(vec3(.034,.024,.019),vec3(.66,.615,.56),day);`)
+    diffuseColor.rgb=mix(vec3(.016,.0115,.009),vec3(.60,.56,.51),day);`)
     .replace('#include <opaque_fragment>',`
-    outgoingLight=totalDiffuse;
+    
     float far=distance(wp,cameraPosition);
     float near=length((wp.xz-uBlob.xy)*vec2(.62,1.25));outgoingLight*=1.-uBlob.z*exp(-near*near*1.6);
     float row=length(vec2(max(abs(wp.x-uRow.x)-uRow.y,0.)*.9,(wp.z-uRow.z)*1.5));outgoingLight*=1.-uRow.w*exp(-row*row*1.8);
@@ -62,7 +62,7 @@ window.Churro3D=function(canvas,opts){
     float heat=uWave>0.?exp(-pow((od-uWave)*1.3,2.)):0.;outgoingLight+=vec3(2.2,.75,.16)*heat;
     float lip=0.;if(uGapA.y>.001)lip+=exp(-ga*9.);if(uGapB.y>.001)lip+=exp(-gb*9.);outgoingLight+=vec3(1.6,.42,.07)*lip*(1.-day);
     if(uTrail.y>uTrail.x){float k=step(uTrail.x,wp.x)*step(wp.x,uTrail.y)*(1.-smoothstep(.07,.1,abs(wp.z)));outgoingLight=mix(outgoingLight,vec3(1.,.2,.025),k);}
-    vec3 hz=mix(vec3(.032,.014,.007),vec3(.80,.69,.585),day);
+    vec3 hz=mix(vec3(.0125,.0062,.0035),vec3(.80,.69,.585),day);
     outgoingLight=mix(outgoingLight,hz,smoothstep(16.,85.,far));
     #include <opaque_fragment>`);
   };
@@ -78,6 +78,15 @@ window.Churro3D=function(canvas,opts){
   const beds=[L].map(x=>{const m=new T.Mesh(new T.PlaneGeometry(14,60),pitMat);m.rotation.x=-Math.PI/2;m.position.set(x,-5,0);scene.add(m);return m});
 
   // ---------- cubes
+  // Share every vertex that can be shared: a cube is 24 of them, not 132.
+  function pack(pos,nor,col){
+    const seen=new Map(),P=[],N=[],C=[],index=[];
+    for(let i=0;i<pos.length;i+=3){
+      const p=pos.slice(i,i+3),n=nor.slice(i,i+3),c=col?col.slice(i,i+3):[],k=[...p,...n,...c].map(v=>Math.round(v*1e3)).join();
+      let at=seen.get(k);if(at===undefined){at=P.length/3;seen.set(k,at);P.push(...p);N.push(...n);C.push(...c)}index.push(at);
+    }
+    const g=new T.BufferGeometry(),A=(n,a)=>g.setAttribute(n,new T.Float32BufferAttribute(a,3));A('position',P);A('normal',N);if(col)A('color',C);g.setIndex(index);return g;
+  }
   const cube=(()=>{
     const h=.5,q=.39,pos=[],nor=[],k=1/Math.sqrt(3);
     const V=(x,y,z,n)=>{pos.push(x,y,z);nor.push(...n)};
@@ -89,7 +98,7 @@ window.Churro3D=function(canvas,opts){
       for(const s of [-1,1]){const n=[0,0,0];n[a]=s;quad([at(a,i,j,s,-1,-1),at(a,i,j,s,1,-1),at(a,i,j,s,1,1),at(a,i,j,s,-1,1)],[n,n,n,n]);
         for(const r of [-1,1]){const m=[0,0,0];m[i]=r;quad([at(a,i,j,s,r,-1),at(a,i,j,s,r,1),at(i,j,a,r,1,s),at(i,j,a,r,-1,s)],[n,n,m,m])}}}
     for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])tri([[x*h,y*q,z*q],[x*q,y*h,z*q],[x*q,y*q,z*h]],[[x,0,0],[0,y,0],[0,0,z]]);
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));return g;
+    return pack(pos,nor);
   })();
   function cubes(n,material){
     const mesh=new T.InstancedMesh(cube,material,n);mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -123,6 +132,7 @@ window.Churro3D=function(canvas,opts){
       const t=k/11,u=Math.max(go,p.up*.8,p.air),x=hip-4-k*mix(.64,1,u)+(1-go)*Math.sin(5*t+wave)*t,y=back-3+mix(15*t,-3*t,u)+Math.sin(p.at*6.28-4*t)*(1+t)*go,z=Math.sin(4*t+wave*1.5)*t*1.6;
       ball(5,x,y,z,2.5-1.1*t);ball(4,x,y+2,z,2.2-1*t);
     }
+    if(p.paw){q=q.slice();q[14]+=3*p.paw;q[15]-=5*p.paw;q[16]+=5*p.paw;q[17]-=9*p.paw}
     const leg=(n,front,z)=>{
       const kx=q[n],ky=q[n+1],x=q[n+2],y=q[n+3],sx=front?chest:hip,s=front?sh:back,ex=front?sx-1:sx+2,ey=s+5;
       limb(3,sx,s,z*.7,ex,ey,z,3.6,front?2.5:3.1);limb(3,ex,ey,z,kx,ky,z,front?2:2.5,1.5);limb(3,kx,ky,z,x,y-2,z,1.45,1.3);ball(5,x,y-2.4,z,1.6);limb(8,x,y-.4,z,x+.9,y,z,1.5);
@@ -182,7 +192,7 @@ window.Churro3D=function(canvas,opts){
     for(let j=-5;j<22;j++)for(let i=-9;i<36;i++)if(!hole.has(i+','+j)){const x=((i+.5)*size-27.5)*V,y=(47.6-(j+.5)*size)*V;if(y>.02)wall.push([x,y])}
     shapes={sales,loss,late,seven,wall,ws:size*V};
   }
-  const ORANGE=lin('#ff7a2c'),HOT=lin('#ff4a0a'),CREAM=lin('#fff0de'),PEACH=lin('#ffc9a0');
+  const ORANGE=lin('#ff7a2c'),GOLD=lin('#ffd28a'),HOT=lin('#ff4a0a'),CREAM=lin('#fff0de'),PEACH=lin('#ffc9a0');
 
   // ---------- small voxel models, only their outer faces
   function model(cells,size){ // cells: [x,y,z,colour]
@@ -193,7 +203,7 @@ window.Churro3D=function(canvas,opts){
         const i=(a+1)%3,j=(a+2)%3,q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([m,n])=>{const p=[x,y+.5,z];p[a]+=s*.5;p[i]+=m*.5;p[j]+=n*.5;return p});
         for(const k of s>0?[0,1,2,0,2,3]:[0,2,1,0,3,2]){pos.push(...q[k].map(v=>v*size));nor.push(...d);const g=.94+.1*hash(x*3+y*7+z*13);col.push(c[0]*g,c[1]*g,c[2]*g)}
       }}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));return g;
+    return pack(pos,nor,col);
   }
   const painted=new T.MeshStandardMaterial({vertexColors:true,roughness:.45,envMapIntensity:.6});
   function vanCells(){
@@ -261,7 +271,7 @@ window.Churro3D=function(canvas,opts){
   const SN=14*9*3;
   function makeSlabs(){
     signs=[['Not','consulting.'],['Not a','new CRM.'],['Not a','chatbot.']].map(a=>slab(a,3,1.95,.34));
-    towns=[['Paris',-6.9],['Lyon',6.9]].map(([name,x])=>{const b=slab([name],2,.95,.2,{size:230});b.mesh.position.set(L+x,1.15,-5.2);return b});
+    towns=[['Paris',-7.6],['Lyon',7]].map(([name,x])=>{const b=slab([name],2,.95,.2,{size:230});b.mesh.position.set(L+x,1.15,-9);return b});
     shards=cubes(SN,satin);
     for(const s of signs){s.legs=[-1,1].map(k=>{const m=new T.Mesh(new T.BoxGeometry(.12,1,.12),new T.MeshStandardMaterial({color:'#b23a0a',roughness:.5}));m.castShadow=true;root.add(m);m.off=k;return m})}
   }
@@ -310,15 +320,15 @@ window.Churro3D=function(canvas,opts){
   let screens=[],frameSpots=[],wide=6;
   function setMedia(list){
     for(const s of screens)root.remove(s.mesh);screens=[];frameSpots=[];
-    const n=list.length,gap=.7,H=[0,3.1,2.5,1.95][n];
-    const sizes=list.map(item=>{if(item.video)return [H*16/9,H];const r=item.media.naturalWidth/item.media.naturalHeight,w=n===1?9:n===2?8.2:7.6;return [w,w/r]});
+    const n=list.length,gap=.7,H=[0,3.1,2.1,1.8][n];
+    const sizes=list.map(item=>{if(item.video)return [H*16/9,H];const r=3.55,w=n===1?10:n===2?9.4:9;return [w,w/r]});
     // Clips left and right, the message in the widest place.
     const order=list.map((item,i)=>i);if(n===3)order.splice(0,3,0,2,1);
     const total=sizes.reduce((a,b)=>a+b[0],0)+gap*(n-1);let left=-total/2;const places=[];
     for(const i of order){places[i]=left+sizes[i][0]/2;left+=sizes[i][0]+gap}
     wide=total;
     list.forEach((item,i)=>{
-      const tex=item.video?new T.VideoTexture(item.media):new T.Texture(item.media);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;if(!item.video)tex.needsUpdate=true;
+      const tex=item.video?new T.VideoTexture(item.media):new T.CanvasTexture(trim(item.media));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
       const [w,h]=sizes[i],mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));
       const k=places[i]/(total/2),x=Q+places[i],z=k*k*1.1,ry=-k*.22,cy=1.75;mesh.position.set(x,cy,z);mesh.rotation.y=ry;root.add(mesh);
       screens.push({mesh,media:item.media,w,h,item});
@@ -335,17 +345,20 @@ window.Churro3D=function(canvas,opts){
   }
 
 
+  // The message without its empty margins.
+  function trim(img){const c=document.createElement('canvas'),k=img.naturalWidth/1268,h=1160*k/3.55;c.width=1160*k;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,h);x.drawImage(img,22*k,22*k,1160*k,h,0,0,1160*k,h);return c}
+
   // ---------- direction: where he stands, where we stand
   // x, z, yaw | camera | target | fov
   const D=[
     {h:[-5.4,-1.6,-.35],c:[.2,1.25,10.8],l:[.35,2.5,-2],f:38},
     {h:[-6.1,-1.2,.1],c:[-2.2,3.9,10.8],l:[.1,1.6,-2.4],f:40},
-    {h:[L+9.4,-1.4,2.5],c:[L+8.6,3.1,9.6],l:[L+1.9,1.5,-3],f:42},
-    {h:[W-7.4,3.1,.1],c:[W-1.8,3.5,13.2],l:[W-1.2,2.35,-1],f:38},
+    {h:[L+9.7,-5.6,2.75],c:[L+4.6,3.7,11],l:[L+1.5,1.55,-3],f:40},
+    {h:[W-6.3,3.2,-.15],c:[W-1.6,3.3,13.8],l:[W-1.2,2.5,-1],f:38},
     {h:[S-4.4,.2,-.15],c:[S-.4,1.0,10.6],l:[S+.6,2.1,0],f:39},
     {h:[S+13.2,0,-.5],c:[S+17.6,.75,6.6],l:[S+15.6,1.75,-.4],f:40},
-    {h:[PX-3,-11.2,-1.2],c:[PX-9.6,1.7,-5.9],l:[PX,2.75,-5.6],f:43},
-    {h:[PX-2.6,.2,-1.1],c:[PX-8.7,2.2,5.2],l:[PX,2.45,5.5],f:43},
+    {h:[PX-3,-11.2,-1.2],c:[PX-9.3,2.5,-5.6],l:[PX,2.85,-5.45],f:43},
+    {h:[PX-2.6,.2,-1.1],c:[PX-8.8,2.4,5.5],l:[PX,2.45,5.5],f:43},
     {h:[K-6.6,2.9,-.1],c:[K-2.4,2.2,12.2],l:[K-1,2.3,0],f:38},
     {h:[O1-2.2,0,-.45],c:[O1+1.3,1.1,9.4],l:[O1,1.95,0],f:38},
     {h:[O2,0,0],c:[O2-2.4,1.9,9.4],l:[O2,2.2,0],f:38},
@@ -355,7 +368,7 @@ window.Churro3D=function(canvas,opts){
   ];
   // While he runs: our place relative to him, and when he moves.
   const R=[null,
-    {o:[2,1,8],m:[2,3],w:0},{o:[-3.4,1.1,5],m:[.02,.42],w:.55,air:[.12,.8,2.9]},{o:[4.4,.6,3.4],m:[0,.42],w:.6},
+    {o:[2,1,8],m:[2,3],w:0},{o:[2.6,1.5,16.2],m:[.02,.34],w:.97,air:[.12,.8,2.9]},{o:[4.4,.6,3.4],m:[0,.27],w:.6,c:.3},
     {o:[-4.6,.42,1.5],m:[0,.8],w:1},{o:[3.6,.5,4.6],m:[0,.82],w:.72},
     {o:[-4.6,.75,.9],m:[0,.82],w:.95},{o:[-5,1.6,2],m:[0,.8],w:.5},{o:[-3.6,.5,2.4],m:[0,.84],w:.95},
     {o:[-4.4,1.15,1.6],m:[.34,.9],w:.9},{o:[-2.4,.38,3.6],m:[0,.86],w:.95},{o:[4.4,3.2,5],m:[0,.85],w:.9},
@@ -373,16 +386,16 @@ window.Churro3D=function(canvas,opts){
     return [x,z];
   }
   const V3=()=>new T.Vector3(),cp=V3(),cl=V3(),off=V3(),hv=V3();
-  let width=1,height=1,portrait=false,tier=0;
-  const tiers=[{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:768},{dpr:.7,shadow:512},{dpr:.55,shadow:512}];
+  let width=1,height=1,portrait=false,tier=1;
+  const tiers=[{dpr:1.5,shadow:1024},{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:512},{dpr:.7,shadow:512}];
   function resize(w,h){
     width=w;height=h;portrait=w<=h;const q=tiers[tier];
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,q.dpr));renderer.setSize(w,h,false);
+    renderer.setPixelRatio(q.dpr);renderer.setSize(w,h,false);
     camera.aspect=w/h;
     if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);sun.shadow.map?.dispose();sun.shadow.map=null}
     dirty=true;
   }
-  const state={};let flow=0,before=0;
+  const state={};let flow=0,before=0,tickS=0;
   function render(t,now){
     const last=D.length-1,a=Math.min(last,Math.floor(t)),b=Math.min(last,a+1),u=t-a,A=D[a],B=D[b],r=R[b],sec=now/1000;
     // --- Churro
@@ -398,7 +411,7 @@ window.Churro3D=function(canvas,opts){
     const span=(p,q)=>Math.sin(Math.PI*clamp((t-p)/(q-p)));
     if(r&&r.air&&u){const q=clamp((k-r.air[0])/(r.air[1]-r.air[0]));air=Math.sin(Math.PI*q);y=air*r.air[2];air=ease(clamp(air*1.7))}
     if(b===5&&u){const q=Math.sin(Math.PI*clamp((k-.08)/.16));y+=.5*q;air=Math.max(air,.6*q)}
-    up=span(.655,.86);
+    up=Math.max(span(.655,.86),span(12.74,12.96)*.95);
     if(t>8&&t<8.22){const q=(t-8)/.22;air=Math.sin(Math.PI*q);y=air*1.1}
     // He brakes on his haunches.
     if(moving)up=Math.max(up,.34*Math.sin(Math.PI*clamp((k-.86)/.14)));
@@ -410,7 +423,7 @@ window.Churro3D=function(canvas,opts){
     const burst=screens.length?phase(t,11.62,11.97)*(1-phase(t,12.12,12.6)):0;
     const still=t>11.5&&t<12.75&&screens.length;
     if(still){if(t<11.62){}else{x=t<12.02?Q:mix(Q,E,phase(t,12.12,12.8));z=0;yaw=0;go=0;up=0;y=0}}
-    sculpt({go,at:Math.hypot(x-A.h[0],z-A.h[1])/3.5+a*.3,up,air,turn:-turn,nod,alert,wave:still?0:wave});skin();
+    sculpt({go,at:Math.hypot(x-A.h[0],z-A.h[1])/3.5+a*.3,up,air,turn:-turn,nod,paw:calm*phase(Math.sin(sec*.8+2),.72,.95)*(.75+.25*Math.sin(sec*9)),alert,wave:still?0:wave});skin();
     const cs=Math.cos(yaw),sn=Math.sin(yaw),m=horse.instanceMatrix.array,vs=V*1.03;
     m.fill(0,0,hn*16);
     for(let i=0;i<hn;i++){
@@ -442,13 +455,13 @@ window.Churro3D=function(canvas,opts){
         }
       }else{
         // The unpaid invoices stand on the Lyon side, then slide over the edge.
-        const v=t-1,gone=phase(v,0,.22),grow=phase(v,.24,.46),slide=phase(v,.62,.82),over=clamp((v-.74)/.16),X0=mix(L+13.2,L+.2,slide),fall=-2.6*over*over,lean=.2*Math.sin(Math.PI*over)+.06*over;
-        const set=v<.23?shapes.loss:shapes.late;shown=set.length;
+        const v=t-1,gone=phase(v,0,.17),grow=phase(v,.18,.36),slide=phase(v,.62,.82),over=clamp((v-.74)/.16),X0=mix(L+11.6,L-.5,slide),fall=-2.6*over*over,lean=.2*Math.sin(Math.PI*over)+.06*over;
+        const set=v<.18?shapes.loss:shapes.late;shown=set.length;
         for(let i=0;i<shown;i++){
           const g=set[i];
-          if(v<.23)put(block,i,L+g[0]*cell,g[1]*cell-2.7-4*gone-g[0]*cell*.07,-3,cell*.97,0,0,0,cell*3);
+          if(v<.18)put(block,i,L+g[0]*cell,g[1]*cell-2.7-4*gone-g[0]*cell*.07,-3,cell*.97,0,0,0,cell*3);
           else{const d=ease(clamp(grow*1.6-hash(i)*.6)),gx=g[0]*cell,gy=g[1]*cell;put(block,i,X0+gx*Math.cos(lean)-gy*Math.sin(lean),gy*Math.cos(lean)+gx*Math.sin(lean)+fall+(1-d)*3*hash(i+4),-3.2,cell*.97*d,(1-d)*4,(1-d)*3,lean,cell*3*d)}
-          tint(block,i,v<.23?HOT:ORANGE,mix(.9,1.2,hash(i)));
+          tint(block,i,v<.18?HOT:GOLD,mix(.9,1.06,hash(i)));
         }
       }
     }else if(t>8.9&&t<12){
@@ -461,7 +474,7 @@ window.Churro3D=function(canvas,opts){
       }
     }
     // A soft contact shadow under whatever stands on the floor.
-    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>1.4&&t<1.8?[mix(L+13.2,L+.2,phase(t-1,.62,.82)),4.9,-3.1,.6*phase(t,1.4,1.5)*(1-phase(t,1.74,1.8))]:t>9.3&&t<10.6?[O2,2.4,0,.4*phase(t,9.5,9.8)*(1-phase(t,10.3,10.5))]:t>10.6&&t<11.5?[O3+1.6,1.9,-.4,.45*phase(t,10.7,10.9)*(1-phase(t,11.25,11.5))]:[0,0,0,0];
+    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>1.4&&t<1.8?[mix(L+11.6,L+.2,phase(t-1,.62,.82)),4.9,-3.1,.6*phase(t,1.4,1.5)*(1-phase(t,1.74,1.8))]:t>9.3&&t<10.6?[O2,2.4,0,.4*phase(t,9.5,9.8)*(1-phase(t,10.3,10.5))]:t>10.6&&t<11.5?[O3+1.6,1.9,-.4,.45*phase(t,10.7,10.9)*(1-phase(t,11.25,11.5))]:[0,0,0,0];
     U.uRow.value.set(...rowAt);
     block.count=shown;block.visible=shown>0;block.instanceMatrix.needsUpdate=block.instanceColor.needsUpdate=true;
 
@@ -469,10 +482,10 @@ window.Churro3D=function(canvas,opts){
     const gap=t<3?Math.max(5.7*phase(t,hit,.8),t>hit?.05:0):0;U.uGapA.value.y=gap;
     walls[0].forEach(w=>{w.visible=gap>.001;w.position.x=L+w.side*gap});beds[0].visible=gap>.001;
     towns.forEach((b,i)=>{const on=phase(t,.82,.95)*(1-phase(t,2.6,2.8));b.mesh.visible=on>.01;b.mesh.position.y=mix(-1.1,.75,on)});
-    rooster.visible=t>1&&t<3;{const q=phase(t,1.14,1.34),hop=Math.abs(Math.sin(sec*3.2))*.07;rooster.position.set(L+7.5,mix(7,0,q*q)+hop*q,1.5);rooster.rotation.y=-.12+Math.sin(sec*.8)*.12}
+    rooster.visible=t>1&&t<3;{const q=phase(t,1.14,1.34),hop=Math.abs(Math.sin(sec*3.2))*.07;rooster.position.set(L+7.1,mix(7,0,q*q)+hop*q,-5.1);rooster.rotation.y=-.12+Math.sin(sec*.8)*.12}
 
     // --- vans that go out for nothing
-    const atShop=t>1.9&&t<4,atTap=t>6.9&&t<9.2;vans.visible=shop.visible=atShop||atTap;bird.visible=atShop;
+    const atShop=t>1.9&&t<4,atTap=t>7.06&&t<9.2;vans.visible=shop.visible=atShop||atTap;bird.visible=atShop;
     tick.visible=atTap||t>2.3;
     if(atShop){
       shop.position.set(W+4.6,0,-2.2);
@@ -486,7 +499,7 @@ window.Churro3D=function(canvas,opts){
         else{const h=ease(clamp((q-.62)/.38));x=mix(turnX,sx,h);z=mix(lane-2*r,sz,h);yw=Math.PI+Math.sin(h*Math.PI)*-.5}
         van(i,x,Math.abs(Math.sin(x*3))*.015,z,yw);
       }
-      const f=phase(t,2.1,2.5);bird.position.set(W+4.6+mix(-9,0,f)+Math.sin(sec*.9)*.5,mix(6,3.9,f)+Math.sin(sec*2.2)*.16,mix(4,1.2,f));bird.rotation.set(0,Math.sin(sec*.9)*.2,Math.sin(sec*4)*.06);
+      const f=phase(t,2.1,2.5);bird.position.set(W-.6+mix(-9,0,f)+Math.sin(sec*.9)*.5,mix(5,1.75,f)+Math.sin(sec*2.2)*.13,mix(4,.2,f));bird.rotation.set(0,Math.sin(sec*.9)*.2,Math.sin(sec*4)*.06);
     }else if(atTap){
       shop.position.set(K+6.4,0,-2.6);
       const halt=phase(t,8.02,8.1),spin=phase(t,8.1,8.24),home=clamp((t-8.24)/.4);flow+=Math.min(.05,Math.max(0,sec-before))*1.5*(1-halt);
@@ -506,10 +519,10 @@ window.Churro3D=function(canvas,opts){
     shards.visible=t>4&&t<6;shards.instanceMatrix.needsUpdate=shards.instanceColor.needsUpdate=shards.visible;
 
     // --- daylight
-    const dawn=clamp((t-8.04)/.44),day=phase(t,8.2,8.48);
-    U.uOrigin.value.set(K-2,6.5);U.uWave.value=dawn?dawn**2.4*330+dawn*8:0;U.uSky.value=phase(t,8.3,8.6);
+    const dawn=clamp((t-8.03)/.47),day=phase(t,8.2,8.48);
+    U.uOrigin.value.set(K-2,6.5);U.uWave.value=dawn?dawn**3.2*330+dawn*12:0;U.uSky.value=phase(t,8.3,8.6);
     if(t>=8.9)U.uWave.value=1e4;
-    sun.intensity=mix(2.9,3.1,day);rim.intensity=mix(2.6,.3,day);hemi.intensity=mix(.3,.75,day);scene.environmentIntensity=mix(.85,1,day);
+    sun.intensity=mix(3.5,4.1,day);rim.intensity=mix(2.8,.3,day);hemi.intensity=mix(.4,1,day);scene.environmentIntensity=mix(.62,.6,day);
 
     // --- gate and product
     const gs=t>4.6&&t<5.86;gate.visible=gs;const open=phase(t,5.3,5.52);leafs[0].rotation.y=open*1.75;leafs[1].rotation.y=-open*1.75;
@@ -524,7 +537,7 @@ window.Churro3D=function(canvas,opts){
     screens.forEach((s,i)=>{const on=phase(t,11.86,11.99)*(1-phase(t,12.06,12.2));s.mesh.visible=on>.01;if(on>.01&&s.item.video&&s.media.readyState>=2&&s.media.paused)s.mesh.material.map.needsUpdate=true;s.mesh.scale.set(1,Math.max(.001,on),1)});
 
     // --- camera: one shot
-    const w=u?Math.sin(Math.PI*clamp(u))**1.15*r.w:0,s=u?ease(clamp(u)):0;
+    const cu=u?clamp(u/(r.c||1)):0,w=u?Math.sin(Math.PI*cu)**1.15*r.w:0,s=ease(cu);
     cp.set(mix(A.c[0],B.c[0],s),mix(A.c[1],B.c[1],s),mix(A.c[2],B.c[2],s));cl.set(mix(A.l[0],B.l[0],s),mix(A.l[1],B.l[1],s),mix(A.l[2],B.l[2],s));
     hv.set(x,y*.55,z);
     if(w){const g=ease(clamp(w*1.12));off.set(...r.o).add(hv);cp.lerp(off,g);off.copy(hv);off.y+=1.1;off.x+=b===9?2.4:.8;cl.lerp(off,g)}
@@ -532,12 +545,12 @@ window.Churro3D=function(canvas,opts){
     cp.x+=Math.sin(sec*.21)*.35*hold;cp.y+=Math.sin(sec*.29+1)*.13*hold;
     for(const [at,amp] of [[hit,.17],[1.9,.1],[8.03,.06],[8.86,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
     let fov=mix(A.f,B.f,s)+7*w;
-    if(b===12||a===12){const need=(wide+1)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=Math.max(9.6,need)}
+    if(b===12||a===12){const need=1.1+(wide+.9)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=Math.max(9.6,need)}
     if(portrait){fov=mix(fov,64,.9);const pull=mix(1.72,1.05,w);cp.sub(cl).multiplyScalar(pull).add(cl);cp.y=Math.max(.35,cp.y)}
     cp.y=Math.max(.3,cp.y);camera.fov=fov;camera.position.copy(cp);camera.lookAt(cl);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     const fx=mix(x,cl.x,.6);sun.target.position.set(fx,0,0);sun.position.set(fx-4.5,11,7.5);rim.target.position.set(fx,1,0);rim.position.set(fx+5,4,-8);
     sky.position.copy(cp);
-    renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
+    renderer.shadowMap.needsUpdate=u>0||++tickS%3===0||dirty;dirty=false;renderer.render(scene,camera);
     state.day=day;state.burst=burst;
     return state;
   }
@@ -552,5 +565,5 @@ window.Churro3D=function(canvas,opts){
   const ray=new T.Raycaster();
   function pick(px,py){ray.setFromCamera(new T.Vector2(px/width*2-1,1-py/height*2),camera);const h=ray.intersectObjects(screens.map(s=>s.mesh).filter(m=>m.visible))[0];return h?screens.find(s=>s.mesh===h.object).item:null}
   makeShapes();makeSlabs();makeCoin();
-  return {render,resize,pace,setMedia,label,pick,get tier(){return tier},set tier(v){tier=v;resize(width,height)},get count(){return hn},info:renderer.info,D,R};
+  return {render,resize,pace,setMedia,label,pick,get tier(){return tier},set tier(v){tier=v;resize(width,height)},get count(){return hn},info:renderer.info,D,R,dbg:{renderer,sun,floor,sky,horse,block,scene}};
 };
