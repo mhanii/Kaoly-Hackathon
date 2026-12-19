@@ -3,7 +3,7 @@
 // Horse.draw(canvas, state, elapsedMs) paints a single, seekable frame.
 (function () {
   if (typeof window === "undefined") return;
-  const colors = ["", "#bb400f", "#de470c", "#ff6719", "#ff9434", "#ffc361", "#fff1d2", "#160e0c"];
+  const colors = ["", "#bb400f", "#de470c", "#ff6719", "#fc762f", "#ffc361", "#fff1d2", "#160e0c"];
   const N = 56;
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = x => Math.max(0, Math.min(1, x));
@@ -28,6 +28,50 @@
   const rear = [2,0, 21,38,22,46, 16,37,14,46, 36,25,31,32, 42,22,40,30];
   const jump = [-6,-1, 11,30, 5,36, 10,28, 3,30, 40,26,35,31, 45,25,51,29];
   const tween = (a,b,t) => a.map((x,i) => mix(x,b[i],t));
+
+  // Below 28 CSS pixels, switch to a separately cut portrait. Its eye,
+  // ears and forehead stripe survive even at one device pixel per cell.
+  const portrait = [
+    "................",
+    ".......2..4.....",
+    ".......2244.....",
+    "....55543333....",
+    "...554333376....",
+    ".....43333336...",
+    "..554333333336..",
+    ".54433333233334.",
+    "...433332..3341.",
+    ".5433332....44..",
+    "..433332........",
+    ".4333332........",
+    ".33333332.......",
+    ".333333332......",
+    ".2222222222.....",
+    "................",
+  ];
+  function small(state,ms){
+    const p = new Uint8Array(256);
+    const run=state==="thinking";
+    const dy=run ? Math.round(Math.sin(ms*Math.PI/340)) :
+      state==="approved" ? -Math.round(Math.sin(Math.min(ms/720,1)*Math.PI)) : 0;
+    portrait.forEach((row,y)=>{
+      for(let x=0;x<16;x++) if(row[x]!==".") p[(y+dy)*16+x]=Number(row[x]);
+    });
+    if(run){
+      const phase=Math.floor(ms/68)%4;
+      p[(3+dy)*16+phase]=5;
+      p[(6+dy)*16+(phase+2)%4]=4;
+    }
+    if(state==="listening") {
+      p[10]=5;
+      p[30]=p[46]=5;
+      if (Math.sin(ms/120)>0) p[14]=5;
+    }
+    if(state==="found") p[30]=p[45]=p[46]=p[47]=p[62]=5;
+    if(state==="blocked") p[173]=p[189]=p[205]=p[237]=1;
+    if(state==="approved") p[204]=p[221]=p[206]=p[191]=5;
+    return p;
+  }
 
   // Paint on a tiny indexed grid. Integer cell edges stay sharp even when
   // the canvas width isn't divisible by the grid size.
@@ -68,7 +112,7 @@
     // Tail streams behind the pelvis, rippling later at the tips.
     for(let k=0;k<12;k++){
       const t=k/11, u=run?1:Math.max(rise,leap);
-      const x=hip-4-k*(.64+.26*u)+Math.sin(5*t+ms/360)*t;
+      const x=hip-4-k*(.64+.26*u)+Math.sin(5*t+(run?frame*Math.PI/5:ms/360))*t;
       const y=back-3+15*t*(1-u)+Math.sin(5*t-wave)*t*2;
       dot(2,x-1,y,2,Math.round(6-4*t));
       dot(4,x-1,y-1,2,2);
@@ -110,7 +154,7 @@
     line(6,poll+3,top-1,nose+1,low-2,2,1);
     dot(4,nose-1,low-1,4,3);
     dot(1,nose+1,low-1);
-    dot(7,poll+1,top,2,ms%3700>3550?1:2);
+    dot(7,poll+1,top,2,!run && ms%3700>3550?1:2);
     if(listen) {
       for(let k=0;k<3;k++) dot(4+k%2,49+2*k,5-k,1,2+Math.round(1.5+1.5*Math.sin(ms/120+k)));
     }
@@ -133,12 +177,14 @@
     if(canvas.width!==w) canvas.width=w;
     if(canvas.height!==h) canvas.height=h;
     ctx.clearRect(0,0,w,h);
-    const p=art(state,Math.max(0,ms));
-    const step=Math.min(w,h)/N, gap=step>=6?1:0;
-    const x0=(w-step*N)/2, y0=(h-step*N)/2;
+    const compact=Math.min(canvas.clientWidth,canvas.clientHeight)<28;
+    const p=(compact?small:art)(state,Math.max(0,ms));
+    const size=compact?16:N;
+    const step=Math.min(w,h)/size, gap=step>=6?1:0;
+    const x0=(w-step*size)/2, y0=(h-step*size)/2;
     for(let i=0;i<p.length;i++) {
       if(!p[i]) continue;
-      const x=x0+i%N*step, y=y0+Math.floor(i/N)*step;
+      const x=x0+i%size*step, y=y0+Math.floor(i/size)*step;
       ctx.fillStyle=colors[p[i]];
       ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(x+step)-Math.round(x)-gap),Math.max(1,Math.round(y+step)-Math.round(y)-gap));
     }
