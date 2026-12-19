@@ -58,6 +58,19 @@ test("A valid model proposal may include an explanatory message", async t => {
   });
 });
 
+test("Routing values returned as privacy tokens are restored before schema validation", async t => {
+  setup(t);
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    const request = JSON.parse(String(init.body));
+    const branch = request.messages.at(-1).content.match(/to \[?([A-Z]+_\d+|Paris)\]? accounting/)?.[1];
+    assert(branch);
+    return reply({ kind: "change", change: { key: "lyonDisputes", value: branch } });
+  });
+  const result = await readBrainChange("Route customer complaints from Lyon to Paris accounting.", defaults);
+  assert.equal(result.readBy, "ai");
+  assert.deepEqual(result.reading, { kind: "change", change: { key: "lyonDisputes", value: "Paris" } });
+});
+
 test("Locked terms and instruction refusals never reach the model", async t => {
   setup(t);
   let calls = 0;
@@ -122,3 +135,16 @@ test("A proposal for the current value asks what should replace it", async t => 
   const result = await readBrainChange("Set the CFO invoice threshold to three thousand euros", defaults);
   assert.equal(result.reading.kind, "question");
 });
+
+for (const [input, change] of [
+  ["Set the CFO invoice threshold below €5k", { key: "approvalLimit", value: 5000 }],
+  ["Set the CFO invoice threshold to USD5k", { key: "approvalLimit", value: 5000 }],
+  ["Send reminders seven days before the due date", { key: "reminderDays", value: 7 }],
+  ["Review renewals ninety days after expiry", { key: "renewalDays", value: 90 }],
+]) {
+  test(`The model cannot silently reverse the rule's meaning: ${input}`, async t => {
+    setup(t);
+    t.mock.method(globalThis, "fetch", async () => reply({ kind: "change", change }));
+    assert.notEqual((await readBrainChange(String(input), defaults)).reading.kind, "change");
+  });
+}

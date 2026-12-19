@@ -1,4 +1,4 @@
-import { readBrainChange } from "@/lib/brain-reader";
+import { chatWithBrain } from "@/lib/brain-agent";
 import { z } from "zod";
 import { apply, changeSchema, initial, preview, undo, type Brain, type Change } from "@/lib/brain";
 import { brainCookie, cookieName } from "@/lib/policy";
@@ -7,9 +7,14 @@ import { appendAudit, getBrainState, resetBrainVersions, saveBrainVersion } from
 import { sealPolicy, openPolicy, sha } from "@/lib/sign";
 import { fail, guard, ok, readJson } from "../_util";
 import type { AuditEntry } from "@/lib/types";
+import { getQueue } from "@/lib/engine";
+import { roleToTitle } from "@/lib/access/policy";
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("interpret"), text: z.string().trim().min(1).max(500) }).strict(),
+  z.object({
+    action: z.literal("interpret"), text: z.string().trim().min(1).max(500),
+    messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(1000) }).strict()).max(6).optional(),
+  }).strict(),
   z.object({ action: z.literal("apply"), token: z.string().max(2048) }).strict(),
   z.object({ action: z.literal("undo"), version: z.number().int().positive() }).strict(),
   z.object({ action: z.literal("reset") }).strict(),
@@ -63,7 +68,7 @@ export async function POST(req: Request) {
   const session = readSession(req);
   if (session.forged) return rejectForgedSession(session, "brain");
 
-  const input = Body.safeParse(await readJson(req, 4096).catch(() => null));
+  const input = Body.safeParse(await readJson(req, 16384).catch(() => null));
   if (!input.success) return fail("Invalid change request.");
   const body = input.data;
   const state = getBrainState(session.workspaceId);
@@ -98,9 +103,24 @@ export async function POST(req: Request) {
 
   if (body.action === "interpret") {
     // Anyone (including agents) may propose a rule change; only the rule owner may approve.
-    const { reading, readBy, model } = await readBrainChange(body.text, state.settings);
+    let response: Awaited<ReturnType<typeof chatWithBrain>>;
+    try {
+      const groups = session.actor.role === "director" || session.actor.role === "cfo" ? getQueue(state.settings) : [];
+      response = await chatWithBrain(body.text, state.settings, {
+        title: roleToTitle(session.actor.role),
+        messages: body.messages,
+        facts: groups.map(group => ({
+          rowId: "QUEUE-" + group.id, file: "queue_summary", branch: "Shared" as const,
+          label: `${group.name}: ${group.count} cases`, quote: group.sentence,
+          fields: { count: group.count, amount: group.amount, amountType: group.amountType },
+        })),
+      });
+    } catch {
+      return fail("Churro could not finish this request. Please try again.", 503);
+    }
+    const { reading, readBy, model, answer, checks } = response;
     if (reading.kind !== "change") {
-      return attachSessionCookies(ok({ state, ...reading, readBy, model }), session.workspaceId, session.actor.id);
+      return attachSessionCookies(ok({ state, ...reading, readBy, model, answer, checks }), session.workspaceId, session.actor.id);
     }
     const { change } = reading;
     const token = sealPolicy({
@@ -114,7 +134,7 @@ export async function POST(req: Request) {
       { ...buildEntry(state, session.actor.name, change, "proposed"), ...(model ? { model } : {}) },
       { actorId: session.actor.id, actorRole: session.actor.role },
     );
-    return attachSessionCookies(ok({ kind: "change", state, preview: preview(change, state), token, entry, readBy, model }), session.workspaceId, session.actor.id);
+    return attachSessionCookies(ok({ kind: "change", state, preview: preview(change, state), token, entry, readBy, model, answer, checks }), session.workspaceId, session.actor.id);
   }
 
   if (body.action === "undo") {

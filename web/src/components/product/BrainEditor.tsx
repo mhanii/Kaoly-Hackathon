@@ -30,7 +30,7 @@ type Action =
   | { action: "interpret"; text: string }
   | { action: "apply"; token: string }
   | { action: "undo"; version: number };
-type Reader = { readBy: "rules" | "ai"; model?: string };
+type Reader = { readBy: "rules" | "ai"; model?: string; answer?: string; checks?: string[] };
 type Result = { state: Brain; entry?: AuditEntry } & Partial<Reader> & (
   Offer | Guidance | { kind?: undefined }
 );
@@ -177,6 +177,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const [autonomy, setAutonomy] = useState<Request>();
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const conversation = useRef<{ role: "user" | "assistant"; content: string }[]>([]);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [question, setQuestion] = useState<Guidance | null>(null);
   const [pending, setPending] = useState<Action["action"] | null>(null);
@@ -254,8 +255,8 @@ export default function BrainEditor({ state }: { state: Brain }) {
       const res = await fetch("/api/brain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify(body.action === "interpret" ? { ...body, messages: conversation.current.slice(-6) } : body),
+        signal: AbortSignal.timeout(30000),
       });
       if (res.status === 409) {
         setOffer(null);
@@ -270,7 +271,12 @@ export default function BrainEditor({ state }: { state: Brain }) {
       const data: Result = await res.json();
       if (data.entry) recordBrain(data.entry);
       if (body.action === "interpret") {
-        if (data.readBy) setReader({ readBy: data.readBy, model: data.model });
+        if (data.readBy) setReader({ readBy: data.readBy, model: data.model, answer: data.answer, checks: data.checks });
+        conversation.current = [
+          ...conversation.current,
+          { role: "user" as const, content: body.text },
+          { role: "assistant" as const, content: (data.answer ?? (data.kind && data.kind !== "change" ? data.en : "A rule preview is ready for human approval.")).slice(0, 1000) },
+        ].slice(-6);
         if (data.state.version !== version) router.refresh();
         if (data.kind === "change") {
           setText(sentence(data.preview.change));
@@ -326,7 +332,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
               ? reversed
                 ? "The previous rule is back in effect."
                 : sentence(preview.change)
-              : "Describe a rule change. See which cases would move before you approve."}
+              : "Ask about your company, or tell Churro what to change."}
           </p>
         </div>
         <span className="b-authority">
@@ -377,8 +383,8 @@ export default function BrainEditor({ state }: { state: Brain }) {
                 maxLength={500}
                 required
                 disabled={!!pending}
-                aria-label="Change a rule"
-                placeholder="What rule would you change?"
+                aria-label="Ask Churro"
+                placeholder="Ask a question or change a rule…"
                 value={text}
                 onChange={(e) => edit(e.target.value)}
                 onKeyDown={(e) => {
@@ -415,7 +421,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
                 </button>
               )}
               <Button type="submit" disabled={!text.trim() || !!pending}>
-                {pending === "interpret" ? "Checking…" : "Preview impact"}
+                {pending === "interpret" ? "Thinking…" : "Send"}
                 <ArrowRight size={16} />
               </Button>
             </div>
@@ -533,9 +539,10 @@ export default function BrainEditor({ state }: { state: Brain }) {
           )}
         </div>
       </section>
+      {reader?.answer && preview && <p className="b-question">{reader.answer}</p>}
       {reader && (
         <p className="b-source" role="status">
-          {reader.readBy === "ai" ? `Churro · ${reader.model ?? "AI rule reader"}` : "Typed rule check · no model used"}
+          {reader.readBy === "ai" ? `Churro · ${reader.model ?? "AI"}${reader.checks?.length ? ` · ${reader.checks.length} checks` : ""}` : "Typed rule check · no model used"}
         </p>
       )}
       <Autonomy request={autonomy} />

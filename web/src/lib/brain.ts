@@ -19,7 +19,7 @@ export const changeSchema = z.discriminatedUnion("key",[
 export type Change = z.infer<typeof changeSchema>;
 export type Setting = keyof Settings;
 export type Guidance = {
-  kind:"question"|"refused"; en:string;
+  kind:"question"|"refused"|"answer"; en:string;
 };
 export type Reading = Guidance | {kind:"change";change:Change};
 const reason = {

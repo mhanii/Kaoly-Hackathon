@@ -3,7 +3,7 @@
 import type { FillResult, MaskResult, Replacement, TokenKind, VariableName } from "../privacy/index.ts";
 import type { Agency, Evidence, Proposal } from "../types.ts";
 
-export type AgentName = "investigator" | "checker" | "writer";
+export type AgentName = "investigator" | "checker" | "writer" | "brain";
 export type AgentRole = "investigator" | "reminder" | "renewal";
 export type Title = "technician" | "dispatcher" | "accountant" | "director";
 
