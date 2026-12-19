@@ -1,5 +1,6 @@
 // Reads a technician's note. The model only transcribes and extracts Facts through a schema.
 // No key, an error or more than 12 s: the French rules reader takes over and the result says so.
+import { newRun, throughGateway } from "./privacy/index.ts";
 import { z } from "zod";
 import type { Facts, PlanJob } from "./types";
 import { type CataloguePart, maskPersonal, readRules } from "./rules.ts";
@@ -78,7 +79,12 @@ function toFacts(f: z.infer<typeof FactsSchema>): Facts {
   };
 }
 
+// Every model call goes through the privacy gateway: the model only sees the masked note. (Audio cannot be masked: see report.)
 async function callGemini(key: string, model: string, text: string, audio: ReadInput["audio"], job: PlanJob, catalogue: CataloguePart[]) {
+  const out = await throughGateway(text, newRun(), (masked) => callGeminiRaw(key, model, masked, audio, job, catalogue));
+  return FactsSchema.parse(JSON.parse(out.answer));
+}
+async function callGeminiRaw(key: string, model: string, text: string, audio: ReadInput["audio"], job: PlanJob, catalogue: CataloguePart[]): Promise<string> {
   const brand = job.equipment?.brand;
   const candidates = catalogue
     .filter((c) => !c.brand || c.brand === brand)
@@ -106,7 +112,8 @@ async function callGemini(key: string, model: string, text: string, audio: ReadI
     if (!res.ok) throw new Error(`gemini ${res.status}`);
     const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-    return FactsSchema.parse(JSON.parse(out));
+    FactsSchema.parse(JSON.parse(out));
+    return out;
   } finally {
     clearTimeout(timer);
   }
