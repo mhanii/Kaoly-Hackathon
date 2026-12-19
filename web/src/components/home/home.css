@@ -261,8 +261,13 @@
   z-index: -1;
 }
 .foyer-unavailable {
-  padding: 28px var(--edge);
-  color: white;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 20px;
+  padding: 40px;
+  max-width: 480px;
+  margin-inline: auto;
 }
 .foyer-lift {
   perspective: 1450px;
@@ -423,9 +428,11 @@
 }
 .ticket-log {
   border-top: 1px solid var(--line);
+  white-space: nowrap;
 }
 .ticket-log span {
   margin-left: auto;
+  white-space: normal;
   overflow-wrap: anywhere;
   text-align: right;
 }
@@ -506,10 +513,12 @@
   margin: clamp(20px, 3vw, 46px) 0 14px;
 }
 .agent-static {
-  height: 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: auto 79%;
+  position: relative;
+  top: 10.5%;
+  margin-inline: auto;
+  height: 79%;
+  width: auto;
+  border-radius: 10px;
 }
 .agent-controls {
   display: grid;
@@ -697,6 +706,13 @@
   }
   .ticket-stamp {
     font-size: 18px;
+  }
+  .ticket-decision > div {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ticket-decision button {
+    padding-inline: clamp(9px, calc(10vw - 23px), 17px);
   }
   .foyer-cases {
     display: block;

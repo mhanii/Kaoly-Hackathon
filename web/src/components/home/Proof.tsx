@@ -132,7 +132,7 @@ function BillingCase({
               }
             />
             {t("Contrôle facturation", "Billing guard")}{" "}
-            <span>/ {t("Projet de correction", "Draft correction")}</span>
+            <span>/ {t("Blocage proposé", "Draft invoice hold")}</span>
           </div>
           <div className="ticket-figure">
             <s>{eur(due + (item.amount ?? 0))}</s>
@@ -164,7 +164,7 @@ function BillingCase({
                     onClick={() => act("approve")}
                   >
                     <Check size={16} />
-                    {t("Approuver", "Approve")}
+                    {t("Valider le blocage", "Approve hold")}
                   </button>
                   <button
                     className="fil-btn secondary"
@@ -192,11 +192,7 @@ function BillingCase({
         {t("Journal", "Audit log")}
         <span>
           {record
-            ? owner(record.actor) +
-              " · " +
-              time(record.at) +
-              " · " +
-              (record.inputHash ?? record.id)
+            ? owner(record.actor) + " · " + time(record.at)
             : t("En attente de décision", "Awaiting a decision")}
         </span>
         <ArrowUpRight size={17} />
@@ -246,7 +242,7 @@ export function Proof({
   };
   return (
     <>
-      {item && (
+      {item ? (
         <section
           className="foyer-proof"
           id="proof"
@@ -258,6 +254,8 @@ export function Proof({
             product={product}
           />
         </section>
+      ) : (
+        <NoProof />
       )}
       <section id="cases" className="foyer-ledger">
         <div className="foyer-cases foyer-width">
@@ -303,11 +301,19 @@ export function Proof({
 export function NoProof() {
   const { t } = useLang();
   return (
-    <p className="foyer-unavailable" id="proof">
-      {t(
-        "Dossiers indisponibles pour le moment.",
-        "Live cases temporarily unavailable.",
-      )}
-    </p>
+    <div className="foyer-proof" id="proof">
+      <div className="foyer-ticket foyer-unavailable">
+        <Horse state="blocked" size={60} />
+        <p>
+          {t(
+            "Dossier indisponible pour le moment.",
+            "Live case temporarily unavailable.",
+          )}
+        </p>
+        <Link href="/planning" className="fil-btn primary">
+          {t("Voir le planning", "View schedule")} <ArrowRight size={16} />
+        </Link>
+      </div>
+    </div>
   );
 }

@@ -9,13 +9,19 @@ import "@/components/home/home.css";
 
 async function LiveCase() {
   const { settings } = await readBrain();
-  if (!signingReady()) return <NoProof />;
+  if (!signingReady())
+    return (
+      <div id="cases">
+        <NoProof />
+      </div>
+    );
   const groups = getQueue(settings);
-  // Only one signed correction goes to the browser, never the full export.
+  // Only one signed invoice hold goes to the browser, never the full export.
   const item = groups
     .find((g) => g.id === "billing")
     ?.cases.find(
       (c) =>
+        c.proposal.kind === "block_invoice" &&
         c.proposal.amountHt === 0 &&
         c.proposal.evidence.some(
           (e) => e.file === "contrats_maintenance" && e.quote === "Premium",
