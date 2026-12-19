@@ -20,3 +20,6 @@ const missing = api("note", samples.missingPart);
 assert(missing.facts.missing.some(q => q.includes("pièce")));
 assert.equal(missing.proposals.length, 0);
 console.log("Fratelli, devis, Lyon et pièce manquante vérifiés.");
+assert.equal(quote.proposals.find(p => p.kind === "draft_invoice").amountHt, 217);
+const essential = api("note", {threadId:"PLAN-2026-0170", text:"Réparé en 35 minutes."});
+assert.equal(essential.proposals.find(p => p.kind === "block_invoice").amountHt, 92);
