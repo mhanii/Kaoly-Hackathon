@@ -9,6 +9,8 @@ import { ArrowRight, ArrowUpRight, Check, ChevronRight, X } from "lucide-react";
 import type { QueueCase, QueueGroup, QueueId } from "@/lib/types";
 import { useSession, type Decision } from "@/lib/store";
 import { useLang } from "@/components/ui";
+import type { Preview } from "./dispute";
+import { Email, Invoices } from "./Email";
 import { Horse } from "@/components/brand/Horse";
 
 type Totals = Pick<QueueGroup, "id" | "count" | "amount">;
@@ -17,13 +19,14 @@ function Lift({ children }: { children: ReactNode }) {
 
   const { scrollYProgress } = useScroll({
     target: frame,
-    offset: ["start end", "center center"],
+    offset: ["start end", "start 16%"],
   });
-  const rotateX = useTransform(scrollYProgress, [0, 0.94], [15, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.94], [0.91, 1]);
+  const rotateX = useTransform(scrollYProgress, [0, 0.94], [28, 0]);
+  const scale = useTransform(scrollYProgress, [0, 0.94], [0.84, 1]);
+  const y = useTransform(scrollYProgress, [0, 0.92], [100, 0]);
   return (
     <div ref={frame} className="foyer-lift">
-      <motion.div className="foyer-ticket" style={{ rotateX, scale }}>
+      <motion.div className="foyer-ticket" style={{ rotateX, scale, y }}>
         {children}
       </motion.div>
     </div>
@@ -33,7 +36,9 @@ function Lift({ children }: { children: ReactNode }) {
 function BillingCase({
   item,
   product,
+  preview,
 }: {
+  preview: Preview;
   item: QueueCase;
   product: ReturnType<typeof useProduct>;
 }) {
@@ -88,9 +93,12 @@ function BillingCase({
           {t("Dossier complet", "Full case")} <ArrowUpRight size={16} />
         </Link>
       </div>
+      <div className="ticket-investigation">
+        <Email preview={preview} client={item.client} />
+        <Invoices eur={eur} />
+      </div>
       <div className="ticket-body">
         <div className="ticket-sources">
-          <h2>{item.client}</h2>
           <div className="ticket-source">
             <PixelIcon name="source" size={19} />
             <div>
@@ -211,9 +219,11 @@ const order: QueueId[] = [
 export function Proof({
   groups,
   item,
+  preview,
 }: {
   groups: Totals[];
   item?: QueueCase;
+  preview?: Preview;
 }) {
   useRuleRefresh();
   const product = useProduct();
@@ -242,7 +252,7 @@ export function Proof({
   };
   return (
     <>
-      {item ? (
+      {item && preview ? (
         <section
           className="foyer-proof"
           id="proof"
@@ -252,6 +262,7 @@ export function Proof({
             key={item.proposal.signature}
             item={item}
             product={product}
+            preview={preview}
           />
         </section>
       ) : (

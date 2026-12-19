@@ -144,9 +144,10 @@ export function Agents() {
             radius={16}
             liquid={0.55}
             dispersion={0.09}
-            lensWidth={0.55}
-            lensHeight={1.14}
-            tilt={48}
+            bend={0.2}
+            lensWidth={0.6}
+            lensHeight={1.02}
+            tilt={54}
           />
         )}
       </div>
