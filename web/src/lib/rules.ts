@@ -166,16 +166,16 @@ const FAMILY_WORDS: [RegExp, string, string][] = [
 const REF_RE = /\b([A-Z]{2,12}-(?:[A-Z]{2,10}-)?\d{2,8})\b/gi;
 
 export function parseMinutes(t: string): number | undefined {
-  const s = norm(t);
+  const s = norm(t).replace(/\s+/g, " ");
   let m = s.match(/(\d+)\s*h\s*(\d{1,2})?\b/);
   if (m) return Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
   m = s.match(/(\d+)\s*(min|minutes|mn)\b/);
   if (m) return Number(m[1]);
   if (/trois quarts? d heure/.test(s)) return 45;
-  if (/une heure et demie|1 heure et demie/.test(s)) return 90;
+
   if (/demi-heure|demi heure/.test(s)) return 30;
   if (/quart d heure/.test(s)) return 15;
-  m = s.match(/\b([a-z-]+|\d+)\s+heures?(\s+et\s+demie)?\b/);
+  m = s.match(/\b([a-z-]+|\d+)\s+heures?(\s+(?:et demie?|trente|30))?\b/);
   if (m && (WORD_NUM[m[1]] || /^\d+$/.test(m[1]))) return (WORD_NUM[m[1]] ?? Number(m[1])) * 60 + (m[2] ? 30 : 0);
   m = s.match(/\b([a-z-]+)\s+minutes?\b/);
   if (m && WORD_NUM[m[1]]) return WORD_NUM[m[1]];
@@ -187,13 +187,17 @@ export function readRules(
   job: Pick<PlanJob, "kind" | "part" | "equipment">,
   catalogue: CataloguePart[],
 ): Facts {
-  const s = norm(text);
+  const s = norm(text).replace(/\s+/g, " ");
   const missing: string[] = [];
   let outcome: Facts["outcome"] = "unknown";
+  const shortage = /\b(?:manque|pas|plus|sans|attente de|besoin de|rupture de|mauvaise) (?:de |d )?(?:(?:la|le|une?|du|les) )?(?:bonne |bon )?(?:piece|reference|materiel|composant)s?\b|\b(?:piece|reference) (?:manquante|indisponible|absente|introuvable)\b/;
+  const unresolved = /\b(?:pas (?:encore )?(?:repare|termine|fini|resolu)|(?:fonctionne|marche|refroidit|tourne) (?:toujours )?(?:pas|plus))\b/;
   if (/client absent|personne sur place|personne n etait|ferme a mon arrivee|porte close|pas de reponse sur place/.test(s)) outcome = "client_absent";
-  else if (/pas repare|toujours en panne|non resolu|pas reussi|ne marche toujours pas|panne persiste|pas regle/.test(s)) outcome = "not_fixed";
-  else if (/a commander|commander (un|une|le|la)|il (me )?faut (un|une|le|la)|il manque|pas dans (le|mon) (vehicule|camion)|en attente de piece|besoin d (un|une)/.test(s)) outcome = "part_needed";
-  else if (/repare|fonctionne|ca marche|c est bon|remis en (route|service)|tout est ok|essais ok|\bok\b|termine|regle|refroidit (bien|a nouveau)|remplacee?\b|changee?\b|ca refroidit\b/.test(s)) outcome = "fixed";
+  else if (/^(?:est ce que|peut etre)|^(?:reparee?|terminee?|reglee?|ca marche)\s*\?/.test(s)) outcome = "unknown";
+  else if (shortage.test(s) && !/pas besoin de|aucune piece|sans piece a commander/.test(s)) outcome = "part_needed";
+  else if (unresolved.test(s) || /pas repare|toujours en panne|non resolu|pas reussi|ne marche toujours pas|panne persiste|pas regle/.test(s)) outcome = "not_fixed";
+  else if (/a commander|commander (un|une|le|la)|il (me )?faut (un|une|le|la) (?!devis|remplacement|retour|rendez)|pas dans (le|mon) (vehicule|camion)|en attente de piece|besoin d (un|une)/.test(s)) outcome = "part_needed";
+  else if (/\b(?:depannage|intervention|travail|reparation|chantier) (?:fini|termine|acheve)e?\b|\b(?:tout|ca|elle|il) (?:refroidit|tourne|remarche)\b|repare|fonctionne|ca marche|c est bon|remis en (route|service)|tout est ok|essais ok|\bok\b|termine|regle|refroidit (bien|a nouveau)|remplacee?\b|changee?\b|ca refroidit\b/.test(s)) outcome = "fixed";
 
   const parts: Facts["parts"] = [];
   const byRef = new Map(catalogue.map((c) => [c.ref.toUpperCase(), c]));
@@ -219,10 +223,10 @@ export function readRules(
   }
   const minutesOnSite = parseMinutes(text);
   let replacementAdvised: Facts["replacementAdvised"];
-  const declined = /\b(?:pas|aucun|sans|inutile|refuse|jamais|plus besoin)\b[^.!?]{0,50}\b(?:remplac\w*|chang\w*|devis|vieille|ancienne|fatiguee?|en fin de vie)\b/;
+  const declined = /(?:devis|remplacement) (?:refuse|inutile|annule)|\b(?:pas|aucune?|rien|sans|inutile|refuse|jamais|plus besoin)\b[^.!?]{0,50}\b(?:remplac\w*|chang\w*|devis|vieille|ancienne|fatiguee?|en fin de vie)\b/;
   const completed = /\b(?:ai|a|deja|ete) (?:deja )?(?:remplacee?|changee?)\b/;
   const target = s.match(/\b(armoire|vitrine|meuble|machine|hotte|appareil|chambre froide|frigo)\b(?: a cote)?/);
-  const intent = /\b(?:en fin de vie|a remplacer|a changer bientot|vetuste|trop vieux|vieille|ancienne|fatiguee?|plus reparable|devis (?:de|pour) remplacement|(?:prevoir|envisager|conseiller|proposer) (?:un |le )?remplacement|(?:faut|faudrait|devrait|conseille de) (?:la|le|l) (?:remplacer|changer)|proposer un devis)\b/;
+  const intent = /\b(?:a remplacer|a changer bientot|devis (?:de|pour) remplacement|(?:prevoir|envisager|conseiller|proposer) (?:un |le )?remplacement|(?:faut|faudrait|devrait|conseille de) (?:la|le|l) (?:remplacer|changer)|proposer un devis)\b/;
   const partOnly = !target && FAMILY_WORDS.some(([re]) => re.test(s));
   if (!declined.test(s) && !completed.test(s) && !partOnly && !/\?$/.test(s.trim())) {
     const what = advice && unitWords.test(advice[3]) ? advice[3].trim() : target?.[0] ?? job.equipment?.label ?? "l'équipement";
@@ -230,16 +234,16 @@ export function readRules(
       replacementAdvised = { what: what.replace("a cote", "à côté"), heard: text.slice(0, 300) };
     }
   }
-  if (replacementAdvised) {
-    // a "part" heard inside the advice sentence is not a fitted part
-    for (let k = parts.length - 1; k >= 0; k--) if (!parts[k].ref && replacementAdvised.heard.includes(parts[k].heard)) parts.splice(k, 1);
+  if (!replacementAdvised && !declined.test(s) && !completed.test(s) &&
+      /\b(?:ancien|ancienne|vieux|vieille|fatiguee?|vetuste|en fin de vie)\b/.test(s)) {
+    missing.push("Conseillez-vous de remplacer cet équipement ?");
   }
   let followUp: string | undefined;
   const f = s.match(/(repasser|revenir|rappeler|surveiller|retour) [^.]{0,60}/);
   if (f) followUp = f[0];
 
   if (outcome === "unknown") missing.push("La panne est-elle réglée ?");
-  if (outcome === "part_needed" && parts.length === 0) missing.push("Quelle pièce faut-il commander ? Donnez son nom ou sa référence.");
+  if (outcome === "part_needed" && parts.length === 0) missing.push("Quelle pièce ?");
   if (outcome === "fixed" && minutesOnSite === undefined) missing.push("Combien de temps êtes-vous resté sur place ?");
   return { outcome, parts, ...(minutesOnSite !== undefined ? { minutesOnSite } : {}), ...(replacementAdvised ? { replacementAdvised } : {}), ...(followUp ? { followUp } : {}), missing: [...new Set(missing)] };
 }
@@ -256,7 +260,7 @@ export function checkFacts(f: Facts, catalogue: CataloguePart[]): Facts {
     return p;
   });
   if (f.outcome === "part_needed" && !parts.some((p) => p.ref) && !missing.some((m) => m.startsWith("Quelle pièce") || m.startsWith("Quelle référence")))
-    missing.push("Quelle pièce faut-il commander ? Donnez son nom ou sa référence.");
+    missing.push("Quelle pièce ?");
   return { ...f, parts, missing: [...new Set(missing)] };
 }
 
