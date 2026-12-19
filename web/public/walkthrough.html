@@ -18,8 +18,8 @@ figure{margin:0;position:relative;min-height:0}
 #stage,#horse,#glow,main:before{position:absolute;pointer-events:none}
 #glow{width:146%;height:120%;left:-23%;top:0;background:radial-gradient(ellipse closest-side,#fb6c1c36,#ff4a0710 54%,transparent 96%)}
 main:before{content:'';inset:0;background-image:radial-gradient(#ffe8c522 .95px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(transparent 6%,#000 46%,#000 73%,transparent 94%)}
-#stage{width:100%;height:100%;overflow:visible}
-#horse{left:0;top:0;transform-origin:0 0;image-rendering:pixelated}
+#stage{width:100%;height:100%;overflow:hidden}
+#horse{left:0;top:0;transform-origin:0 0;image-rendering:auto}
 #stage text{fill:var(--ink);text-anchor:middle;letter-spacing:-.035em}
 #stage .accent{fill:var(--accent)}#stage .gold{fill:#ffc361}
 #stage .muted{fill:#c2bfba;letter-spacing:-.01em}
@@ -37,24 +37,25 @@ button:disabled{opacity:.26;cursor:default}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 nav{position:relative;flex:1;height:44px}
 nav button{position:relative;flex:1;height:100%}
-nav button:before{content:"";display:block;background:#46433f;height:3px;margin-right:4px;border-radius:2px}
-nav button.done:before,nav button:hover:before{background:var(--accent)}
+nav button:before,nav button span{display:block;height:3px;margin-right:4px}
+nav button:before{content:"";background:#46433f}
+nav button span{position:relative;margin-top:-3px;transform-origin:left;background:var(--accent)}
+nav button:hover:before{background:var(--accent)}
 nav button[aria-current]:after{content:"";position:absolute;top:calc(50% - 5px);width:10px;height:10px;background:var(--accent);left:0}
-#progress{position:absolute;left:0;right:4px;height:3px;transform-origin:left;background:var(--accent);pointer-events:none}
 #count{min-width:54px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .controls{gap:8px}
 .controls button{border-radius:50%;border:1px solid #53514d;width:46px;height:46px;display:grid;place-items:center}
 .controls button:not(:disabled):hover{background:#33271f}
-#hint{margin-right:12px;color:var(--soft)}
-#open{display:block;position:absolute;top:89%;left:50%;translate:-50% -50%;font-weight:600;font-size:clamp(16px,1.5vw,26px);padding:.92em 1.6em;background:var(--accent);border-radius:99px;color:#160e0c;white-space:nowrap;text-decoration:none}
+#hint,#offer{width:150px;text-align:center;color:var(--soft)}
+#open{display:grid;place-items:center;position:absolute;top:92%;left:50%;translate:-50% -50%;font-weight:600;font-size:clamp(16px,min(1.5vw,2.5vh),26px);min-height:44px;padding:.82em 1.6em;background:var(--accent);border-radius:99px;color:#160e0c;white-space:nowrap;text-decoration:none}
 #open[hidden]{display:none}
 #open:hover{background:#ffab68}
 #speech{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #next:not(:disabled){background:var(--ink);color:#151311;border-color:transparent}
 #next:not(:disabled):hover{background:var(--accent)}
-#open,#offer{position:absolute;left:50%;white-space:nowrap;translate:-50% -50%}
-#offer{color:var(--soft);font-size:14px;top:98%}
-#offer:hover{color:var(--accent)}
+.controls #offer{border:0;border-radius:0;height:44px}
+#offer[hidden],#hint[hidden]{display:none}
+.controls #offer:hover{color:var(--accent);background:none}
 dialog{padding:30px;max-width:min(540px,90vw);border:1px solid #51504b;border-radius:18px;background:#161412;color:var(--ink);font-size:clamp(17px,2.2vw,24px);letter-spacing:-.035em}
 dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p:first-child{margin-top:0}
 @media(max-width:760px){
@@ -63,16 +64,39 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
   footer{display:grid;grid-template-columns:auto 1fr;gap:0}
   nav{grid-column:1/-1;grid-row:1;justify-self:stretch;overflow:auto;scrollbar-width:none}
   nav button{min-width:44px}
-  #progress{min-width:524px}
-  .controls{justify-self:end}#hint{font-size:13px}
+  .controls{justify-self:end}#hint,#offer{width:min(37vw,143px);font-size:13px}
+  #open{top:90%}
 }
 @media(max-height:520px){
   main{padding:0 3vw}footer{display:flex;gap:10px}#hint{display:none}nav button{min-width:0}
-  #progress{min-width:0}header{height:40px}small{max-width:none}
+  header{height:40px}small{max-width:none}
+  #open{top:93%;font-size:15px;padding:.55em 1.25em}
+  #offer{width:94px}
 }
+
+/* Transport: one scroll position for wheel, touch, keys and the timed cut. */
+#act{color:var(--accent);font-size:clamp(13px,1.15vw,22px);letter-spacing:-.025em;white-space:nowrap}
+#chapter{position:absolute;top:50%;left:0;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#chapter i{height:clamp(18px,4vh,48px);width:4px;background:#514b43}
+#chapter .now{background:var(--accent);box-shadow:0 0 16px #f75c16}
+#caption{position:absolute;bottom:0;left:0;right:0;text-align:center;font:480 clamp(14px,min(1.6vw,2.5vh),28px)/1.2 Geist,sans-serif;color:#ddd6ce;letter-spacing:-.02em;text-wrap:balance}
+figure{padding-bottom:clamp(38px,6vh,82px)}
+#stage{inset:0 0 auto 0;height:calc(100% - clamp(38px,6vh,82px))}
+#open{top:80%}
+#replay svg,#play svg{width:20px;height:20px}
+#play .pause,#play[aria-pressed=true] .start{display:none}
+#play[aria-pressed=true] .pause{display:block}
+#hint{font-size:14px}
+#glow{background:radial-gradient(ellipse closest-side,#fc792128,#ff450010 54%,transparent 94%)}
+main::after{content:'';z-index:-1;position:absolute;inset:0;background:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(#0005,transparent 65%,#0007)}
+main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de420598 44%,transparent);mask-image:none;pointer-events:none;z-index:-1}
+@media(max-width:960px){#hint{display:none}#act{font-size:12px}}
+@media(max-width:760px){header{flex-wrap:wrap}#act{order:3;width:100%;text-align:center}small{max-width:45%}#caption{font-size:14px;min-height:34px}#chapter i{width:3px}#offer{width:clamp(64px,22vw,104px);font-size:12px}nav button{min-width:0}footer{position:relative}#count{margin-top:2px}.controls{gap:6px}.controls button{height:44px;width:44px}#open{top:78%}}
+@media(max-height:520px){#act{display:none}#caption{font-size:12px;min-height:22px}#open{top:76%;min-height:34px}.controls{gap:3px}}
 </style>
 <main>
   <div id="glow"></div>
+  <div id="chapter" aria-hidden="true"><i></i><i></i><i></i></div>
   <header>
     <svg xmlns="http://www.w3.org/2000/svg" width="1209.75" height="220" viewBox="0 0 4839 880" role="img" aria-label="churro.ai">
 <title>churro.ai</title>
@@ -86,11 +110,17 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
 </g>
 <path transform="translate(1015 95)" fill="#fbfaf6" d="M267 732Q186 732 126 698Q66 663 33 600Q0 537 0 453Q0 368 33 306Q66 243 126 208Q186 173 267 173Q336 173 390 198Q445 222 479 268Q513 313 521 378L380 385Q372 334 342 308Q312 282 267 282Q207 282 174 327Q142 372 142 453Q142 534 174 579Q207 624 267 624Q312 624 343 597Q373 570 380 514L521 520Q513 585 480 633Q446 680 392 706Q337 732 267 732ZM574 720V10H711V308L694 308Q702 262 725 232Q749 203 784 188Q820 173 862 173Q921 173 961 199Q1002 225 1022 271Q1043 317 1043 376V720H906V409Q906 346 885 315Q865 283 819 283Q769 283 740 316Q711 349 711 413V720ZM1291 732Q1210 732 1163 678Q1115 625 1115 530V185H1252V496Q1252 561 1273 592Q1294 622 1338 622Q1388 622 1415 589Q1443 555 1443 491V185H1579V720H1454L1451 570L1468 575Q1456 652 1411 692Q1366 732 1291 732ZM1654 720V185H1783L1788 336L1777 334Q1790 255 1823 220Q1856 185 1914 185H1963V301H1914Q1872 301 1845 312Q1818 324 1805 349Q1791 374 1791 415V720ZM2015 720V185H2144L2149 336L2138 334Q2151 255 2184 220Q2217 185 2275 185H2324V301H2275Q2233 301 2206 312Q2179 324 2166 349Q2152 374 2152 415V720ZM2597 732Q2517 732 2457 698Q2396 663 2363 600Q2330 537 2330 453Q2330 368 2363 305Q2396 243 2457 208Q2517 173 2597 173Q2677 173 2737 208Q2797 243 2830 305Q2863 368 2863 453Q2863 537 2830 600Q2797 663 2737 698Q2677 732 2597 732ZM2597 624Q2656 624 2689 579Q2721 534 2721 453Q2721 372 2689 327Q2656 282 2597 282Q2537 282 2504 327Q2472 372 2472 453Q2472 534 2504 579Q2537 624 2597 624ZM2880 720V575H3033V720ZM3263 732Q3179 732 3128 694Q3076 655 3076 586Q3076 516 3120 477Q3163 439 3251 421L3426 387Q3426 332 3401 304Q3376 276 3328 276Q3283 276 3258 297Q3232 318 3224 357L3085 350Q3101 264 3164 219Q3227 173 3328 173Q3445 173 3504 230Q3563 288 3563 396V586Q3563 607 3571 615Q3578 623 3593 623H3609V720Q3603 722 3589 723Q3574 725 3560 725Q3527 725 3501 714Q3474 703 3459 677Q3444 650 3444 603L3456 612Q3447 647 3421 675Q3395 702 3354 717Q3314 732 3263 732ZM3293 635Q3334 635 3363 619Q3393 603 3410 574Q3426 545 3426 505V476L3295 504Q3255 512 3236 529Q3218 546 3218 573Q3218 603 3237 619Q3257 635 3293 635ZM3664 720V185H3801V720ZM3662 116V0H3804V116Z"/>
 </svg>
-    <small>Illustration. Example actions, Brévane dataset.</small>
+    <span id="act">01 / Data in</span>
+    <small>Illustration of a real case in synthetic data</small>
   </header>
   <figure>
     <svg id="stage" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
+        <linearGradient id="scan" x2="0" y2="1"><stop stop-color="#ff9b44" stop-opacity="0"/><stop offset="1" stop-color="#ff9b44" stop-opacity=".66"/></linearGradient>
+        <g id="lock" class="pen"><rect x="-17" y="-4" width="34" height="24" rx="5"/><path d="M-10-4v-8a10 10 0 0 1 20 0v8M0 5v6"/></g>
+        <g id="calendar" class="pen"><rect x="-22" y="-20" width="44" height="42" rx="5"/><path d="M-22-6H22M-11-25v10m22-10v10M-9 7l6 6 12-13"/></g>
+        <g id="phone" class="pen"><path d="M-22-20l10-3 7 15-6 5q5 11 14 14l5-6 15 7-3 10C-3 25-25 3-22-20Z"/></g>
+        <g id="box" class="pen"><path d="M0-25l22 12v26L0 25l-22-12v-26ZM-22-13 0 0l22-13M0 0v25M-11-19l22 13"/></g>
         <g id="envelope" class="pen"><rect x="-30" y="-21" width="60" height="42" rx="5"/><path d="M-29-17L0 4 29-17"/></g>
         <g id="contract" class="pen"><path d="M-20 25v-50H9l12 12v24M9-25v13h12m-31 9H8M-10 5H3m-24 20H1m2-5 6 6 17-18"/></g>
         <g id="sheet" class="pen"><rect x="-22" y="-23" width="44" height="48" rx="3"/><path d="M-21-9H21M-21 3H21M-21 14H21M-7-9v34"/></g>
@@ -98,11 +128,11 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
         <g id="check" class="pen"><path d="M-9 0l6 6L9-7"/></g>
         <g id="pointer"><path fill="#191512" stroke="#fbfaf6" stroke-width="2" d="M0 0 4 35 12 26 20 40 27 36 19 22 32 20Z"/></g>
       </defs>
-      <g id="back"></g><g id="front"></g>
+      <g id="back"></g><g id="front"></g><g id="rail"></g>
     </svg>
     <canvas id="horse" aria-hidden="true"></canvas>
-    <button id="offer" hidden>Our offer ↗</button>
-    <a id="open" hidden href="/">Open the live product</a>
+    <a id="open" hidden href="/case/M033418">Open the live product</a>
+    <div id="caption"></div>
     <figcaption id="speech" aria-live="polite"></figcaption>
   </figure>
   <footer>
@@ -110,6 +140,9 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     <nav aria-label="Chapters"></nav>
     <div class="controls">
       <span id="hint">Scroll or use arrows</span>
+      <button id="offer" aria-haspopup="dialog" hidden>Our offer ↗</button>
+      <button id="replay" aria-label="Replay act" title="Replay act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg></button>
+      <button id="play" aria-pressed="false" aria-label="Play walkthrough" title="Play · 90 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path class="start" d="M6 3 21 12 6 21Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
       <button id="prev" aria-label="Previous beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
       <button id="next" aria-label="Next beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
     </div>
@@ -333,78 +366,102 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     }
   }
 
-  function draw(canvas, state = "idle", ms = 0) {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssWidth = canvas.clientWidth,
-      cssHeight = canvas.clientHeight;
-    const w = Math.round(cssWidth * dpr),
-      h = Math.round(cssHeight * dpr);
-    if (!w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-      // An unstyled standalone canvas takes its dimensions from its bitmap.
-      // Don't let high-DPI resizing double its layout size on every frame.
-      if (dpr > 1 && canvas.clientWidth === w && w !== cssWidth) canvas.style.width = cssWidth + "px";
-      if (dpr > 1 && canvas.clientHeight === h && h !== cssHeight)
-        canvas.style.height = cssHeight + "px";
+  // Orthographic camera on the brand's original 56 × 56 stride. Each occupied
+  // cell is a column of cubes. Only exposed tops and ends need depth faces;
+  // the complete front plane is a single image, painted last to avoid seams.
+  const cell=7,side=N*cell;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=side;
+  const pen=sprite.getContext('2d');
+  const tops=['','#ff8744','#ff9f52','#ffb65f','#ffd487','#ffe1a1','#fff7dc','#80300e'];
+  const ends=['','#712009','#8d2104','#b13508','#c9440c','#e16b1b','#e99253','#240e04'];
+  function draw(canvas,state,ms,time){
+    const ctx=canvas.getContext('2d'), pixels=art(state,ms);
+    ctx.clearRect(0,0,side,side);
+    if(state==='thinking')ground(ctx,ms,0,0,side);
+    if(state==='approved')burst(ctx,ms,0,0,side);
+    if(state==='blocked')skid(ctx,ms,0,0,side);
+    const yaw=.39+.12*Math.cos(time*1.45),pitch=.19+.035*Math.sin(time);
+    const across=Math.cos(yaw),away=Math.sin(yaw),rise=Math.sin(pitch);
+    const along=rise*away,down=Math.cos(pitch);
+    // Depth in camera space, converted back into front-plane coordinates.
+    const dx=away/across,dy=(-rise*across-dx*along)/down;
+    ctx.save();
+    ctx.scale(cell,cell);
+    ctx.fillStyle='#05030275';
+    ctx.beginPath();ctx.ellipse(28,48,20,1.5,0,0,2*Math.PI);ctx.fill();
+    ctx.translate(27,47.75);
+    ctx.transform(across,along,0,down,0,0);
+    ctx.translate(-28,-48);
+    ctx.lineWidth=.075;
+    ctx.lineJoin='round';
+    pen.clearRect(0,0,side,side);
+    function face(x,y,u,v,d,ink){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+u,y+v);
+      ctx.lineTo(x+u+d*dx,y+v+d*dy);ctx.lineTo(x+d*dx,y+d*dy);
+      ctx.closePath();ctx.fillStyle=ctx.strokeStyle=ink;ctx.fill();ctx.stroke();
     }
-    ctx.clearRect(0, 0, w, h);
-    const p = art(state, ms), size = N;
-    // Neighbours share a single integer boundary. A transparent gutter
-    // otherwise reads as a cut through the flank on dark backgrounds.
-    const side = Math.min(w, h);
-    const x0 = Math.floor((w - side) / 2),
-      y0 = Math.floor((h - side) / 2);
-    const edges = new Int32Array(size + 1);
-    for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
-    const rim = Math.round((side / size) * 0.3);
-    if (state === "thinking" && side >= 56) ground(ctx, ms, x0, y0, side);
-    if (state === "approved" && side >= 56) burst(ctx, ms, x0, y0, side);
-    if (state === "blocked" && side >= 56) skid(ctx, ms, x0, y0, side);
-    for (let i = 0; i < p.length; i++) {
-      if (!p[i]) continue;
-      const col = i % size,
-        row = Math.floor(i / size);
-      const x = x0 + edges[col],
-        y = y0 + edges[row];
-      const width = Math.max(1, edges[col + 1] - edges[col]);
-      const height = Math.max(1, edges[row + 1] - edges[row]);
-      ctx.fillStyle = colors[p[i]];
-      ctx.fillRect(x, y, width, height);
-      if (side >= 6 * size) {
-        ctx.fillStyle = "rgba(76,20,0,.16)";
-        ctx.fillRect(x, y + height - 1, width, 1);
-        ctx.fillRect(x + width - 1, y, 1, height - 1);
-      }
-      // Rim light on exposed edges only, so the silhouette stays legible
-      // even as the orange mesh behind the hero crosses the coat colour.
-      if (rim) {
-        ctx.fillStyle = p[i] < 3 ? "#fc762f" : "#ffcf79";
-        if (!p[i - size]) ctx.fillRect(x, y, width, rim);
-        if (!col || !p[i - 1]) ctx.fillRect(x, y, rim, height);
-        ctx.fillStyle = "#952b0b";
-        if (!p[i + size]) ctx.fillRect(x, y + height - rim, width, rim);
-        if (col === size - 1 || !p[i + 1]) ctx.fillRect(x + width - rim, y, rim, height);
-      }
+    // Back to front: the camera sees the right and upper faces.
+    for(let y=N-1;y>=0;y--)for(let x=0;x<N;x++){
+      const i=y*N+x,c=pixels[i];
+      if(!c)continue;
+      const top=!pixels[i-N],end=x===N-1||!pixels[i+1];
+      const depth=(x>46&&y<10)||y<5?1:y>35||x<10?3:6;
+      if(top)face(x,y,1,0,depth,tops[c]);
+      if(end)face(x+1,y,0,1,depth,ends[c]);
+      const l=x*cell,h=y*cell;
+      pen.fillStyle=colors[c];pen.fillRect(l,h,cell,cell);
+      pen.fillStyle=top?tops[c]:'#fff3d333';pen.fillRect(l,h,cell,1);
+      pen.fillStyle=end?ends[c]:'#7421032b';pen.fillRect(l+cell-1,h,1,cell);
     }
+    ctx.drawImage(sprite,0,0,N,N);
+    ctx.restore();
   }
-  window.Horse = { draw };
+  window.Horse={draw,side};
 })();
 const $ = id => document.getElementById(id);
-const chapters = ["The complaint", "Masking", "Again", "The contract", "The disputed invoice", "Four invoices", "What’s at stake", "The missing rule", "A human decision", "The draft", "Approval", "The phone rings"].map((name,i)=>[i,name]);
+const captions=[
+  "Brévane bought a Lyon branch. The two systems still disagree.",
+  "Personal data is masked before the AI reads it.",
+  "The original stays in your vault.",
+  "Churro follows one word across the records of both branches.",
+  "Recorded run, 12 checks, 13 seconds.",
+  "We found no later reply about this invoice in the export.",
+  "The contract covers travel. Lyon billed it anyway.",
+  "Churro asks the checker to price the correction.",
+  "Three more charges surface in the records.",
+  "Two unpaid. Two already paid.",
+  "A technician checks parts, not invoices.",
+  "A dispatcher can confirm or cancel a visit.",
+  "An accountant reviews corrections up to €3,000.",
+  "The director decides on refunds and rules.",
+  "The contract is silent on misuse.",
+  "The director’s answer applies to this case.",
+  "Preview: 328 cases would change hands.",
+  "328 disputes move to Paris accounting.",
+  "A new revision restores Lyon ownership.",
+  "Emailing bank details is not an editable rule.",
+  "Next: validate a masked draft instead. No email sent.",
+  "Next: connect another company’s exports to the same checks.",
+  "Churro drafts. A human decides.",
+  "The approved reply gets its details back.",
+  "A judge can open the approved reply on their phone.",
+  "Two branches. One investigation.   /   churro.ai"
+];
+const acts=['Data in','The agent','Data out'];
+const actStarts=[0,4,22];
+let playing=false;
+const chapters = ["The complaint","Masking","The vault","Again","The recorded run","The earlier email","The contradiction","The conclusion","Four invoices","What’s at stake","Technician","Dispatcher","Accountant","Director","The missing rule","A human decision","Preview","Version 2","Undo","No change","Next","Change model","The draft","Approval","On your phone","churro.ai"];
 const last = chapters.length-1, nav = document.querySelector("nav");
-const stops = chapters.map(([start,name]) => {
+const stops = chapters.map((name,start) => {
   const button = document.createElement("button");
   button.title = name;
   button.setAttribute("aria-label", name);
   button.onclick = () => go(start);
+  button.append(document.createElement("span"));
   nav.append(button);
   return button;
 });
-nav.insertAdjacentHTML("beforeend",'<span id="progress"></span>');
 const clamp = n => Math.min(1,Math.max(0,n));
 const ease = n => n*n*(3-2*n);
 const mix = (a,b,t) => a+(b-a)*t;
@@ -420,7 +477,7 @@ const move = (x,y=0,s=1) => `translate(${x}px,${y}px) scale(${s})`;
 
 // Static replay of mask(sender,newRun()) and fill(template,values) in
 // lib/privacy for the synthetic case M033418. No customer lookup or delivery.
-const example = {"sender":"Pâtisserie du Quartier Bis 4","masked":"CLIENT_1","count":1,"reply":[{"text":"Bonjour, nous corrigeons la facture "},{"text":"LY-F2026-03811","variable":"invoice.number"},{"text":"."}]};
+const example = {sender:'Pâtisserie du Quartier Bis 4',masked:'CLIENT_1'};
 const invoices = [
   ['LY-F2026-03811', 'LY26-4850', '€219.66', 'Due 5 Dec'],
   ['LY-F2026-04205', 'LY26-5553', '€186.00', 'Due 24 Dec'],
@@ -429,150 +486,305 @@ const invoices = [
 ];
 const rect=(x,y,w,h,fill,r=0,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`;
 const ivory='#fbfaf6', orange='#ff833d', black='#141310';
-let paints;
+let paints, descriptions;
 // One playhead, no accumulated deltas. Rebuild geometry on aspect changes only.
 function compose(phone,box){
   const p=(narrow,wide)=>phone?narrow:wide;
   const W=p(370,1200), H=p(610,640), C=W/2;
-  const scale=Math.min(box.width/W,box.height/H);
-  $('stage').setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const gutter=p(0,320), margin=p(42,0);
+  const scale=Math.min(box.width/(W+gutter),box.height/(H+margin*2));
+  $('open').style.left=(box.width+gutter*scale)/2+'px';
+  $('stage').setAttribute('viewBox',[-gutter,-margin,W+gutter,H+margin*2].join(' '));
   $('back').replaceChildren();
   $('front').replaceChildren();
   paints=[];
-  function layer(start,end,content,pose=()=>'',plane='front'){
+  descriptions=chapters.map(name=>new Set([name]));
+  function layer(start,end,content,pose=()=>'',plane='front',lead=0){
     const node=document.createElementNS('http://www.w3.org/2000/svg','g');
     node.innerHTML=content;
     $(plane).append(node);
+    // Collect legible stops once, never the scrambled letters between them.
+    const words=Array.from(node.querySelectorAll('text'),el=>el.textContent).filter(Boolean).join(' ');
+    if(words) for(let i=Math.ceil(start);i<=end;i++) descriptions[i].add(words);
     let shown;
     paints.push(t=>{
-      const opacity=phase(t,start-.49,start-.14)*(1-phase(t,end+.14,end+.49));
+      const opacity=phase(t+lead,start-.62,start-.27)*(1-phase(t+lead,end+.27,end+.62));
       if(!opacity && shown===false) return;
       shown=opacity>0;
       node.style.opacity=opacity;
-      if(shown) node.style.transform=pose(t);
+      if(shown){
+        const lift=phase(t,end+.05,end+.66)-phase(start-t,.05,.66);
+        node.style.transform=(lift?move(0,-lift*p(90,144)):'')+pose(t);
+      }
     });
     return node;
   }
+  // Lead the action with the next caption; a wheel can stop mid-transition.
   const title=(n,words,fs=p(37,68))=>layer(n,n,lines(C,p(64,90),words,fs,'display',610),
-    t=>move(0,28*(1-phase(t,n-.56,n)-phase(t,n,n+.56))));
+    t=>move(0,28*(1-phase(t,n-.69,n-.14)-phase(t,n,n+.34))),'front',.14);
   const sub=(n,words,y=p(560,584),fs=p(17,26))=>layer(n,n,lines(C,y,words,fs,'muted',450));
   const label=(x,y,s,kind='accent',size=p(12,17))=>text(x,y,s,size,'label '+kind);
   const icon=(id,x,y,s,color)=>`<g color="${color}">${use(id,x,y,s)}</g>`;
   // Orange shutters travel across the one field the server masked. Each tile
   // has its own clock so scrubbing backwards restores the exact same glyphs.
-  function shutters(n,x,y,width,size,from,to,inverted=false){
+  function shutters(n,pose,width,size,from,to,inverted=false){
     const slots=Math.max(from.length,to.length), cell=width/slots;
-    const before=layer(n,n+.18,text(0,0,from,size,'code '+(inverted?'rust':'dark')),()=>move(x,y));
-    const after=layer(n+.82,n+1,text(0,0,to,size,'code '+(inverted?'dark':'rust'),660),()=>move(x,y));
+    const before=layer(n,n+.18,text(0,0,from,size,'code '+(inverted?'rust':'dark')),pose);
+    const after=layer(n+.82,n+1,text(0,0,to,size,'code '+(inverted?'dark':'rust'),660),pose);
     const group=layer(n,n+1,repeat(slots,i=>`<g transform="translate(${(i-(slots-1)/2)*cell} 0)">
       ${rect(-cell*.46,-size,cell*.92,size*1.3,i%3?'#ff833d':'#ffc361',1)}
-      ${text(0,0,'',size*.88,'dark code',700)}</g>`),()=>move(x,y));
+      ${text(0,0,'',size*.88,'dark code',700)}</g>`),pose);
     const tiles=Array.from(group.children);
+    let previousTick;
     paints.push(t=>{
       if(t<n-.6||t>n+1.6)return;
-      const f=clamp(t-n);
+      // On the way back the decision must land before the first tile flips.
+      const f=clamp(inverted?(t-n-.26)/.74:t-n);
       before.style.opacity*=1-phase(f,.08,.26);
       after.style.opacity*=phase(f,.74,.92);
       const tick=Math.floor(f*32);
       tiles.forEach((tile,i)=>{
         const u=inverted?1-i/slots:i/slots;
         tile.style.opacity=phase(f,.04+u*.12,.16+u*.12)*(1-phase(f,.69+u*.12,.82+u*.12));
-        tile.lastElementChild.textContent='X7Q2H8N5BL9K'[(tick*7+i*5)%12];
+        if(tick!==previousTick)tile.lastElementChild.textContent='X7Q2H8N5BL9K'[(tick*7+i*5)%12];
       });
+      previousTick=tick;
     });
   }
 
   // Screen coordinates are in design units. The thread follows the hooves,
   // even as the mail shrinks into the route and the receipts fan out.
   const route=phone?[
-    [185,523,152],[185,523,152],[65,407,133],[181,407,143],
-    [308,419,105],[81,567,92],[184,500,158],[129,491,192],
-    [129,491,174],[185,533,139],[185,533,143],[54,430,94]
+    [185,590,157],[185,590,157],[185,590,148],[91,393,129],[83,572,123],[177,592,106],
+    [252,579,124],[293,575,121],[81,567,92],[184,500,158],[49,570,113],[139,570,120],[230,570,120],[319,570,113],[129,491,192],
+    [129,491,174],[185,581,135],[277,581,144],[83,581,144],[185,585,172],[185,585,169],[185,539,138],
+    [185,533,139],[185,533,143],[54,430,94],[185,426,257]
   ]:[
-    [948,490,328],[948,490,328],[165,434,276],[464,434,196],
-    [1032,434,253],[600,558,142],[600,520,240],[336,480,310],
-    [336,480,290],[937,483,296],[937,483,306],[324,436,239]
+    [949,492,330],[920,552,226],[898,567,223],[178,419,262],[156,347,224],[182,398,266],
+    [202,466,268],[212,526,265],[600,558,142],[600,520,240],[173,545,278],[199,545,305],[192,545,285],[196,545,286],[336,480,310],
+    [336,480,290],[964,518,288],[972,518,292],[963,518,264],[983,505,367],[973,511,313],[950,488,303],
+    [937,483,296],[937,483,306],[324,436,239],[600,420,367]
   ];
   function interpolate(t){
-    const i=Math.floor(t), f=phase(t-i,.04,i===3?.68:.96);
-    return route[i].map((v,j)=>mix(v,route[Math.min(last,i+1)][j],f));
+    const i=Math.floor(t);
+    // The camera drops below the receipts before pulling back to reveal four.
+    return route[i].map((v,j)=>{
+      if(i===1&&!phone&&j===0)return mix(v,280,phase(t,1,1.34))+618*phase(t,1.34,1.98);
+      const end=i===6?.68:i===7&&j>0?.47:.96;
+      return mix(v,route[Math.min(last,i+1)][j],phase(t-i,.04,end));
+    });
   }
-  const track=layer(0,last,rect(-1600,0,3200,1,'#ffffff38')+rect(-1600,-1,1600,2,orange)+rect(-4,-4,8,8,'#ffc361'),
+  // A vertical record of the run. Scroll translates the camera, not the rows:
+  // pausing halfway or reversing always gives the same stack of evidence.
+  const trace=[
+    ['Inbox','Complaint received'],['Privacy','Name masked'],['Vault','Original secured'],
+    ['Paris + Lyon','Follow “again”'],['Recorded run','Four service visits'],['Email history','Earlier complaint'],
+    ['Company rules','Travel included'],['Conclusion','Travel billed'],
+    ['Invoices','Four matches'],['Checker','Payments verified'],
+    ['Technician','Parts and jobs'],['Dispatcher','Visits and calls'],['Accountant','Corrections'],['Director','Refunds and rules'],
+    ['Job sheet','Ask about misuse'],['Director','Coverage confirmed'],['Company brain','Preview routing'],
+    ['Approval','328 to Paris'],['Undo','328 back to Lyon'],['Rule check','Rule unchanged'],['Next','Masked alternative'],
+    ['AI model','Same limits'],['Draft','Corrections ready'],['Audit log','Reply approved'],['Receipt','Phone preview'],['churro.ai','Two branches']
+  ];
+  const rail=$('rail'), spine=p(4,-292), stride=108, anchor=312;
+
+  const railRow=(i,active)=>{
+    const [tool,result]=trace[i];
+    return rect(-6,-6,12,12,active?orange:'#494139',2)+
+      text(25,-16,tool.toUpperCase(),15,'left label '+(active?'accent':'muted'),650)+
+      text(25,34,result,23,'left '+(active?'':'muted'),570);
+  };
+  rail.innerHTML=phone?
+    path('M4 -35V650',1.4)+rect(0,0,8,8,orange,1)+rect(0,604,8,8,orange,1)+'<g></g><g></g>':
+    rect(spine,-10,1,670,'#ffffff2a')+rect(spine-1,-10,2,anchor+10,orange)+
+    '<g>'+trace.map((_,i)=>'<g><g>'+railRow(i,false)+'</g>'+
+      '<g>'+railRow(i,true)+'</g></g>').join('')+'</g>';
+  const roll=rail.lastElementChild, nodes=Array.from(roll.children);
+  let previous;
+  paints.push(t=>{
+    const n=Math.round(t);
+    if(phone){
+      if(n!==previous){
+        roll.previousElementSibling.innerHTML=n?text(17,-14,'✓   '+trace[n-1][1],14,'left muted'):'';
+        roll.innerHTML=n<last?text(17,H+26,'↓   '+trace[n+1][0],14,'left muted'):'';
+        previous=n;
+      }
+      return;
+    }
+    roll.style.transform=move(spine,anchor-t*stride);
+    nodes.forEach((node,i)=>{
+      const d=Math.abs(t-i),active=1-phase(d,.02,.88);
+      node.style.opacity=(1-phase(d,1.95,2.8))*(.35+.65*active+(i<t?.19*(1-active):0));
+      if(d>2.8){node.style.display="none";return;}
+      node.style.display="";
+      node.firstElementChild.style.opacity=1-active;
+      node.lastElementChild.style.opacity=active;
+      node.style.transform=move(0,i*stride,1-.09*(1-active));
+    });
+  });
+  // The luminous branch leaves the current event and meets Churro's hooves.
+  const track=layer(0,last,path('M0 0',2.3)+rect(0,-.5,1250,1,'#ffffff38')+rect(-5,-5,10,10,'#ffc361'),
     t=>move(...interpolate(t).slice(0,2)),'back');
-  const canvas=$('horse'), side=Math.ceil(p(192,328)*scale);
+  paints.push(t=>{
+    const [x,y]=interpolate(t), dx=spine-x, dy=phone?0:anchor-y;
+    const bend=phone?dx:dx+260;
+    track.children[1].style.opacity=1-phase(t,3.4,4)+phase(t,7.3,8);
+    track.firstElementChild.setAttribute('d','M'+dx+' '+dy+'H'+bend+'C'+(bend+36)+' '+dy+' '+bend+' 0 '+(bend+52)+' 0H0');
+  });
+  const canvas=$('horse'), side=Horse.side;
+  canvas.width=canvas.height=side;
   canvas.style.width=canvas.style.height=side+'px';
   paints.push(t=>{
     const [x,y,s]=interpolate(t);
-    const running=(t>1.32 && t<4.72)||(t>5.17 && t<6.7)||(t>8.2 && t<8.84)||(t>10.34 && t<10.95);
+    const running=(t>1.04&&t<1.89)||(t>2.32 && t<7.72)||(t>8.17 && t<9.7)||(t>15.2 && t<15.84)||(t>23.34 && t<23.95);
     let state=running?'thinking':'idle', ms=t*1180;
-    if(t<1.32)state='listening';
-    if(t>=4.72&&t<5.17){state='found';ms=(t-4.72)*1050}
-    if(t>=6.7&&t<7.64){state='blocked';ms=(t-6.7)*1330}
-    if(t>=7.64&&t<=8.2){state='found';ms=(t-7.64)*900}
-    if(t>=9.56&&t<=10.34){state='approved';ms=(t-9.56)*900}
-    if(t>=10.95)state='listening';
-    Horse.draw(canvas,state,ms);
-    const left=(box.width-W*scale)/2+(x-s/2)*scale;
+    if(t<.25 || (t>1.89&&t<2.32))state='listening';
+    if(t>4.75&&t<5.21)state='listening';
+    if(t>=7.72&&t<8.17){state='found';ms=(t-7.72)*1050}
+    if(t>=9.7&&t<13.7)state=t%1>.15&&t%1<.84?'thinking':'listening';
+    if(t>=13.7&&t<14.64){state='blocked';ms=(t-13.7)*1330}
+    if(t>=14.64&&t<=15.2){state='found';ms=(t-14.64)*900}
+    if(t>=18.62&&t<19.59){state='blocked';ms=(t-18.62)*1050}
+    if(t>=19.6&&t<20.3){state='approved';ms=(t-19.6)*1000}
+    if(t>=16.56&&t<=17.34){state='approved';ms=(t-16.56)*900}
+    if(t>=22.56&&t<=23.34){state='approved';ms=(t-22.56)*900}
+    if(t>=23.95)state=t>24.16&&t<24.88?'thinking':'listening';
+    Horse.draw(canvas,state,ms,t);
+    const left=(box.width-(W-gutter)*scale)/2+(x-s/2)*scale;
     const top=(box.height-H*scale)/2+(y-s*48/56)*scale;
-    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side);
+    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98||t>15.85&&t<23.48?' translateX(100%) scaleX(-1)':'');
     $('glow').style.transform=move((x-C)*scale*.68,(y-H*.76)*scale*.68);
-    track.style.opacity=1-phase(t,10.3,11)*.65;
+    track.style.opacity=phone?.52:.78;
   });
 
-  title(0,p('Another travel|charge.','Another travel charge.'));
-  title(1,p('The name|stays behind.','The name stays behind.'));
-  const mx=p(185,382), my=p(263,323), mw=p(350,690), mh=p(239,340);
+  // Act I. The email has a structured sender but no phone or contact in its body.
+  // Empty fields stay empty: these are schema labels, not invented customer details.
+  title(0,p('One email.','One angry email.'));
+  title(1,p('Mask the sender.','Masked before the AI reads it.'));
+  title(2,p('The name stays here.','Only the masked page crosses.'),p(32,66));
+  const mx=p(185,382), my=p(238,313), mw=p(350,690), mh=p(244,350);
+  const saddle=t=>{const [x,y,s]=interpolate(t);return [x-s*.17,y-s*.76]};
   const mailPos=t=>{
-    const f=phase(t,1.12,1.88);
-    return move(mix(mx,p(45,150),f),mix(my,p(474,498),f),1-.89*f)+` rotate(${-8*f}deg)`;
+    const f=phase(t,1.19,1.41), [x,y]=saddle(t);
+    return move(mix(mx,x,f),mix(my,y,f)-Math.sin(f*Math.PI)*p(50,100),1-.86*f)+' rotate('+(-8*f)+'deg)';
   };
-  layer(0,1.35,rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
-    icon('envelope',p(-143,-291),p(-93,-128),p(.44,.68),'#a93b08')+
-    text(p(-118,-254),p(-87,-120),'Lyon · Accounting',p(14,22),'dark left',620)+
-    text(p(154,311),p(-87,-120),p('1 Dec · 09:29','1 Dec 2026 · 09:29'),p(13,21),'right sub')+
+  const paper=rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
+    icon('envelope',p(-143,-291),p(-94,-132),p(.44,.68),'#a93b08')+
+    text(p(-118,-254),p(-88,-124),'Lyon · Accounting',p(14,22),'dark left',620)+
+    text(p(154,311),p(-88,-124),p('1 Dec · 09:29','1 Dec 2026 · 09:29'),p(13,21),'right sub')+
     rect(-mw*.44,p(-70,-91),mw*.88,1,'#d6d1ca')+
-    rect(p(-154,-307),p(-14,-12),p(72,124),p(26,42),'#ffbb7e',4)+
-    lines(p(-151,-302),p(6,21),p("Encore une facture de|déplacement alors qu'on a un|contrat. Merci de corriger.","Encore une facture de déplacement|alors qu'on a un contrat.|Merci de corriger."),p(22,36),'left dark',560)+
-    text(p(-151,-302),p(98,143),'LY-F2026-03811',p(14,20),'left code sub')+
-    text(p(151,302),p(98,143),'€219.66',p(18,25),'right dark',640),mailPos);
-  shutters(0,mx,my+p(-34,-42),p(311,534),p(17,28),example.sender,example.masked);
-  sub(0,p('“Another travel charge despite|our contract. Please correct it.”','“Another travel charge despite our contract. Please correct it.”'));
-  sub(1,`${example.count} name masked before AI review.`);
+    rect(p(-154,-307),p(-14,-12),p(62,98),p(26,42),'#ffbb7e',4)+
+    lines(p(-151,-302),p(6,21),p('Again, a travel charge when|we have a contract. Please|correct it.','Again, a travel charge when we|have a contract. Please correct it.'),p(22,36),'left dark',560)+
+    text(p(-151,-302),p(99,143),'LY-F2026-03811',p(14,20),'left code sub')+
+    text(p(151,302),p(99,143),'€219.66',p(18,25),'right dark',640);
+  layer(0,1.22,paper,mailPos);
+  shutters(0,t=>mailPos(t)+move(0,p(-34,-42)),p(311,534),p(17,28),example.sender,example.masked);
+  const beam=layer(0,1,rect(-mw*.48,-17,mw*.96,17,'url(#scan)')+rect(-mw*.48,0,mw*.96,2,orange),
+    t=>move(mx,my+mh*(phase(t,0,.85)-.5)));
+  paints.push(t=>beam.style.opacity=phase(t,0,.07)*(1-phase(t,.76,.85)));
+  sub(0,'Translated from the source',p(399,532),p(14,19));
+  if(!phone)layer(1,1,rect(-186,-76,372,152,'#1c1916',18,'#66402b')+icon('lock',0,-34,.75,orange)+label(0,10,'YOUR VAULT')+text(0,47,example.sender,23,'display',570),t=>move(947,253+48*(1-phase(t,.36,.87))));
+  const lock=icon('lock',p(-135,-192),p(-37,-63),p(.61,.87),orange);
+  const vaultX=p(185,281),vaultY=p(158,231), panelW=p(342,486),panelH=p(137,210);
+  const vault=rect(-panelW/2,-panelH/2,panelW,panelH,'#1c1916',17,'#66402b')+
+    lock+
+    label(p(-109,-152),p(-32,-57),'YOUR SIDE   /   VAULT','left accent')+
+    text(0,p(0,-4),example.sender,p(19,29),'display',550)+
+    text(0,p(26,37),example.masked,p(15,22),'code accent',580)+
+    text(0,p(49,78),'[CONTACT]  [PHONE]  ·  not in this email',p(12,16),'muted');
+  layer(2,2,vault,t=>move(vaultX-(1-phase(t,1.28,1.96))*panelW,vaultY));
+  const boundary=phone?'M8 263H362':'M599 144V560';
+  layer(1.89,2,'<path d="'+boundary+'" stroke="#f89950" stroke-width="2" stroke-dasharray="3 8"/>'+rect(p(176,590),p(254,342),18,18,orange,2),()=>'', 'back');
+  const packet=rect(-panelW/2,-panelH/2,panelW,panelH,ivory,16)+
+    label(0,p(-39,-62),'WHAT THE AI SEES','rust')+
+    text(0,p(-2,-4),example.masked,p(20,30),'code rust',640)+
+    lines(0,p(30,42),'Again, a travel charge when|we have a contract…',p(18,24),'dark',530);
+  layer(2,2,packet,t=>move(p(185,905),p(369,231)+(1-phase(t,1.51,2))*60, .76+.24*phase(t,1.51,2)));
+  layer(1.73,3.27,rect(-66,-29,132,58,ivory,5)+rect(-51,-18,29,5,orange)+
+    text(0,12,example.masked,14,'code rust',660),t=>{
+      const [x,y]=saddle(t), f=phase(t,3.38,3.78);
+      return move(x,y+f*p(40,85),p(.52,1)*(1-f*.84))+' rotate('+(-8+f*8)+'deg)';
+    });
 
-  title(2,p('“Encore” means|“again”.','“Encore” means “again”.'));
-  layer(2,2,text(C,p(203,214),'Encore',p(64,100),'accent display',660)+
-    path(p('M85 218 Q185 211 283 218','M440 240 Q600 221 760 240'),4));
-  sub(2,'Churro follows that word.',p(580,620));
-  const stations=[['envelope','Inbox'],['contract','Contracts'],['sheet','Job sheets'],['receipt','EBP']];
+  title(3,p('Why look back?','Why look back?'));
+  layer(3,3,text(C,p(200,240),'“Again.”',p(73,136),'accent display',660)+
+    path(p('M83 221 Q185 209 287 221','M412 267 Q600 252 788 267'),4)+
+    text(C,p(257,329),'Two branches. Two systems.',p(20,31),'muted'));
+
+  // The two systems feed one investigation.
+  const stations=[['calendar','Schedule'],['phone','Calls'],['box','Stock'],['contract','Contracts'],['sheet','Job sheets'],['receipt','Invoices']];
+  const railY=p(449,493);
+  layer(3,3,repeat(5,i=>'<path d="M0 '+(railY+i*p(32,29))+'H'+W+'" stroke="#ffffff19"/>')+
+    repeat(21,i=>'<path d="M'+i*W/20+' '+railY+'l'+(i-10)*p(5,13)+' 126" stroke="#ffffff14"/>'),()=>'', 'back');
+  ['Paris','Lyon'].forEach((name,i)=>layer(3,3,label(p(90,302)+i*W/2,railY-10,name.toUpperCase(),'accent',p(12,16))));
   stations.forEach(([symbol,name],i)=>{
-    const x=p(45+i*93,150+i*300);
-    const station=(color,kind)=>icon(symbol,0,0,p(.62,.91),color)+text(0,p(46,66),name,p(15,24),kind,580);
-    const pose=t=>move(x,p(471,500)+phase(t,4.11,4.65)*120);
-    layer(1.85,4,station('#aaa59e','muted'),pose);
-    const lit=layer(1.85,4,station(orange,'accent'),pose);
-    paints.push(t=>{if(t>1.5&&t<4.6)lit.style.opacity*=phase(interpolate(t)[0],x-p(50,100),x)});
+    const x=W*(i+.5)/6, y=railY+p(49,54), width=p(54,164),h=p(54,61);
+    const active=layer(3,3,rect(-width/2,-h/2+6,width,h,'#6e2b0c',p(6,11))+rect(-width/2,-h/2,width,h,orange,p(6,11))+icon(symbol,0,0,p(.52,.72),black));
+    const dim=layer(3,3,rect(-width/2,-h/2+6,width,h,'#161414',p(6,11))+rect(-width/2,-h/2,width,h,'#272321',p(6,11),'#705039')+icon(symbol,0,0,p(.52,.72),'#e1d4c8'));
+    layer(3,3,lines(x,y+p(54,72),phone&&name==='Job sheets'?'Job|sheets':name,p(12,22),'muted',550));
+    paints.push(t=>{
+      if(t<2.3||t>5.7)return;
+      const f=phase(t,2.42+i*.04,2.76+i*.04);
+      const enter=1-phase(t,2.37+i*.04,2.72+i*.04);
+      const tilt=(i-2.5)*enter*9;
+      active.style.opacity*=f;dim.style.opacity*=1-f;
+      active.style.transform=dim.style.transform=move(x,y+enter*74-9*f)+' rotate('+tilt+'deg)';
+    });
   });
-  title(3,p('Travel is|covered.','Travel is covered.'));
-  layer(3,3,label(C,p(173,150),'CT-LY-1444   /   PREMIUM')+
-    text(C,p(219,208),'Travel · Labour · Parts',p(27,46),'display',580)+
-    text(C,p(255,251),'All five machines',p(18,26),'muted'));
-  sub(3,'Active since 1 May 2023.',p(580,620));
-  title(4,p('The disputed|invoice.','The disputed invoice.'));
-  sub(4,'The customer only mentioned this one.',p(580,620));
+  // DeepSeek / M033418. Parallel calls share a timestamp. One advancing line
+  // joins every finding, with the June thread opened in place for a closer look.
+  const checks=[
+    ['Follow “again”.',[
+      ['2.5 s   /   INVOICES','Find every invoice','6 invoices. 4 service visits.'],
+      ['2.5 s   /   JOB SHEETS','Trace the visits','21 job sheets.'],
+      ['2.6 s   /   CONTRACT','Check CT-LY-1444','Premium covers all 5 machines.']]],
+    ['They asked before.',[
+      ['23 MAY 2025   /   M018670','Same complaint · LY-F2025-01279','“Please send a credit note.”'],
+      ['4 JUNE 2025   /   PAYMENT','The customer paid','€226.10, including VAT.'],
+      ['5 JUNE 2025   /   M018671','Accounting replied','“We will get back to you.”']]],
+    ['Covered. Still billed.',[
+      ['3.9 s   /   COMPANY RULES','What does Premium cover?','Travel, labour and parts.'],
+      ['3.9 s   /   LY-F2026-03811','Check the disputed invoice','€219.66 unpaid.'],
+      ['3.9 s   /   LY-F2026-04205','Check the other charge','€186.00 unpaid.']]],
+    ['Check other causes.',[
+      ['3.9 s   /   CALLS','Look for missed calls','2 call records.'],
+      ['5.6 s   /   SCHEDULE + PRICES','Check stock and customer links','Nothing planned.'],
+      ['12.8 s   /   CONCLUSION','Send to the price checker','Invoice contradicts contract.']]]
+  ];
+  const stemX=p(29,389), firstY=p(159,193), rowH=p(117,149);
+  layer(4,7,rect(stemX-1,firstY-24,2,rowH*2+48,'#8f4b26')+rect(stemX-1,firstY+2*rowH,2,104,'#ffffff2a'),()=>'', 'back');
+  checks.forEach(([heading,rows],index)=>{
+    const n=index+4;
+    title(n,heading,p(34,65));
+    layer(n,n,label(C,p(100,135),index===1?'2.6 S   /   EMAILS':'DEEPSEEK   /   M033418','accent',p(12,16)));
+    rows.forEach(([tool,why,result],i)=>{
+      const y=firstY+i*rowH;
+      const emphasis=i===2&&index===1;
+      const content=rect(-8,-8,16,16,orange,2)+rect(-3,-3,6,6,black)+
+        label(p(22,38),0,tool,'left accent',p(13,18))+
+        text(p(22,38),p(27,37),why,p(17,25),'left muted',480)+
+        text(p(22,38),p(58,88),result,p(emphasis?24:21,emphasis?54:43),emphasis?'left display gold':'left display',610);
+      layer(n,n,content,t=>{
+        const enter=1-phase(t,n-.56+i*.15,n-.32+i*.15);
+        return move(stemX+enter*p(18,45),y+enter*p(24,50));
+      },'front',.08-i*.04);
+    });
+    if(index===1)layer(n,n,text(p(C,680),p(482,628),'Translated from the source',p(13,18),'muted'));
+  });
 
   // Keep the original receipt in view as three more peel out from behind it.
-  title(5,p('One invoice|becomes four.','One invoice becomes four.'));
-  sub(5,'Since May 2025 · incl. VAT',p(605,615),p(15,23));
+  title(8,p('One invoice|becomes four.','One invoice becomes four.'));
+  sub(8,'Since May 2025 · incl. VAT',p(605,615),p(15,23));
   const rw=p(167,268), rh=p(165,272);
   for(let i=invoices.length-1;i>=0;i--){
     const [id,job,amount,status]=invoices[i];
     const x=p(96+(i%2)*178,168+i*288), y=p(215+Math.floor(i/2)*180,277);
     const pose=t=>{
-      const f=phase(t,4.1+i*.055,4.84+i*.04), g=phase(t,5.15,5.84);
+      const f=phase(t,7.1+i*.055,7.84+i*.04), g=phase(t,8.15,8.84);
       return move(mix(mix(C,x,f),p(C,i<2?290:910),g),mix(p(238,268),y,f)-g*60,
         (mix(p(1.17,1.12),1,f))*(1-g*.76))+` rotate(${(2*i-3)*f*(1-f)*18}deg)`;
     };
-    layer(i?4.58+i*.05:4.12,5.04,
+    layer(i?7.58+i*.05:7.62,8.04,
       rect(-rw/2,-rh/2,rw,rh,ivory,p(7,12),'#ded7ca')+
       repeat(16,k=>rect(-rw/2+rw/16*k,rh/2-1,rw/32,p(4,7),ivory))+
       text(0,-rh*.31,id,p(14,22),'code dark',570)+
@@ -581,74 +793,198 @@ function compose(phone,box){
       text(0,rh*.235,amount,p(30,48),'number dark',660)+
       text(0,rh*.405,status,p(15,23),i<2?'rust':'sub',590),pose);
   }
-  title(6,p('Pause the|reminders.','Pause the reminders.'));
+  title(9,p('Check the|payments.','Check the payments.'));
   ['Unpaid','Paid'].forEach((state,i)=>{
     const x=p(C,i?922:278),y=p(169+i*105,218);
-    layer(6,6,label(0,0,state.toUpperCase())+
+    layer(9,9,label(0,0,'2 '+state.toUpperCase())+
       text(0,p(48,105),i?'€515.30':'€405.66',p(49,96),'number',620)+
       text(0,p(74,155),i?'Review for refund':'Do not collect',p(18,28),'muted'),
-      t=>move(x,y+40*(1-phase(t,5.4,6))));
+      t=>move(x,y+40*(1-phase(t,8.4,9))));
   });
-  sub(6,'Including VAT.',p(553,605));
+  sub(9,'Pause reminders · Amounts include VAT',p(553,605),p(16,25));
 
+  // One actor per stop. Cells snap on or lock in place; a scrub picks the same set.
+  const jobs=['Technician','Dispatcher','Accountant','Director'];
+  const tools=[['Job sheets',15],['Stock',11],['Schedule',11],['Calls',10],['Invoices',12],['Contracts',12],['Email',12],['Rules',12]];
+  const cardX=p(C,758), cardY=p(218,305), tileW=p(169,363), tileH=p(47,72);
+  layer(10,13,lines(C,p(57,80),'Same agent. Different tools.',p(27,62),'display',610)+
+    label(C,p(94,126),'ACCESS BY JOB TITLE','accent',p(11,15)));
+  const jobX=i=>p(48+91*i,155+293*i),jobY=p(142,185);
+  jobs.forEach((name,i)=>{
+    layer(10,13,text(jobX(i),jobY,name,p(15,30),'muted',550));
+    layer(10+i,10+i,rect(-p(45,134),-p(23,40),p(90,268),p(35,60),orange,30)+text(0,0,name,p(15,30),'dark',640),()=>move(jobX(i),jobY));
+  });
+  tools.forEach(([tool,mask],i)=>{
+    const x=cardX+(i%2-.5)*(tileW+p(10,20)),y=cardY+Math.floor(i/2)*(tileH+p(6,11));
+    const half=tileW/2,unit=p(.41,.63);
+    const chip=on=>rect(-half,-tileH/2,tileW,tileH,on?ivory:'#191716',p(8,13),on?'none':'#4e4640')+
+      icon(on?'check':'lock',-half+p(22,38),0,on?unit*1.84:unit,on?'#ad4400':'#a49d96')+
+      text(-half+p(44,75),p(6,10),tool,p(18,30),on?'left dark':'left muted',570);
+    const off=layer(10,13,chip(false),()=>move(x,y));
+    const on=layer(10,13,chip(true));
+    paints.push(t=>{
+      if(t<9.32||t>13.68)return;
+      const time=Math.min(3,Math.max(0,t-10+.11-(i%4)*.055));
+      const floor=Math.floor(time),v=phase(time-floor,.24,.79);
+      const f=mix((mask>>floor)&1,(mask>>Math.min(3,floor+1))&1,v);
+      off.style.opacity*=1-f;on.style.opacity*=f;
+      on.style.transform=move(x,y+12*(1-f),1-.13*(1-f)+.06*Math.sin(f*Math.PI));
+    });
+  });
   // A missing exclusion is a question, not an invitation to invent policy.
-  title(7,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
-  title(8,p('A human sets|the rule.','A human sets the rule.'));
-  const gateX=p(252,533),gateY=p(491,480);
-  layer(7,8,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
-    ()=>move(gateX,gateY,p(.69,1)));
-  layer(7,8,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
-    t=>move(gateX,gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,7.35,7.96)}deg)`);
+  title(14,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
+  title(15,p('The director|decides.','The director decides.'));
+  const gateX=t=>p(252,533)+W*.55*(1-phase(t,13.28,13.96)-phase(t,15.18,15.77)),gateY=p(491,480);
+  layer(13.83,15.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
+    t=>move(gateX(t),gateY,p(.69,1)));
+  layer(13.83,15.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
+    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,14.58,14.98)}deg)`);
   const qx=p(C,856),qy=p(180,198);
-  layer(7,8,label(qx,qy,'LY25-4997   /   €289.20')+
-    text(qx,qy+p(42,66),'“problème d’utilisation”',p(29,43),'display',590)+
-    text(qx,qy+p(69,106),'“usage issue”',p(17,24),'muted',460));
-  sub(7,'The contract doesn’t say. Churro asks.',p(555,590));
+  layer(14,15,label(qx,qy,'LY25-4997   /   €289.20')+
+    text(qx,qy+p(42,66),'“Usage issue”',p(29,43),'display',590)+
+    text(qx,qy+p(69,106),'Translated from the source',p(17,24),'muted',460));
+  sub(14,'The contract doesn’t say. Churro asks.',p(555,590));
   const decision=(wide,words,checked)=>rect(-wide/2,-26,wide,52,checked?orange:ivory,26)+
     (checked?icon('check',-wide/2+28,0,.9,black):'')+text(checked?11:0,8,words,22,'dark',640);
-  layer(8,8,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
-  sub(8,'Saved as a company rule.',p(555,590));
+  layer(14.83,15,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
+  sub(15,'Next: save as a standing rule.',p(555,590));
 
-  // Only an approved template gets the invoice reference back. Its field
-  // comes from fill() above, not from generated free text.
-  const [greeting,field,stop]=example.reply;
-  title(9,p('Ready for|review.','Ready for review.'));
-  title(10,p('A human|approves.','A human approves.'));
+  // Replayed from interpret/preview/apply/undo on the default brain.
+  // Undo is a new revision, never a silent return to version one.
+  function typeRule(n,role,copy){
+    const lineSize=p(21,34), w=p(350,758), h=p(117,152),x=p(C,415), y=p(197,232);
+    const parts=copy.split('|');
+    const node=layer(n,n,rect(-w/2,-h/2,w,h,ivory,15)+
+      label(-w*.44,p(-29,-40),role,'left rust')+
+      lines(-w*.44,p(4,7),copy,lineSize,'dark left',560),()=>move(x,y));
+    const words=Array.from(node.querySelectorAll('text')).slice(1);
+    let prior;
+    paints.push(t=>{
+      if(t<n-.7||t>n+.7)return;
+      let left=Math.round(phase(t,n-.56,n-.04)*(copy.length-1));
+      if(left===prior)return;
+      prior=left;
+      words.forEach((el,j)=>{
+        const line=parts[j];
+        el.textContent=line.slice(0,Math.max(0,left))+(left>=0&&left<line.length?'▌':'');
+        left-=line.length;
+      });
+    });
+  }
+  title(16,p('Write a rule|in plain words.','Write a rule in plain words.'));
+  typeRule(16,'DIRECTOR   /   COMPANY BRAIN','Send Lyon disputes|to Paris accounting');
+  const owners=['Lyon','Paris'];
+  const branchX=i=>p(82+206*i,201+i*420);
+  const branchY=p(366,447);
+  title(17,p('Approved.','Approved.'));
+  title(18,p('Undo.','Undo.'));
+  layer(16,18,owners.map((o,i)=>rect(branchX(i)-p(76,160),branchY-p(65,82),p(152,320),p(121,162),'#171411',14,'#62442f')+
+    text(branchX(i),branchY-p(35,39),o,p(20,29),'muted',520)).join(''));
+  const transfer=t=>phase(t,16.16,16.95)-phase(t,17.16,17.95);
+  // The points form a current, not one point per record. Counts conserve 328.
+  const stream=layer(16,18,repeat(52,i=>rect(0,0,5+i%4,5+i%4,i%3?orange:'#ffd38c',1)));
+  const balances=[0,1].map(i=>layer(16,18,text(branchX(i),branchY+p(34,52),i?'0':'328',p(58,91),'number',610)).firstChild);
+  paints.push(t=>{
+    if(t<15.3||t>18.7)return;
+    const f=transfer(t), count=Math.round(f*328);
+    balances[0].textContent=328-count;balances[1].textContent=count;
+    Array.from(stream.children).forEach((el,i)=>{
+      const u=clamp(f*2-i/52),arc=Math.sin(Math.PI*u);
+      el.style.opacity=arc;
+      el.style.transform=move(mix(branchX(0),branchX(1),u),branchY-arc*(p(33,53)+(i*17%53)));
+    });
+  });
+  layer(17,18,label(p(C,408),p(155,172),'LYON DISPUTES   /   ACCOUNTING')+
+    path(p('M68 214H302','M177 251H639'),2)+
+    ['v1 · Lyon','v2 · Paris','v3 · Undo'].map((name,i)=>{
+      const x=p(68+i*117,177+231*i),y=p(214,251);
+      return rect(x-7,y-7,14,14,orange)+text(x,y+p(36,54),name,p(16,26),'',570);
+    }).join(''));
+  layer(17,18,rect(-13,-13,26,26,'none',3,ivory),t=>move(p(185,408)+p(117,231)*phase(t,17.12,17.96),p(214,251)));
+  title(19,p('A request|that stops here.','A request that stops here.'));
+  typeRule(19,'TECHNICIAN   /   REQUEST','Let the agent email|customers their full IBAN');
+  layer(19,19,rect(-1,-5,4,p(101,130),'#ff8553')+
+    text(18,p(10,21),'No rule changed.',p(22,35),'left accent',610)+
+    lines(18,p(46,69),'“Which single rule should change,|and to what value?”',p(17,27),'left',460),t=>{
+      const k=phase(t,18.69,19);
+      return move(p(15,64)+Math.sin(k*18)*9*(1-k),p(312,381));
+    });
+  title(20,p('A safer draft.','A safer draft.'));
+  const ax=p(C,412),ay=p(262,310);
+  layer(20,20,rect(-p(174,331),-p(127,148),p(348,662),p(254,296),'#1c1916',18,'#775038')+
+    label(0,p(-83,-93),'NEXT   /   PROPOSED CHECK')+
+    text(0,p(-37,-31),'Use a masked IBAN',p(24,38),'display',520)+
+    text(0,p(17,39),'[IBAN]',p(34,49),'code accent',650)+
+    '<g transform="translate(0 '+p(77,96)+') scale('+p(.8,1)+')">'+decision(244,'Check passed',true)+'</g>',()=>move(ax,ay));
+  title(21,p('Change the model.|Keep the limits.','Change the model. Keep the limits.'),p(35,60));
+  ['DeepSeek','Gemini','Mistral'].forEach((model,i)=>{
+    const w=p(335,679),h=p(73,106);
+    layer(21,21,rect(-w/2,-h/2+5,w,h,i?'#241811':'#ab3c07',13)+
+      rect(-w/2,-h/2,w,h,i?'#1d1915':orange,13,i?'#674027':'none')+
+      text(-w*.44,p(8,13),model,p(23,40),i?'left':'left dark',600)+
+      text(w*.44,p(6,10),i?'By key':'Recorded run',p(15,24),i?'right muted':'right dark'),
+      t=>move(p(C,424),p(182,207)+i*p(86,123)+50*(1-phase(t,20.34+i*.11,20.78+i*.1))));
+  });
+  sub(21,'Gemini and Mistral not tested live.',p(430,586),p(16,24));
+
+  // This customer’s contact is a department. Restore the actual customer name.
+  title(22,p('Ready for|review.','Ready for review.'));
+  title(23,p('A human|approves.','A human approves.'));
   const dx=p(C,376),dy=p(263,326),dw=p(352,680),dh=p(240,342);
-  layer(9,10,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
+  const px=p(209,686),py=p(264,298),pw=p(225,305),ph=p(340,364);
+  const replyPos=t=>{
+    const f=phase(t,23.14,23.71);
+    const arc=p(44,125)*Math.sin(f*Math.PI);
+    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,23.14,23.48));
+  };
+  layer(22,23.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
     icon('envelope',p(-142,-287),p(-90,-124),p(.45,.69),'#a93b08')+
     label(p(-116,-247),p(-85,-118),'BRÉVANE   /   REPLY','left sub')+
     rect(-dw*.44,p(-68,-91),dw*.88,1,'#d6d1ca')+
-    lines(0,p(-38,-34),greeting.text.trim().replace(' la facture',p('|la facture',' la facture')),p(21,32),'dark',570),
-    t=>move(dx,dy,1-phase(t,10.21,10.85)*.64));
-  shutters(9,dx,dy+p(17,20),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
-  const buttonY=dy+p(77,107);
-  layer(9,9,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
-    t=>move(dx,buttonY,p(.83,1)*(1-.06*phase(t,9.1,9.27))));
-  layer(9.58,10,decision(226,'Approved',true),()=>move(dx,buttonY,p(.83,1)));
-  layer(9,9.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,9,9.27)*24,buttonY+16-phase(t,9,9.27)*15,p(.74,1)));
-  sub(9,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
-  sub(10,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
+    lines(0,p(0,7),'We’re correcting both invoices|and pausing reminders.',p(19,32),'dark',570),
+    replyPos);
+  shutters(22,t=>replyPos(t)+move(0,p(-34,-42)),dw*.87,p(17,30),example.masked,example.sender,true);
+  const buttonY=p(77,107);
+  layer(22,22,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
+    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,22.1,22.27))));
+  layer(22.75,23,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
+  layer(22,22.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,22,22.27)*24,dy+buttonY+16-phase(t,22,22.27)*15,p(.74,1)));
+  sub(22,p('Correct €405.66 in unpaid invoices.|Review €515.30 for refund.','Correct €405.66 in unpaid invoices. Review €515.30 for refund.'));
+  sub(23,'Approval logged. Name restored.');
 
-  title(11,'The phone rings.');
-  const px=p(209,686),py=p(264,310),pw=p(225,305),ph=p(340,386);
+  title(24,'On your phone.');
   const ring=t=>{
-    const f=phase(t,10.33,11);
+    const f=phase(t,23.33,24);
     return move(px,py+45*(1-f),.6+.4*f)+` rotate(${Math.sin(f*23)*7*(1-f)}deg)`;
   };
-  layer(11,11,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
+  layer(24,24,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
     rect(-pw/2+6,-ph/2+6,pw-12,ph-12,'#24211e',31,'#413d36')+
     rect(-39,-ph/2+14,78,17,'#080807',10)+rect(-44,ph/2-19,88,4,'#acaaa5',2)+
-    icon('envelope',0,p(-99,-113),p(.74,.91),orange)+
-    label(0,p(-54,-63),'BRÉVANE','accent')+
+    icon('envelope',0,p(-99,-106),p(.74,.91),orange)+
+    label(0,p(-54,-61),'BRÉVANE','accent')+
     rect(-pw*.446,p(-32,-35),pw*.892,p(139,159),ivory,18)+
-    lines(0,p(-1,3),greeting.text.trim().replace(', ',',|').replace(' la facture','|la facture')+'|'+field.text+stop.text,p(18,23),'dark',570),ring);
+    lines(0,p(-2,3),'Pâtisserie du|Quartier Bis 4',p(17,22),'rust',640)+
+    lines(0,p(49,64),'We’re correcting|both invoices.',p(18,23),'dark',570),ring);
   for(const side of [-1,1])for(let k=0;k<3;k++){
     const r=p(14,28)+k*p(9,17);
-    layer(10.84+k*.13,11.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
-      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,10.55,11)*.28));
+    layer(23.84+k*.13,24.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
+      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,23.55,24)*.28));
   }
-  sub(11,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(471,531),p(17,23));
+  sub(24,'Demo receipt · No customer email sent',p(492,555),p(16,23));
+  title(25,p('It finds the truth,|whoever it favours.','It finds the truth, whoever it favours.'),p(35,62));
+  layer(25,25,repeat(28,i=>rect(0,0,5+i%7,5+i%7,i%2?orange:'#ffbb6b')),
+    ()=>'', 'back');
+  const sparks=$('back').lastElementChild;
+  paints.push(t=>{
+    if(t<24.25)return;
+    const f=phase(t,24.25,25);
+    Array.from(sparks.children).forEach((e,i)=>{
+      const a=i*2.4, d=f*(.65+.35*(i%4)/3);
+      e.style.transform=move(C+Math.cos(a)*W*.43*d,p(288,274)+Math.sin(a)*p(148,151)*d);
+      e.style.opacity=.8-(i%4)*.15;
+    });
+  });
+
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 let unit, frame, destination, position=0, current=-1;
@@ -656,39 +992,43 @@ function paint(){
   const raw=clamp(scrollY/(last*unit))*last;
   position=reduced.matches?Math.round(raw):raw;
   for(const draw of paints) draw(position);
-  const chapter=chapters.findLastIndex(([start])=>start<=position+.001);
-  const [start]=chapters[chapter], end=chapters[chapter+1]?.[0]??last;
-  $("progress").style.transform=`scaleX(${(chapter+clamp((position-start)/(end-start)))/chapters.length})`;
+  stops.forEach((button,j)=>{
+    button.firstElementChild.style.transform=`scaleX(${position===last?1:clamp(position-j)})`;
+  });
   const beat=Math.round(position);
   $("open").hidden=$("offer").hidden=position<last-.08;
+  $("hint").hidden=!$("offer").hidden;
   if(current===beat) return;
   current=beat;
-  const active=chapters.findLastIndex(([start])=>start<=beat);
+  const actIndex=actStarts.findLastIndex(n=>beat>=n);
+  $('act').textContent='0'+(actIndex+1)+'   /   '+acts[actIndex];
+  Array.from($('chapter').children).forEach((el,i)=>el.classList.toggle('now',i===actIndex));
+  $('caption').textContent=captions[beat];
   stops.forEach((button,j)=>{
-    button.classList.toggle("done",j<active);
-    if(j===active) button.setAttribute("aria-current","step");
+    if(j===beat) button.setAttribute("aria-current","step");
     else button.removeAttribute("aria-current");
   });
-  nav.scrollLeft=stops[active].offsetLeft-nav.clientWidth/2;
-  $("count").textContent=`${String(active+1).padStart(2,"0")} / 12`;
-  $("hint").textContent=beat===0?"Scroll or use arrows":beat===last?"Home to replay":"";
+  nav.scrollLeft=stops[beat].offsetLeft-nav.clientWidth/2;
+  $("count").textContent=`${String(beat+1).padStart(2,"0")} / ${chapters.length}`;
+  $("hint").textContent=beat===0?"Scroll or use arrows":chapters[beat];
   $("prev").disabled=beat===0;
   $("next").disabled=beat===last;
-  $("speech").textContent=chapters[active][1]+". "+Array.from(document.querySelectorAll("#front>g,#back>g"))
-    .filter(n=>Number(n.style.opacity)>.45).flatMap(n=>Array.from(n.querySelectorAll("text"),el=>el.textContent)).join(". ");
+  $("speech").textContent=[captions[beat],...descriptions[beat]].join(". ");
 }
 function interrupt(){
+  if(playing)setPlayback(false);
   cancelAnimationFrame(frame);
   destination=undefined;
 }
 function go(beat){
   interrupt();
   const from=position, to=Math.max(0,Math.min(last,beat)), then=performance.now();
-  const ms=reduced.matches?0:Math.abs(from-to)>1.1?0:Math.max(from,to)===1||Math.max(from,to)===10?1900:1100;
+  const scrambles=[1,16,19,23].includes(Math.ceil(Math.max(from,to)));
+  const ms=reduced.matches||Math.abs(from-to)>1.1?0:scrambles?2000:1100;
   destination=to;
   function glide(now){
     const f=ms?clamp((now-then)/ms):1;
-    window.scrollTo(0,mix(from,to,ease(f))*unit);
+    window.scrollTo(0,mix(from,to,mix(f,ease(f),.35))*unit);
     if(f<1) frame=requestAnimationFrame(glide);
     else destination=undefined;
   }
@@ -709,6 +1049,31 @@ function resize(){
   current=-1;
   paint();
 }
+function setPlayback(on){
+  playing=on;
+  $('play').setAttribute('aria-pressed',String(on));
+  $('play').setAttribute('aria-label',on?'Pause walkthrough':'Play walkthrough');
+  $('play').title=on?'Pause':'Play · 90 seconds';
+}
+function autoplay(start){
+  interrupt();
+  setPlayback(true);
+  const stepMs=90000/chapters.length;
+  const from=start>=last?0:start;
+  const origin=performance.now();
+  function roll(now){
+    if(!playing)return;
+    const clock=from+(now-origin)/stepMs;
+    const beat=Math.floor(clock), f=clock-beat;
+    const travel=reduced.matches?0:phase(f,.42,.99);
+    scrollTo(0,Math.min(last,beat+travel)*unit);
+    if(clock<chapters.length)frame=requestAnimationFrame(roll);
+    else setPlayback(false);
+  }
+  frame=requestAnimationFrame(roll);
+}
+$('play').onclick=()=>playing?interrupt():autoplay(Math.round(position));
+$('replay').onclick=()=>autoplay(actStarts.findLast(n=>current>=n));
 $("offer").onclick=()=>document.querySelector("dialog").showModal();
 $("prev").onclick=()=>step(-1);
 $("next").onclick=()=>step(1);
@@ -720,12 +1085,16 @@ addEventListener("keydown",e=>{
   e.preventDefault();
   if(dir) step(dir); else go(e.key==="Home"?0:last);
 });
-for(const event of ["touchstart","wheel","pointerdown"]) addEventListener(event,interrupt,{passive:true});
+for(const event of ["touchstart","wheel","pointerdown"]) addEventListener(event,e=>{
+  if(!e.target.closest('#play')) interrupt();
+},{passive:true});
 addEventListener("scroll",paint,{passive:true});
 addEventListener("resize",resize);
 reduced.addEventListener("change",resize);
 history.scrollRestoration="manual";
 resize();
+document.fonts.ready.then(()=>{if(!playing&&destination===undefined)resize()});
+if(new URLSearchParams(location.search).has("autoplay")) autoplay(0);
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 

@@ -1,23 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
-import {
-  useScroll,
-  motion,
-  useTransform,
-  useReducedMotion,
-  useSpring,
-} from "motion/react";
+import { useScroll, motion, useTransform, useSpring } from "motion/react";
 import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import { Horse } from "@/components/brand/Horse";
-import { LanguageSwitch, useLang, Wordmark } from "@/components/ui";
-import { Scene } from "./Scene";
+import { Wordmark } from "@/components/ui";
+import { Scene, useStillMode } from "./Scene";
 import { dispute } from "./dispute";
 
 export function Hero() {
-  const { t } = useLang();
   const [paused, setPaused] = useState(false);
-  const reduced = useReducedMotion();
+  const reduced = useStillMode();
   const [stride, setStride] = useState<"run" | "brake" | "look" | "rest">(
     "run",
   );
@@ -80,34 +73,31 @@ export function Hero() {
           <Link className="foyer-logo" href="/">
             <Wordmark light />
           </Link>
-          <nav aria-label={t("Découvrir", "Explore")}>
-            <a href="/walkthrough.html">{t("Visite guidée", "Walkthrough")}</a>
-            <a href="#cases">{t("Les dossiers", "Cases")}</a>
-            <a href="#agents">{t("Les agents", "Agents")}</a>
-            <Link href="/brain">{t("Les règles", "Company brain")}</Link>
+          <nav aria-label="Explore">
+            <a href="/walkthrough.html">Walkthrough</a>
+            <a href="#cases">Cases</a>
+            <a href="#agents">Agents</a>
+            <Link href="/brain">Company brain</Link>
           </nav>
           <div className="foyer-utilities">
             <Link href="/queue">
-              {t("File", "Queue")} <ArrowUpRight size={16} />
+              Queue <ArrowUpRight size={16} />
             </Link>
-            <LanguageSwitch />
           </div>
         </header>
         <div className="foyer-stage foyer-width">
           <motion.div className="foyer-copy" style={{ y: lift }}>
             <h1>
-              {t("L’IA prépare.", "AI drafts.")}
+              AI drafts.
               <br />
-              {t("Vous décidez.", "You decide.")}
+              You decide.
             </h1>
             <p>
-              {t(
-                "Un client conteste une facture. Churro en retrouve quatre à vérifier dans votre CRM.",
-                "A customer disputes one invoice. Churro finds four to check in your CRM.",
-              )}
+              Churro finds contradictions between your two branches. One
+              disputed invoice leads to four.
             </p>
             <Link className="foyer-action" href={`/case/${dispute.id}`}>
-              {t("Ouvrir l’enquête", "Open the investigation")}
+              Open the investigation
               <ArrowUpRight size={21} />
             </Link>
           </motion.div>
@@ -115,11 +105,8 @@ export function Hero() {
             className="foyer-stallion"
             ref={horse}
             style={{ y: travel }}
-            aria-disabled={paused}
-            aria-label={t(
-              "Rejouer le galop de Churro",
-              "Replay Churro’s gallop",
-            )}
+            disabled={!moving}
+            aria-label="Replay Churro’s gallop"
             onAnimationEnd={(e) => {
               if (e.animationName === "gallop-in") setStride("brake");
               if (e.animationName === "brake") setStride("look");
@@ -146,16 +133,12 @@ export function Hero() {
         <div className="foyer-bottom foyer-width">
           <a href="#proof">
             <ArrowDown size={18} />
-            {t("Voir les preuves", "See the evidence")}
+            See the evidence
           </a>
 
           <button
             onClick={() => setPaused((p) => !p)}
-            aria-label={
-              paused
-                ? t("Relancer les animations", "Play animation")
-                : t("Mettre en pause", "Pause animation")
-            }
+            aria-label={paused ? "Play animation" : "Pause animation"}
           >
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </button>

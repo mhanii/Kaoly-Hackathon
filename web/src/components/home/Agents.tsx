@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useInView } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useLang, Wordmark } from "@/components/ui";
+import { Wordmark } from "@/components/ui";
 import { useGraphics } from "./Scene";
 import type { GalleryControls } from "./FlexCarousel";
 import dispatch from "./dispatch.webp";
@@ -18,62 +18,43 @@ import brain from "./brain.webp";
 
 const FlexCarousel = dynamic(() => import("./FlexCarousel"), { ssr: false });
 export function Agents() {
-  const { t } = useLang();
   const router = useRouter();
   const items = [
     {
       id: "dispatch",
       src: dispatch.src,
-      title: t("Contrôle planning", "Dispatch guard"),
-      detail: t(
-        "Vérifie les retours avant le départ.",
-        "Checks repeat visits before dispatch.",
-      ),
+      title: "Dispatch guard",
+      detail: "Checks repeat visits before dispatch.",
     },
     {
       id: "quotes",
       src: quotes.src,
-      title: t("Préparation des devis", "Quote drafter"),
-      detail: t(
-        "Prépare le devis. Le commercial fixe le prix.",
-        "Drafts a quote. Sales sets the price.",
-      ),
+      title: "Quote drafter",
+      detail: "Drafts a quote. Sales sets the price.",
     },
     {
       id: "billing",
       src: billing.src,
-      title: t("Contrôle facturation", "Billing guard"),
-      detail: t(
-        "Compare la facture au contrat.",
-        "Checks invoices against contracts.",
-      ),
+      title: "Billing guard",
+      detail: "Checks invoices against contracts.",
     },
     {
       id: "renewals",
       src: renewals.src,
-      title: t("Suivi des contrats", "Renewal agent"),
-      detail: t(
-        "Prépare une lettre avant l’échéance estimée.",
-        "Drafts a letter before estimated expiry.",
-      ),
+      title: "Renewal agent",
+      detail: "Drafts a letter before estimated expiry.",
     },
     {
       id: "reminders",
       src: reminders.src,
-      title: t("Relances clients", "Reminder agent"),
-      detail: t(
-        "Prépare une relance pour les impayés.",
-        "Drafts reminders for unpaid invoices.",
-      ),
+      title: "Reminder agent",
+      detail: "Drafts reminders for unpaid invoices.",
     },
     {
       id: "brain",
       src: brain.src,
-      title: t("Gardien des règles", "Brain keeper"),
-      detail: t(
-        "Teste une nouvelle règle sur vos dossiers.",
-        "Tests a proposed rule on your cases.",
-      ),
+      title: "Brain keeper",
+      detail: "Tests a proposed rule on your cases.",
     },
   ];
   const [active, setActive] = useState(0);
@@ -97,18 +78,12 @@ export function Agents() {
   return (
     <section className="foyer-agents" id="agents">
       <div className="foyer-width agent-top">
-        <h2>{t("L’équipe de Churro.", "Churro’s team.")}</h2>
+        <h2>Churro’s team.</h2>
         <div className="agent-arrows">
-          <button
-            aria-label={t("Agent précédent", "Previous agent")}
-            onClick={() => step(-1)}
-          >
+          <button aria-label="Previous agent" onClick={() => step(-1)}>
             <ArrowLeft />
           </button>
-          <button
-            aria-label={t("Agent suivant", "Next agent")}
-            onClick={() => step(1)}
-          >
+          <button aria-label="Next agent" onClick={() => step(1)}>
             <ArrowRight />
           </button>
         </div>
@@ -172,15 +147,13 @@ export function Agents() {
           <Wordmark light />
         </a>
         <a href="/walkthrough.html">
-          {t("Visite guidée", "Walkthrough")} <ArrowUpRight size={17} />
+          Walkthrough <ArrowUpRight size={17} />
         </a>
         <Link href="/brain">
-          {t("Modifier une règle", "Change a company rule")}{" "}
-          <ArrowUpRight size={17} />
+          Change a company rule <ArrowUpRight size={17} />
         </Link>
         <Link href="/queue">
-          {t("Ouvrir la file en direct", "Open the live queue")}{" "}
-          <ArrowUpRight size={17} />
+          Open the live queue <ArrowUpRight size={17} />
         </Link>
       </footer>
     </section>

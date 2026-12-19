@@ -4,7 +4,7 @@
 //   NEVER falls back to deterministic code or labels deterministic code as AI.
 // - Without any key: runs the explicit "fixed checklist, no AI" baseline.
 import { z } from "zod";
-import { mask, newRun, privacyReady, unmask } from "../privacy/index.ts";
+import { exchanges, knownLoaded, mask, newRun, privacyReady, unmask } from "../privacy/index.ts";
 import { defaults, type Settings } from "../settings.ts";
 import { CASE_BY_ID, DATA, EMAIL_BY_ID, INVOICE_BY_ID, linkedClientRefs, PLAN_BY_ID } from "./data.ts";
 import { runChecker } from "./checker.ts";
@@ -81,9 +81,11 @@ Your mission:
    - Every claim MUST quote exact rowIds actually returned by your tools (ungrounded claims are dropped by Gate).
    - Propose typed actions (block_invoice, draft_invoice, cancel_visit, customer_message, order_part, warranty_claim) referencing returned rowIds. Gate computes exact prices and signs them.
    - Do not draft text or set template. Propose customer_message if a reply is needed. Every action row must support a claim.
+   - If humanMemory already resolves a question, follow that decision for this case; do not ask it again.
    - Use exact verdicts when applicable: overcharged_multi, overcharged, customer_wrong_undercharged, customer_partially_wrong, already_done_unbilled, already_done_billed, already_done_double_booked, ok_keep_visit, ok_invoice, ask_human.`;
 
 export type InvestigateHooks = {
+  onMasked?: (ev:{seen:string;masked:number})=>void;
   onStart?: (ev: InvestigateStartEvent) => void;
   onStep?: (ev: InvestigateStepEvent) => void;
   onVerdict?: (ev: AgentVerdictEvent) => void;
@@ -278,7 +280,8 @@ export async function runInvestigation(
 
   // 1. AI path (DeepSeek / Gemini / Mistral / FAKE_MODEL=1): NEVER delegates conclusions to deterministic code!
   if (cfg) {
-    if (!privacyReady()) {
+    const sender = CASE_BY_ID.get(req.caseId)?.clientName;
+    if (!privacyReady() || (cfg.provider !== "fake" && (!knownLoaded() || (sender && mask(promptPayload,run).text.includes(sender))))) {
       throw new Error("Privacy names list missing: model call refused.");
     }
     hooks.onStart?.({
@@ -320,6 +323,9 @@ export async function runInvestigation(
     }), { prompt: 0, completion: 0, total: 0 });
     const estimatedCostUsd = metrics.costUsd + (checked?.metrics.costUsd ?? 0);
     const maskedAll = inputMask.masked + agentRes.maskedCount + (checked?.maskedCount ?? 0);
+    for(const {seen} of exchanges(run).items) {
+      hooks.onMasked?.({seen,masked:seen.match(/\b(?:CLIENT|PERSON|EMAIL|PHONE|ADDRESS|IBAN|SIRET)_\d+\b/g)?.length??0});
+    }
     const privacySummary = {
       maskedCount: maskedAll,
       kinds: inputMask.kinds,

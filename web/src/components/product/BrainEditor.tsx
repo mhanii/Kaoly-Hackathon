@@ -18,6 +18,9 @@ import { recordBrain, useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
 import type { Brain, Setting, Preview, Guidance } from "@/lib/brain";
 import { Agent, useProduct, useRuleRefresh } from "./common";
+import Autonomy, { parseAutonomy, type Request } from "./Autonomy";
+import BrainCore from "./BrainCore";
+import "./BrainQueue.css";
 import "./brain.css";
 
 type Offer = { kind: "change"; token: string; preview: Preview };
@@ -36,24 +39,24 @@ const rules: Setting[] = [
 ];
 
 function useLabels() {
-  const { t, eur } = useProduct();
+  const { eur } = useProduct();
   const label = {
-    approvalLimit: t("Validation DAF", "CFO review"),
-    lyonDisputes: t("Litiges de Lyon", "Lyon disputes"),
-    reminderDays: t("Première relance", "First reminder"),
-    renewalDays: t("Renouvellement", "Renewal review"),
+    approvalLimit: "CFO review",
+    lyonDisputes: "Lyon disputes",
+    reminderDays: "First reminder",
+    renewalDays: "Renewal review",
   };
   function value(key: Setting, v: string | number) {
-    const days = v + t(" j", v === 1 ? " day" : " days");
+    const days = v + (v === 1 ? " day" : " days");
     switch (key) {
       case "approvalLimit":
-        return t("Au-dessus de ", "Above ") + eur(Number(v));
+        return "Above " + eur(Number(v));
       case "reminderDays":
-        return days + t(" de retard", " overdue");
+        return days + " overdue";
       case "renewalDays":
-        return days + t(" avant la fin", " before expiry");
+        return days + " before expiry";
       case "lyonDisputes":
-        return t("Comptabilité " + v, v + " accounting");
+        return v + " accounting";
     }
   }
   return { label, value };
@@ -61,13 +64,14 @@ function useLabels() {
 function Transfers({
   preview,
   applied,
+  reversed,
 }: {
   preview: Preview;
   applied: boolean;
+  reversed: boolean;
 }) {
-  const { t, owner, eur, date } = useProduct();
-  const { label, value } = useLabels();
-  const changesOwner = preview.change.key === "lyonDisputes";
+  const { owner, eur, date } = useProduct();
+  const { label } = useLabels();
   const [expanded, setExpanded] = useState<string | null>(null);
   const routes = new Map<string, Preview["affected"]>();
   for (const row of preview.affected) {
@@ -75,18 +79,13 @@ function Transfers({
     if (!routes.has(key)) routes.set(key, []);
     routes.get(key)!.push(row);
   }
-  if (!routes.size)
-    return (
-      <p className="p-empty">
-        {t("Aucun dossier ne change de file.", "No cases change queues.")}
-      </p>
-    );
+  if (!routes.size) return <p className="p-empty">No cases change queues.</p>;
   return (
     <div className="b-routes">
       {[...routes].map(([key, rows]) => {
         const { from, to } = rows[0];
         const n = rows.length;
-        const cols = Math.min(42, Math.ceil(Math.sqrt(n * 4)));
+        const cols = Math.min(24, Math.ceil(Math.sqrt(n * 2)));
         const height = Math.ceil(n / cols);
         const visible = routes.size === 1 ? 2 : 1;
         const open = expanded === key;
@@ -98,22 +97,24 @@ function Transfers({
         return (
           <div key={key} className="b-route">
             <span className="b-flow">
-              {changesOwner ? (
-                <del>{value("lyonDisputes", preview.before.lyonDisputes)}</del>
-              ) : (
-                <strong>{owner(from)}</strong>
-              )}
-              <svg viewBox="0 0 300 90" aria-hidden="true">
+              <strong>{owner(from)}</strong>
+              <svg viewBox="0 0 300 100" aria-hidden="true">
                 <path
-                  d="M0 45H290M280 35l10 10-10 10"
+                  d={
+                    reversed
+                      ? "M300 50H10M20 40L10 50l10 10"
+                      : "M0 50H290M280 40l10 10-10 10"
+                  }
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
                 />
+                <path className="b-door" d="M150 1V49" />
+                <path className="b-door" d="M150 99V51" />
                 {rows.map((row, i) => {
-                  const step = Math.min(22, 82 / height, 192 / cols);
-                  const x = 128 + ((i % cols) - cols / 2) * step;
-                  const y = 45 + (Math.floor(i / cols) - height / 2) * step;
+                  const step = Math.min(16, 82 / height, 110 / cols);
+                  const x = 77 + ((i % cols) - cols / 2) * step;
+                  const y = 50 + (Math.floor(i / cols) - height / 2) * step;
                   return (
                     <rect
                       key={row.id}
@@ -124,23 +125,20 @@ function Transfers({
                       style={{
                         animationDelay:
                           Math.round(
-                            (340 * (i % cols)) / cols + (80 * (i % 3)) / 3,
+                            (440 * (reversed ? i % cols : cols - (i % cols))) /
+                              cols +
+                              (80 * (i % 3)) / 3,
                           ) + "ms",
                       }}
                     />
                   );
                 })}
               </svg>
-              <strong>
-                {changesOwner
-                  ? value("lyonDisputes", preview.after.lyonDisputes)
-                  : owner(to)}
-              </strong>
+              <strong>{owner(to)}</strong>
             </span>
             <div className="b-label">
               <span className="b-count">
-                {changesOwner && label.lyonDisputes + " · "}
-                {n} {n === 1 ? t("dossier", "case") : t("dossiers", "cases")}
+                {label[preview.change.key]} · {n} {n === 1 ? "case" : "cases"}
               </span>
               {n > visible && (
                 <button
@@ -149,9 +147,7 @@ function Transfers({
                   aria-controls={listId}
                   onClick={() => setExpanded(open ? null : key)}
                 >
-                  {open
-                    ? t("Réduire", "Show less")
-                    : t("Tout voir", "View all")}
+                  {open ? "Show less" : "View all"}
                   <ChevronDown size={15} />
                 </button>
               )}
@@ -199,16 +195,22 @@ function Transfers({
   );
 }
 export default function BrainEditor({ state }: { state: Brain }) {
-  useSession();
+  const { journal } = useSession();
+  const coverage = journal.findLast((e) => e.ruleId === "B-coverage");
   useRuleRefresh();
-  const { t, lang, date, time, owner, router } = useProduct();
+  const { date, time, owner, router } = useProduct();
   const { label, value } = useLabels();
+  const [autonomy, setAutonomy] = useState<Request>();
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [question, setQuestion] = useState<Guidance | null>(null);
   const [pending, setPending] = useState<Action["action"] | null>(null);
   const [error, setError] = useState("");
+  const [restored, setRestored] = useState<{
+    at: string;
+    preview: Preview;
+  } | null>(null);
   const [saved, setSaved] = useState<{
     at: string;
     preview: Preview;
@@ -226,31 +228,24 @@ export default function BrainEditor({ state }: { state: Brain }) {
     history,
   } = revision?.base === state ? revision.result : state;
   const applied = saved !== null && saved.at === history[0]?.at;
-  const preview = applied ? saved.preview : offer?.preview;
+  const reversed = restored !== null && restored.at === history[0]?.at;
+  const preview = applied
+    ? saved.preview
+    : reversed
+      ? restored.preview
+      : offer?.preview;
   const stale = offer && offer.preview.version !== version;
   const city = s.lyonDisputes === "Paris" ? "Lyon" : "Paris";
   const limit = s.approvalLimit === 4000 ? 3000 : 4000;
   const examples = {
-    lyonDisputes: t(
-      "Confier les litiges de Lyon à la comptabilité de " + city + ".",
-      "Send Lyon disputes to " + city + " accounting.",
-    ),
-    approvalLimit: t(
-      "Les factures de plus de " + limit + " euros passent au DAF.",
-      "Invoices above €" + limit + " go to the CFO.",
-    ),
-    reminderDays: t(
-      "Relancer après " + (s.reminderDays === 30 ? 7 : 30) + " jours.",
+    lyonDisputes: "Send Lyon disputes to " + city + " accounting.",
+    approvalLimit: "Invoices above €" + limit + " go to the CFO.",
+    reminderDays:
       "Review reminders after " + (s.reminderDays === 30 ? 7 : 30) + " days.",
-    ),
-    renewalDays: t(
-      "Prévoir les renouvellements " +
-        (s.renewalDays === 90 ? 60 : 90) +
-        " jours avant la fin.",
+    renewalDays:
       "Review renewals " +
-        (s.renewalDays === 90 ? 60 : 90) +
-        " days before expiry.",
-    ),
+      (s.renewalDays === 90 ? 60 : 90) +
+      " days before expiry.",
   };
   function edit(input: string) {
     setText(input);
@@ -258,14 +253,25 @@ export default function BrainEditor({ state }: { state: Brain }) {
     setQuestion(null);
     setError("");
     setSaved(null);
+    setRestored(null);
   }
   function fill(key: Setting) {
     edit(examples[key]);
-    field.current?.focus();
-    field.current?.scrollIntoView({ block: "nearest" });
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.scrollIntoView({ block: "nearest" });
+    });
   }
   async function submit(body: Action) {
     if (pending) return;
+    if (body.action === "interpret") {
+      const request = parseAutonomy(body.text);
+      if (request) {
+        setAutonomy(request);
+        edit("");
+        return;
+      }
+    }
     setPending(body.action);
     setError("");
     setQuestion(null);
@@ -278,12 +284,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
       if (res.status === 409) {
         setOffer(null);
         router.refresh();
-        setError(
-          t(
-            "Version modifiée ou aperçu expiré. Relancez l’aperçu.",
-            "Rule changed or preview expired. Preview it again.",
-          ),
-        );
+        setError("Rule changed or preview expired. Preview it again.");
         return;
       }
       if (!res.ok) throw Error();
@@ -296,6 +297,8 @@ export default function BrainEditor({ state }: { state: Brain }) {
       } else {
         setRevision({ base: state, result: data.state });
         edit("");
+        if (body.action === "undo" && applied && data.entry)
+          setRestored({ at: data.state.history[0].at, preview: saved.preview });
         if (body.action === "apply" && offer && data.entry)
           setSaved({
             preview: offer.preview,
@@ -304,17 +307,13 @@ export default function BrainEditor({ state }: { state: Brain }) {
           });
       }
     } catch {
-      setError(
-        t(
-          "Vérifiez la connexion puis réessayez.",
-          "Check your connection and try again.",
-        ),
-      );
+      setError("Check your connection and try again.");
     } finally {
       setPending(null);
     }
   }
   const key = preview?.change.key;
+  const count = preview?.affected.length ?? 0;
   const undo = history[0] && (
     <button
       className="p-link"
@@ -322,20 +321,60 @@ export default function BrainEditor({ state }: { state: Brain }) {
       onClick={() => submit({ action: "undo", version })}
     >
       <Undo2 size={16} />
-      {t("Annuler", "Undo")} v{version}
+      Undo v{version}
     </button>
   );
   return (
     <main className="product b-brain">
       <header className="p-between p-heading">
-        <h1>{t("Cerveau de l’entreprise", "Company brain")}</h1>
+        <div>
+          <h1>
+            {preview
+              ? `${count} ${count === 1 ? "case" : "cases"} ${reversed ? "restored" : applied ? "moved" : "affected"}`
+              : "Company brain"}
+          </h1>
+          <p>
+            {reversed
+              ? "The previous rule is back in effect."
+              : applied
+                ? "The new rule is active across the queue."
+                : preview
+                  ? "Preview only. No cases move until you approve the rule."
+                  : "Describe a rule change. See which cases would move before you approve."}
+          </p>
+        </div>
         <Agent id="brain" />
       </header>
+      {!preview && (
+        <div className="b-rules" role="group" aria-label={"Active rules"}>
+          <BrainCore
+            state={
+              pending
+                ? "thinking"
+                : question?.kind === "refused"
+                  ? "blocked"
+                  : text
+                    ? "listening"
+                    : "idle"
+            }
+          />
+          {rules.map((k) => (
+            <button key={k} disabled={!!pending} onClick={() => fill(k)}>
+              <span>
+                {label[k]} <PencilLine size={15} />
+              </span>
+              <strong>{value(k, s[k])}</strong>
+            </button>
+          ))}
+        </div>
+      )}
       <section
-        className="fil-card b-composer"
-        data-state={applied ? "applied" : preview ? "preview" : "edit"}
+        className="b-composer"
+        data-state={
+          reversed ? "undo" : applied ? "applied" : preview ? "preview" : "edit"
+        }
       >
-        {!applied && (
+        {!applied && !reversed && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -344,31 +383,17 @@ export default function BrainEditor({ state }: { state: Brain }) {
             }}
           >
             <div className="b-sentence">
-              <Horse
-                state={
-                  pending
-                    ? "thinking"
-                    : question?.kind === "refused"
-                      ? "blocked"
-                      : offer
-                        ? "found"
-                        : text
-                          ? "listening"
-                          : "idle"
-                }
-                size={80}
-              />
+              {offer && (
+                <Horse state={pending ? "thinking" : "found"} size={64} />
+              )}
               <textarea
                 ref={field}
-                rows={2}
+                rows={1}
                 maxLength={500}
                 required
                 disabled={!!pending}
-                aria-label={t("Modifier une règle", "Change a rule")}
-                placeholder={t(
-                  "Quelle règle souhaitez-vous modifier ?",
-                  "What rule would you change?",
-                )}
+                aria-label={"Change a rule"}
+                placeholder={"What rule would you change?"}
                 value={text}
                 onChange={(e) => edit(e.target.value)}
                 onKeyDown={(e) => {
@@ -391,8 +416,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
                     className="p-link"
                     onClick={() => fill("lyonDisputes")}
                   >
-                    {t("Essayer : ", "Try: ")}
-                    {examples.lyonDisputes}
+                    Try: {examples.lyonDisputes}
                     <ArrowUpRight size={16} />
                   </button>
                 ) : (
@@ -403,27 +427,29 @@ export default function BrainEditor({ state }: { state: Brain }) {
                     onClick={() => edit("")}
                   >
                     <X size={15} />
-                    {t("Effacer", "Clear")}
+                    Clear
                   </button>
                 )}
                 <Button type="submit" disabled={!text.trim() || !!pending}>
-                  {pending === "interpret"
-                    ? t("Vérification…", "Checking…")
-                    : t("Voir l’impact", "Preview impact")}
+                  {pending === "interpret" ? "Checking…" : "Preview impact"}
                   <ArrowRight size={16} />
                 </Button>
               </div>
             )}
           </form>
         )}
+        {reversed && (
+          <div className="p-row b-success" role="status">
+            <Horse state="approved" size={66} />
+            <h2>Rule restored · v{version}</h2>
+          </div>
+        )}
         {applied && (
           <div className="p-row b-success">
             <Horse state="approved" size={66} />
-            <h2>
-              {t("Règle appliquée", "Rule applied")} · v{version}
-            </h2>
+            <h2>Rule applied · v{version}</h2>
             <Link href={"/journal#" + saved.id} className="p-link">
-              {t("Journal", "Audit log")}
+              Audit log
               <ArrowUpRight size={16} />
             </Link>
           </div>
@@ -431,7 +457,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
         {question && (
           <p role="status" className="b-question">
             {question.kind === "refused" && <LockKeyhole size={17} />}
-            {question[lang]}
+            {question.en}
           </p>
         )}
         {error && (
@@ -445,30 +471,40 @@ export default function BrainEditor({ state }: { state: Brain }) {
               {(key !== "lyonDisputes" || !preview.affected.length) && (
                 <div className="b-diff">
                   <span>{label[key]}</span>
-                  <del>{value(key, preview.before[key])}</del>
+                  <del>
+                    {value(
+                      key,
+                      reversed ? preview.after[key] : preview.before[key],
+                    )}
+                  </del>
                   <ArrowRight size={18} />
-                  <strong>{value(key, preview.after[key])}</strong>
+                  <strong>
+                    {value(
+                      key,
+                      reversed ? preview.before[key] : preview.after[key],
+                    )}
+                  </strong>
                 </div>
               )}
               <Transfers
-                key={preview.version + key}
+                key={preview.version + key + reversed}
                 preview={preview}
                 applied={applied}
+                reversed={reversed}
               />
-              {stale && (
-                <p role="alert">
-                  {t(
-                    "La règle a changé. Recommencez.",
-                    "Rule changed. Please preview again.",
-                  )}
-                </p>
-              )}
+              {stale && <p role="alert">Rule changed. Please preview again.</p>}
               <div className="p-between b-actions">
-                {applied ? (
+                {applied || reversed ? (
                   <>
-                    {undo}
+                    {applied ? (
+                      undo
+                    ) : (
+                      <Link href="/journal" className="p-link">
+                        Audit log
+                      </Link>
+                    )}
                     <Button onClick={() => edit("")}>
-                      {t("Autre règle", "Change another rule")}
+                      Change another rule
                       <ArrowRight size={16} />
                     </Button>
                   </>
@@ -479,7 +515,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
                       disabled={!!pending}
                       onClick={() => edit("")}
                     >
-                      {t("Abandonner", "Discard")}
+                      Discard
                     </button>
                     <Button
                       disabled={!!pending || !!stale}
@@ -488,7 +524,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
                       }
                     >
                       <Check size={18} />
-                      {t("Approuver la règle", "Approve rule")}
+                      Approve rule
                     </Button>
                   </>
                 )}
@@ -497,45 +533,36 @@ export default function BrainEditor({ state }: { state: Brain }) {
           )}
         </div>
       </section>
+      <Autonomy request={autonomy} />
       <div className="p-between b-head">
         <h2>
-          {t("Règles actives", "Active rules")} <span>v{version}</span>
+          Active rules <span>v{version}</span>
         </h2>
         {!applied && !preview && undo}
       </div>
-      <div className="b-rules">
-        {rules.map((k) => (
-          <button key={k} disabled={!!pending} onClick={() => fill(k)}>
-            <strong>{label[k]}</strong>
-            <span>{value(k, s[k])}</span>
-            <PencilLine size={16} />
-          </button>
-        ))}
-      </div>
-      <p className="b-source">
-        {t(
-          "Valeurs initiales : exemples.",
-          "Starting values are example settings.",
-        )}
-      </p>
+      {coverage && (
+        <Link href="/case/M033418" id="coverage" className="p-link">
+          Decision for this job sheet only · {coverage.summary}
+          <ArrowUpRight size={15} />
+        </Link>
+      )}
+      <p className="b-source">Starting values are example settings.</p>
       <p className="b-locked">
         <LockKeyhole size={16} />
-        {t(
-          "Contrats, garanties et obligations légales : justificatif requis.",
-          "Contracts, warranties and legal duties are locked. A source document is required.",
-        )}
+        Contracts, warranties and legal duties are locked. A source document is
+        required.
       </p>
       {history.length > 0 && (
         <details className="b-history">
           <summary className="p-link">
             <History size={16} />
-            {t("Historique des versions", "Version history")}
+            Version history
             <ChevronDown size={15} />
           </summary>
           {history.map((r) => (
             <div key={r.version}>
               <strong>
-                v{r.version} · {r.undone && t("Annulation · ", "Undo · ")}
+                v{r.version} · {r.undone && "Undo · "}
                 {label[r.change.key]}
               </strong>{" "}
               · {value(r.previous.key, r.previous.value)} →{" "}

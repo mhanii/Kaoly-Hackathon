@@ -80,8 +80,8 @@ const g = globalThis as unknown as { __lefilDecided?: Map<string, number> };
 const recent = (g.__lefilDecided ??= new Map());
 const REPLAY_WINDOW_MS = 10_000;
 
-export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[] }, settings=defaults): AuditEntry {
-  const { proposal: p, decision, actor, seen } = input;
+export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[]; skipGlobalReplay?: boolean }, settings=defaults): AuditEntry {
+  const { proposal: p, decision, actor, seen, skipGlobalReplay } = input;
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
@@ -101,12 +101,14 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
         return { id: id("stale"), ...base, action: "invalid_blocked", summary: "Le responsable a changé. Relisez la note." };
     }
   }
-  const now = Date.now();
-  for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
-  if (seen.includes(p.id) || recent.has(p.id)) {
+  if (!skipGlobalReplay) {
+    const now = Date.now();
+    for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
+  }
+  if (seen.includes(p.id) || (!skipGlobalReplay && recent.has(p.id))) {
     return { id: id("dup"), ...base, action: "duplicate_blocked", summary: `Déjà décidé : « ${p.title} ». La deuxième décision est refusée.` };
   }
-  recent.set(p.id, now);
+  if (!skipGlobalReplay) recent.set(p.id, Date.now());
   const approved = decision === "approve";
   return {
     id: id(decision), ...base, action: approved ? "approved" : "rejected",

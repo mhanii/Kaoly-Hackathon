@@ -23,18 +23,27 @@ export function Fixes({
   const { t } = useProduct();
   const [attachment, setAttachment] = useState<string>();
   if (!result.proposals.length) return null;
+  const fixes = result.proposals.map((p) => (
+    <Fix
+      key={p.id}
+      p={p}
+      host={host}
+      attachment={attachment}
+      attach={setAttachment}
+    />
+  ));
   return (
     <section className="i-fixes">
       <h2>{t("À valider", "For your approval")}</h2>
-      {result.proposals.map((p) => (
-        <Fix
-          key={p.id}
-          p={p}
-          host={host}
-          attachment={attachment}
-          attach={setAttachment}
-        />
-      ))}
+      {fixes.slice(0, 3)}
+      {fixes.length > 3 && (
+        <details>
+          <summary>
+            {t("Autres propositions", "Other proposals")} · {fixes.length - 3}
+          </summary>
+          {fixes.slice(3)}
+        </details>
+      )}
     </section>
   );
 }
@@ -191,14 +200,22 @@ function Fix({
           target="_blank"
           rel="noreferrer"
         >
-          {t("Ouvrir le projet de facture · PDF", "Open draft invoice · PDF")}
+          {p.kind === "block_invoice"
+            ? t(
+                "Ouvrir le projet d’avoir · PDF",
+                "Open draft credit note · PDF",
+              )
+            : t(
+                "Ouvrir le projet de facture · PDF",
+                "Open draft invoice · PDF",
+              )}
         </a>
       )}
       {!done && wantsReply && attachment && (
         <small>
           {t(
-            "Projet de facture joint à cette réponse.",
-            "Draft invoice attached to this reply.",
+            "Document PDF joint à cette réponse.",
+            "PDF attached to this reply.",
           )}
         </small>
       )}

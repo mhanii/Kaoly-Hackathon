@@ -140,9 +140,6 @@
   width: clamp(120px, 10.5vw, 170px);
   height: auto;
 }
-.foyer-header .fil-language {
-  font-size: 14px;
-}
 .foyer-utilities {
   gap: clamp(14px, 2.5vw, 44px);
 }
@@ -213,6 +210,9 @@
   aspect-ratio: 1;
   perspective: 1100px;
   color: inherit;
+}
+.foyer-stallion:disabled {
+  opacity: 1;
 }
 .foyer-stallion span {
   display: block;
@@ -393,7 +393,13 @@
   min-height: 44px;
   margin-top: -10px;
 }
-.ticket-mail-meta button,
+.ticket-mail-meta small {
+  margin-left: auto;
+  text-align: right;
+  text-wrap: balance;
+  max-width: 46%;
+  font-size: 12px;
+}
 .ticket-sender button {
   margin-left: auto;
   min-height: 44px;
@@ -402,7 +408,6 @@
   font-weight: 550;
   font-size: 13px;
 }
-.ticket-mail-meta button:hover,
 .ticket-sender button:hover {
   text-decoration: underline;
 }
@@ -629,9 +634,10 @@ a.ticket-source:hover span {
   letter-spacing: -0.055em;
   line-height: 1.04;
 }
-.foyer-cases > div:first-child {
-  position: sticky;
-  top: 64px;
+.foyer-herd {
+  width: 90%;
+  height: clamp(126px, 12vw, 210px);
+  margin-top: 22px;
 }
 .foyer-cases p {
   font-size: clamp(17px, 1.44vw, 24px);
@@ -891,7 +897,6 @@ a.ticket-source:hover span {
     font-size: 13px;
     gap: 6px;
   }
-  .ticket-mail-meta button,
   .ticket-sender button {
     font-size: 12px;
   }
@@ -966,8 +971,10 @@ a.ticket-source:hover span {
   .foyer-agents h2 {
     font-size: clamp(39px, 10.3vw, 58px);
   }
+  .foyer-herd {
+    display: none;
+  }
   .foyer-cases > div:first-child {
-    position: static;
     margin-bottom: 32px;
   }
   .foyer-cases p {
@@ -1019,8 +1026,52 @@ a.ticket-source:hover span {
   }
 }
 
+@media (min-width: 560px) and (max-height: 540px) {
+  .foyer-scene {
+    min-height: 100svh;
+  }
+  .foyer-header {
+    min-height: 58px;
+  }
+  .foyer-stage {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .foyer-copy {
+    max-width: 50%;
+    padding-block: 12px;
+  }
+  .foyer-stage h1 {
+    font-size: min(8.6vw, 13svh);
+  }
+  .foyer:lang(fr) h1 {
+    font-size: min(7.2vw, 12svh);
+  }
+  .foyer-copy p {
+    font-size: 15px;
+    margin: 14px 0;
+  }
+  .foyer-action {
+    min-height: 44px;
+    font-size: 15px;
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .foyer-stallion {
+    position: absolute;
+    width: min(46vw, 69svh);
+    right: 0;
+    margin: 0;
+  }
+  .foyer-sun {
+    inset: auto -10% -35% 20%;
+    height: 86%;
+  }
+  .foyer-bottom {
+    padding: 4px 0 12px;
+  }
+}
 @media (max-width: 370px) {
-  .foyer-header .fil-language svg,
   .foyer-utilities a svg {
     display: none;
   }
