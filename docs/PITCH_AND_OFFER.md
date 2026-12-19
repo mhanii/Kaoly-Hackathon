@@ -24,13 +24,13 @@ Where money dies: between the customer record and the people who should act on i
 | Contracts lapse in silence | 44% not renewed; 61% of those got no email | Renewal email ready to approve |
 | Contract customer overcharged (Lyon) | 328 of 612 checked invoices | Rule blocks the invoice |
 | Invoices never reminded | €668k | Reminder queue, oldest first |
-| Customer record not read before planning | Pizzeria Fratelli: compressor fitted 26 Nov (€718.11), new visit planned 1 Dec | Visit flagged before the van leaves |
+| Customer record not read before planning | Pizzeria Fratelli: compressor fitted 26 Nov, invoiced 30 Nov (€718.11), new visit planned 1 Dec | Visit flagged before the van leaves |
 
 ## 5. Offer
 - **€1 audit.** "Yes, it's bait. We're fishing you. If you like what we find, you pay for the rest."
 - **€7,000 implementation.** Under Brévane's €10k court limit. No hiring, no firing.
 - **Guarantee:** if we don't recover or prevent €7,000 in 30 days, measured in your own logs, you get the €7,000 back.
-- Why we can: Lyon overcharges ~€25k/yr + missed warranties ~€16k/yr = ~€41k floor (high/medium confidence only).
+- Why we can: Lyon unbilled work (~€47k last year) + missed manufacturer warranties (~€16k/yr) = **~€63k exposed** before counting quotes, duplicate visits or lapsed contracts (note: Lyon €25k overcharges are refunds Brévane owes, not new cash).
 
 ## 6. Authority (true only)
 - 4-5 real companies signed today: ideally each pays the €1 → "X companies paid us this morning" is literally true.
