@@ -8,10 +8,9 @@ import { PixelIcon } from "@/components/brand/Icons";
 import { ArrowRight, ArrowUpRight, Check, ChevronRight, X } from "lucide-react";
 import type { QueueCase, QueueGroup, QueueId } from "@/lib/types";
 import { useSession, type Decision } from "@/lib/store";
-import { useLang } from "@/components/ui";
 import type { Preview } from "./dispute";
 import { Email, Invoices } from "./Email";
-import { Horse } from "@/components/brand/Horse";
+import { Horse, Stampede } from "@/components/brand/Horse";
 
 type Totals = Pick<QueueGroup, "id" | "count" | "amount">;
 function Lift({ children }: { children: ReactNode }) {
@@ -42,7 +41,7 @@ function BillingCase({
   item: QueueCase;
   product: ReturnType<typeof useProduct>;
 }) {
-  const { t, owner, eur, time } = product;
+  const { owner, eur, time } = product;
   const { decided, decide, journal } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,19 +62,9 @@ function BillingCase({
     try {
       const entry = await decide(p, action, p.owner.name);
       if (entry.action.endsWith("blocked"))
-        setError(
-          t(
-            "Décision bloquée. Rouvrez le dossier.",
-            "Decision blocked. Reopen the case.",
-          ),
-        );
+        setError("Decision blocked. Reopen the case.");
     } catch {
-      setError(
-        t(
-          "Décision non enregistrée. Réessayez.",
-          "Could not save the decision. Try again.",
-        ),
-      );
+      setError("Could not save the decision. Try again.");
     } finally {
       setBusy(false);
     }
@@ -86,11 +75,10 @@ function BillingCase({
     <Lift>
       <div className="ticket-header">
         <Link href="/queue?group=billing">
-          Brévane <ChevronRight size={15} />{" "}
-          {t("Facturation Lyon", "Lyon billing")}
+          Brévane <ChevronRight size={15} /> Lyon billing
         </Link>
         <Link href={href}>
-          {t("Dossier complet", "Full case")} <ArrowUpRight size={16} />
+          Full case <ArrowUpRight size={16} />
         </Link>
       </div>
       <div className="ticket-investigation">
@@ -103,26 +91,17 @@ function BillingCase({
             <PixelIcon name="source" size={19} />
             <div>
               <span>
-                {t("Facture EBP", "EBP invoice")} · <code>{invoice.rowId}</code>
+                EBP invoice · <code>{invoice.rowId}</code>
                 <ArrowUpRight size={15} />
               </span>
-              <strong>
-                {eur(due + (item.amount ?? 0))} {t("HT", "excl. VAT")}
-              </strong>
+              <strong>{eur(due + (item.amount ?? 0))} excl. VAT</strong>
             </div>
           </Link>
           <div className="ticket-source">
             <PixelIcon name="rule" size={19} />
             <div>
-              <span>
-                {t("Règle du contrat", "Contract rule")} · {contract?.quote}
-              </span>
-              <strong>
-                {t(
-                  "Déplacement, main-d’œuvre et pièces couverts.",
-                  "Travel, labour and parts are covered.",
-                )}
-              </strong>
+              <span>Contract rule · {contract?.quote}</span>
+              <strong>Travel, labour and parts are covered.</strong>
             </div>
           </div>
         </div>
@@ -140,32 +119,23 @@ function BillingCase({
                     : "found"
               }
             />
-            {t("Contrôle facturation", "Billing guard")}{" "}
-            <span>/ {t("Blocage proposé", "Draft invoice hold")}</span>
+            Billing guard <span>/ Draft invoice hold</span>
           </div>
           <div className="ticket-figure">
             <s>{eur(due + (item.amount ?? 0))}</s>
             <ArrowRight />
             <strong>{eur(due)}</strong>
           </div>
-          <p>
-            {t(
-              "Montant estimé HT. Aucun avoir émis.",
-              "Estimated before tax. No credit issued.",
-            )}
-          </p>
+          <p>Estimated before tax. No credit issued.</p>
           <div className="ticket-decision" aria-live="polite">
             {result ? (
               <strong className={"ticket-stamp " + result}>
                 {approved ? <Check /> : <X />}
-                {approved ? t("Approuvé", "Approved") : t("Refusé", "Refused")}
+                {approved ? "Approved" : "Refused"}
               </strong>
             ) : (
               <>
-                <span>
-                  {t("Décision : ", "For approval · ")}
-                  {owner(p.owner.name)}
-                </span>
+                <span>For approval ·{owner(p.owner.name)}</span>
                 <div>
                   <button
                     className="fil-btn primary"
@@ -173,14 +143,14 @@ function BillingCase({
                     onClick={() => act("approve")}
                   >
                     <Check size={16} />
-                    {t("Valider le blocage", "Approve hold")}
+                    Approve hold
                   </button>
                   <button
                     className="fil-btn secondary"
                     disabled={busy}
                     onClick={() => act("reject")}
                   >
-                    {t("Refuser", "Refuse")}
+                    Refuse
                   </button>
                 </div>
               </>
@@ -198,11 +168,11 @@ function BillingCase({
         href={record ? `/journal#${record.id}` : "/journal"}
       >
         <PixelIcon name="log" size={17} />
-        {t("Journal", "Audit log")}
+        Audit log
         <span>
           {record
             ? owner(record.actor) + " · " + time(record.at)
-            : t("En attente de décision", "Awaiting a decision")}
+            : "Awaiting a decision"}
         </span>
         <ArrowUpRight size={17} />
       </Link>
@@ -228,37 +198,18 @@ export function Proof({
 }) {
   useRuleRefresh();
   const product = useProduct();
-  const { t, eur } = product;
+  const { eur } = product;
   const text = {
-    reminders: [
-      t("Impayés sans relance", "Overdue without reminders"),
-      t("TTC", "incl. VAT"),
-    ],
-    billing: [
-      t("Écarts de facturation à Lyon", "Lyon billing discrepancies"),
-      t("HT sur deux ans", "excl. VAT over two years"),
-    ],
-    renewals: [
-      t("Renouvellements à vérifier", "Renewals to review"),
-      t("HT par an", "excl. VAT per year"),
-    ],
-    quotes: [
-      t("Remplacements sans devis lié", "Replacement notes without quotes"),
-      t("rapports", "reports"),
-    ],
-    dispatch: [
-      t("Retours à confirmer", "Return visits to confirm"),
-      t("visites", "visits"),
-    ],
+    reminders: ["Overdue without reminders", "incl. VAT"],
+    billing: ["Lyon billing discrepancies", "excl. VAT over two years"],
+    renewals: ["Renewals to review", "excl. VAT per year"],
+    quotes: ["Replacement notes without quotes", "reports"],
+    dispatch: ["Return visits to confirm", "visits"],
   };
   return (
     <>
       {item && preview ? (
-        <section
-          className="foyer-proof"
-          id="proof"
-          aria-label={t("Dossier Brévane", "Brévane case")}
-        >
+        <section className="foyer-proof" id="proof" aria-label="Brévane case">
           <BillingCase
             key={item.proposal.signature}
             item={item}
@@ -273,11 +224,14 @@ export function Proof({
         <div className="foyer-cases foyer-width">
           <div>
             <h2>
-              {t("Deux agences.", "Two branches.")}
+              Two branches.
               <br />
-              {t("Cinq blocages.", "Five bottlenecks.")}
+              Five bottlenecks.
             </h2>
             <p>Brévane &nbsp; / &nbsp; Paris + Lyon</p>
+            <div className="foyer-herd">
+              <Stampede />
+            </div>
           </div>
           <div>
             {order.map((id) => {
@@ -311,19 +265,13 @@ export function Proof({
 }
 
 export function NoProof() {
-  const { t } = useLang();
   return (
     <div className="foyer-proof" id="proof">
       <div className="foyer-ticket foyer-unavailable">
         <Horse state="blocked" size={60} />
-        <p>
-          {t(
-            "Dossier indisponible pour le moment.",
-            "Live case temporarily unavailable.",
-          )}
-        </p>
+        <p>Live case temporarily unavailable.</p>
         <a href="/walkthrough.html" className="fil-btn primary">
-          {t("Visite guidée", "Walkthrough")} <ArrowRight size={16} />
+          Walkthrough <ArrowRight size={16} />
         </a>
       </div>
     </div>
