@@ -152,13 +152,19 @@ export function Review({
   const { proposal, client, amount, id } = item;
   const issue = {
     reminders:
-      "No one has followed up on the " +
+      "They owe " +
       eur(amount ?? 0) +
-      " due on " +
+      " since " +
       date(item.date, true) +
-      ".",
-    billing: "This invoice looks " + eur(amount ?? 0) + " too high, excl. VAT.",
-    quotes: "The technician recommended a replacement, but there’s no quote.",
+      ". No reminder was ever sent.",
+    billing:
+      "They were billed " +
+      eur(amount ?? 0) +
+      " too much, excl. VAT. Their contract seems to cover it.",
+    quotes:
+      "On " +
+      date(item.date, true) +
+      ", our technician noted that their old fridge should be replaced. Nobody sent them a quote.",
     renewals:
       "The contract may end on " +
       date(item.date, true) +
@@ -168,12 +174,12 @@ export function Review({
       date(item.date, true) +
       ".",
   }[group];
-  const draft = {
-    reminders: "a payment reminder",
-    billing: "an invoice hold for review",
-    quotes: "a replacement quote for pricing",
-    renewals: "a renewal letter",
-    dispatch: "a cancellation for the return visit",
+  const next = {
+    reminders: "Approve and the reminder is ready for accounting to send.",
+    billing: "Approve and the invoice is put on hold for accounting to check.",
+    quotes: "Approve and sales gets a draft quote to price.",
+    renewals: "Approve and the renewal letter is ready to send.",
+    dispatch: "Call the customer first. Then approve to cancel the van.",
   }[group];
   async function approve() {
     if (pending || recorded) return;
@@ -200,10 +206,7 @@ export function Review({
         <AgentMark agent={group} size={112} />
         <h1>{client}</h1>
         <p>{issue}</p>
-        <p>
-          Churro prepared {draft}.
-          {group === "dispatch" && " Confirm with the customer first."}
-        </p>
+        <p>{next}</p>
         <div className="q-choices">
           <Button disabled={pending || !!recorded} onClick={approve}>
             <Check size={20} />

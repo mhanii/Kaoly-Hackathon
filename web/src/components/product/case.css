@@ -440,3 +440,12 @@
 .c-page .fil-btn.secondary:not(:disabled):hover {
   background: var(--tint);
 }
+.c-page .c-timeline > span::after {
+  box-shadow: 0 0 0 4px var(--surface);
+}
+.c-page .c-timeline > span:last-child::after {
+  box-shadow: 0 0 0 5px #ff986e40;
+}
+.c-page .c-slip:not([data-done]) .c-timeline > span:last-child strong {
+  background: #3a1f15;
+}
