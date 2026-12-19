@@ -1,7 +1,8 @@
 "use client";
 import {
   createContext,
-  useState,
+  Suspense,
+  useSyncExternalStore,
   useEffect,
   useContext,
   type ComponentProps,
@@ -15,23 +16,38 @@ export function useLang() {
   const lang = useContext(Context);
   return { lang, t: (fr: string, en: string) => (lang === "fr" ? fr : en) };
 }
+function subscribe(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener("fil-language", listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("fil-language", listener);
+  };
+}
+function readLanguage(): Lang {
+  return localStorage.getItem("fil-language") === "en" ? "en" : "fr";
+}
 export function Shell({ children }: { children: React.ReactNode }) {
-  const [lang, set] = useState<Lang>("fr");
-  useEffect(() => {
-    if (localStorage.getItem("fil-language") === "en") set("en");
-  }, []);
+  const lang = useSyncExternalStore(
+    subscribe,
+    readLanguage,
+    () => "fr" as const,
+  );
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
   return (
     <Context.Provider value={lang}>
-      <Header
-        change={() => {
-          const l = lang === "fr" ? "en" : "fr";
-          set(l);
-          localStorage.setItem("fil-language", l);
-        }}
-      />
+      <Suspense fallback={<div style={{ height: 65 }} />}>
+        <Header
+          change={() => {
+            const l = lang === "fr" ? "en" : "fr";
+
+            localStorage.setItem("fil-language", l);
+            window.dispatchEvent(new Event("fil-language"));
+          }}
+        />
+      </Suspense>
       {children}
     </Context.Provider>
   );
