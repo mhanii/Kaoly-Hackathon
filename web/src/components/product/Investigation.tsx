@@ -233,7 +233,7 @@ function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {t("Projet de facture · PDF", "Draft invoice · PDF")}
+                        {t("Document joint · PDF", "Attachment · PDF")}
                       </a>
                     )}
                   </p>
@@ -357,7 +357,18 @@ export default function Investigation({ id, customer, job, email }: Props) {
         setPhase("error");
         return;
       }
-      await readInvestigation(res, (e) => {
+      // Parallel tool calls can land in a single network chunk. Give each
+      // returned step a frame of its own; don't delay already-spaced events.
+      const animate =
+        !humanAnswer && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let nextFrame = 0;
+      await readInvestigation(res, async (e) => {
+        if (animate && (e.event === "step" || e.event === "result")) {
+          const delay = nextFrame - performance.now();
+          if (delay > 0 && !ctrl.signal.aborted)
+            await new Promise((resolve) => window.setTimeout(resolve, delay));
+          nextFrame = performance.now() + 420;
+        }
         if (ctrl.signal.aborted) return;
         if (e.event === "error") throw Error();
         if (e.event === "start") setMode(e.data.modeLabel);

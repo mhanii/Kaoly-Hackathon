@@ -201,8 +201,14 @@ function Fix({
           rel="noreferrer"
         >
           {p.kind === "block_invoice"
-            ? t("Ouvrir le projet d’avoir · PDF", "Open draft credit note · PDF")
-            : t("Ouvrir le projet de facture · PDF", "Open draft invoice · PDF")}
+            ? t(
+                "Ouvrir le projet d’avoir · PDF",
+                "Open draft credit note · PDF",
+              )
+            : t(
+                "Ouvrir le projet de facture · PDF",
+                "Open draft invoice · PDF",
+              )}
         </a>
       )}
       {!done && wantsReply && attachment && (
