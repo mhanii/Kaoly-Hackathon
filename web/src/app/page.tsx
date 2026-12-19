@@ -8,8 +8,8 @@ import { Agents } from "@/components/home/Agents";
 import "@/components/home/home.css";
 
 async function LiveCase() {
-  if (!signingReady()) return <NoProof />;
   const { settings } = await readBrain();
+  if (!signingReady()) return <NoProof />;
   const groups = getQueue(settings);
   // Only one signed correction goes to the browser, never the full export.
   const item = groups
@@ -32,10 +32,12 @@ async function LiveCase() {
 export default function Page() {
   return (
     <main className="foyer" id="top">
-      <Hero />
-      <Suspense fallback={<div className="foyer-proof" aria-busy="true" />}>
-        <LiveCase />
-      </Suspense>
+      <div className="foyer-runway">
+        <Hero />
+        <Suspense fallback={<div className="foyer-proof" aria-busy="true" />}>
+          <LiveCase />
+        </Suspense>
+      </div>
       <Agents />
     </main>
   );

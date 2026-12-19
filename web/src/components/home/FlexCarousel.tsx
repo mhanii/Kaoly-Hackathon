@@ -1,4 +1,4 @@
-// Adapted for Le Fil from React Bits (c) David Haz. License in web/CREDITS.md.
+// Adapted for churro.ai from React Bits (c) David Haz. License in web/CREDITS.md.
 'use client';
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';

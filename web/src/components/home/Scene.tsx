@@ -19,14 +19,35 @@ export function useGraphics() {
       capable = !!gl;
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
     }
-    const sync = () => setEnabled(!!capable && !document.hidden);
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
+    const frame = requestAnimationFrame(() => setEnabled(!!capable));
+    return () => cancelAnimationFrame(frame);
   }, []);
   return enabled && !reduced;
 }
 
+// Sparse embers: the same integer lattice as the cursor and the horse.
+const sparks = [
+  [6, 18],
+  [20, 14],
+  [35, 20],
+  [46, 15],
+  [57, 26],
+  [64, 18],
+  [72, 11],
+  [96, 16],
+  [94, 32],
+  [50, 45],
+  [3, 72],
+  [42, 72],
+  [24, 92],
+  [34, 83],
+  [56, 78],
+  [93, 70],
+  [64, 89],
+  [76, 84],
+  [88, 90],
+  [98, 60],
+];
 const palette = [
   "#ea4104",
   "#ff8733",
@@ -51,7 +72,13 @@ export function Scene({
     const node = ref.current;
     if (!node || !running) return;
     const trail = node.querySelectorAll<HTMLElement>(".pixel-trail i");
-    const size = parseFloat(getComputedStyle(node).getPropertyValue("--pitch"));
+    const pitch = () =>
+      parseFloat(getComputedStyle(node).getPropertyValue("--pitch"));
+    let size = pitch();
+    const ro = new ResizeObserver(() => {
+      size = pitch();
+    });
+    ro.observe(node);
     let n = 0,
       previous = "";
     function paint(e: PointerEvent) {
@@ -71,7 +98,10 @@ export function Scene({
       });
     }
     node.addEventListener("pointermove", paint);
-    return () => node.removeEventListener("pointermove", paint);
+    return () => {
+      node.removeEventListener("pointermove", paint);
+      ro.disconnect();
+    };
   }, [running]);
   return (
     <div className="foyer-scene" ref={ref}>
@@ -87,9 +117,22 @@ export function Scene({
             grainMixer={0.16}
             distortion={0.65}
             minPixelRatio={1}
-            maxPixelCount={1050000}
+            maxPixelCount={600000}
           />
         )}
+      </div>
+      <div className="foyer-embers" aria-hidden="true">
+        {sparks.map(([x, y], i) => (
+          <i
+            key={i}
+            style={{
+              left: "round(down, " + x + "%, var(--pitch))",
+              top: "round(down, " + y + "%, var(--pitch))",
+              animationDelay: -(i * 0.83) + "s",
+              animationPlayState: running ? "running" : "paused",
+            }}
+          />
+        ))}
       </div>
       <div className="pixel-trail" aria-hidden="true">
         {Array.from({ length: 16 }, (_, i) => (

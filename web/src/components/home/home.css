@@ -11,21 +11,23 @@
   width: min(calc(100% - var(--edge) * 2), 1580px);
   margin-inline: auto;
 }
-.foyer-hero {
+.foyer-runway {
   background: var(--night);
+  isolation: isolate;
+}
+.foyer-hero {
   color: var(--paper);
 }
 .foyer-scene {
   --pitch: 32px;
-  isolation: isolate;
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: clamp(680px, 98svh, 1120px);
-  overflow: hidden;
+  min-height: clamp(640px, 100svh, 1120px);
 }
 .foyer-scene::before,
 .pixel-trail,
+.foyer-embers,
 .foyer-sun {
   position: absolute;
   inset: 0;
@@ -38,7 +40,42 @@
     linear-gradient(to right, #ffffff10 1px, transparent 1px),
     linear-gradient(to bottom, #ffffff10 1px, transparent 1px);
   background-size: var(--pitch) var(--pitch);
-  mask-image: linear-gradient(120deg, #0004, #000 70%);
+  mask-image: linear-gradient(180deg, #000 65%, transparent);
+}
+.foyer-embers {
+  overflow: hidden;
+  mask-image: radial-gradient(
+    ellipse 44% 40% at 14% 48%,
+    transparent 64%,
+    #000
+  );
+}
+.foyer-embers i {
+  position: absolute;
+  width: var(--pitch);
+  height: var(--pitch);
+  background: var(--orange);
+  opacity: 0;
+  animation: ember 7.7s steps(12) infinite;
+}
+.foyer-embers i:nth-child(3n) {
+  background: #ffb94c;
+}
+@keyframes ember {
+  0%,
+  74%,
+  100% {
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.65;
+  }
+  83% {
+    opacity: 0.33;
+  }
+  92% {
+    opacity: 0.08;
+  }
 }
 .pixel-trail i {
   position: absolute;
@@ -48,14 +85,14 @@
   opacity: 0;
 }
 .foyer-sun {
-  inset: auto -12% -17% -8%;
-  height: 73%;
+  inset: auto -10% -48% -8%;
+  height: 99%;
   background: linear-gradient(22deg, #981300, #ff7230 40%, #ffbf87, #fe5008);
   mask-image: radial-gradient(
-    ellipse 68% 65% at 79% 94%,
-    #000 42%,
-    #0009 60%,
-    #0002 81%,
+    ellipse 66% 54% at 79% 69%,
+    #000 36%,
+    #0009 55%,
+    #0002 78%,
     transparent 99%
   );
   z-index: -2;
@@ -98,11 +135,9 @@
 .foyer footer a:hover {
   color: #ff995d;
 }
-.foyer-logo {
-  font-size: clamp(30px, 2.5vw, 46px);
-  letter-spacing: -0.075em;
-  font-weight: 630;
-  line-height: 1;
+.foyer-logo img {
+  width: clamp(120px, 10.5vw, 170px);
+  height: auto;
 }
 .foyer-header .fil-language {
   font-size: 14px;
@@ -121,7 +156,7 @@
 .foyer h1,
 .foyer h2 {
   font-weight: 445;
-  letter-spacing: -0.078em;
+  letter-spacing: -0.065em;
   line-height: 0.98;
   text-wrap: balance;
 }
@@ -171,8 +206,22 @@
   aspect-ratio: 1;
   pointer-events: none;
 }
+.foyer-stallion canvas:not([width]) {
+  background: url(./horse-poster.png) center / contain no-repeat;
+  image-rendering: pixelated;
+}
 .foyer-stallion canvas {
-  filter: drop-shadow(0 0 31px #fd5b001c);
+  animation: horse-entry 0.85s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+}
+@keyframes horse-entry {
+  from {
+    opacity: 0.65;
+    transform: translateX(-4%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .foyer-bottom {
   padding-bottom: clamp(32px, 4svh, 64px);
@@ -194,14 +243,6 @@
 }
 .foyer-proof {
   padding: clamp(70px, 9vw, 170px) var(--edge);
-  background: linear-gradient(
-    153deg,
-    #090908 2%,
-    #5e1604 20%,
-    #fd5b16 50%,
-    #ffb475 74%,
-    #f8ead9
-  );
   position: relative;
   isolation: isolate;
 }
@@ -211,12 +252,17 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    #090908 0,
-    transparent 23%,
-    transparent 72%,
+    transparent 0%,
+    #ff661790 20%,
+    #ff8a3f 45%,
+    #ffd4a9 77%,
     var(--paper) 100%
   );
   z-index: -1;
+}
+.foyer-unavailable {
+  padding: 28px var(--edge);
+  color: white;
 }
 .foyer-lift {
   perspective: 1450px;
@@ -324,7 +370,7 @@
   gap: 0.42em;
   font-size: clamp(32px, 3.2vw, 56px);
   font-weight: 450;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.055em;
   line-height: 1.15;
 }
 .ticket-figure s {
@@ -383,6 +429,9 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
+.foyer-ledger {
+  background: var(--paper);
+}
 .foyer-cases {
   padding-block: clamp(80px, 9vw, 160px);
   display: grid;
@@ -392,7 +441,7 @@
 .foyer-cases h2,
 .foyer-agents h2 {
   font-size: clamp(46px, 4.8vw, 88px);
-  letter-spacing: -0.065em;
+  letter-spacing: -0.055em;
   line-height: 1.04;
 }
 .foyer-cases > div:first-child {
@@ -460,7 +509,7 @@
   height: 100%;
   background-position: center;
   background-repeat: no-repeat;
-  background-size: auto 88%;
+  background-size: auto 79%;
 }
 .agent-controls {
   display: grid;
@@ -543,6 +592,13 @@
     justify-content: center;
     gap: 4px;
   }
+  .foyer-stallion,
+  .foyer-copy {
+    transform: none !important;
+  }
+  .foyer-embers {
+    mask-image: linear-gradient(#000 38%, transparent 55%);
+  }
   .foyer-stallion {
     position: relative;
     right: auto;
@@ -581,9 +637,9 @@
     inset: 6% -40% auto -25%;
     height: 54%;
     mask-image: radial-gradient(
-      ellipse 50% 26% at 56% 67%,
-      #000c 15%,
-      #0005 56%,
+      ellipse 50% 21% at 56% 74%,
+      #0009 15%,
+      #0003 60%,
       transparent
     );
   }
@@ -637,7 +693,7 @@
     margin-top: 15px;
   }
   .ticket-figure {
-    font-size: 36px;
+    font-size: min(9vw, 36px);
   }
   .ticket-stamp {
     font-size: 18px;
@@ -689,12 +745,23 @@
     min-height: 63px;
   }
   .agent-stage {
-    height: min(95vw, 410px);
+    height: min(99vw, 440px);
   }
   .foyer footer {
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
     margin-top: 55px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foyer-copy,
+  .foyer-stallion,
+  .foyer-ticket {
+    transform: none !important;
+  }
+  .foyer-bottom button {
+    display: none;
   }
 }
