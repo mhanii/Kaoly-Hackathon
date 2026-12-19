@@ -107,6 +107,7 @@ window.Churro3D=function(canvas,opts){
   }
   const glaze=new T.MeshStandardMaterial({roughness:.38,metalness:0,envMapIntensity:.62});
   const satin=new T.MeshStandardMaterial({roughness:.42,metalness:0,envMapIntensity:.6});
+  const matte=new T.MeshLambertMaterial({color:'#ffffff'});
   const lin=h=>{const c=new T.Color(h);return [c.r,c.g,c.b]};
   const ink=['#000','#7c2408','#de470c','#ff6112','#ff7d2e','#ffc361','#fff1d2','#140b08','#5a1e0a'].map(lin);
 
@@ -321,7 +322,7 @@ window.Churro3D=function(canvas,opts){
   function setMedia(list){
     for(const s of screens)root.remove(s.mesh);screens=[];frameSpots=[];
     shelf=list;stacked=portrait;const n=list.length,gap=.7,H=[0,3.1,2.1,1.8][n];
-    const sizes=list.map(item=>{if(item.video)return [H*16/9,H];const r=3.55,w=n===1?10:n===2?9.4:9;return [w,w/r]});
+    const sizes=list.map(item=>{if(item.video)return [H*16/9,H];const r=item.media.width/item.media.height,w=n===1?10:n===2?9:8.4;return [w,w/r]});
     // Clips left and right, the message in the widest place.
     const order=list.map((item,i)=>i);if(n===3)order.splice(0,3,0,2,1);
     const total=sizes.reduce((a,b)=>a+b[0],0)+gap*(n-1);let left=-total/2;const places=[];
@@ -330,7 +331,7 @@ window.Churro3D=function(canvas,opts){
     // On a phone they stand one above the other.
     const lift=[];if(stacked){let top=.35;for(let i=n-1;i>=0;i--){const k=5.6/sizes[i][0];sizes[i]=[5.6,sizes[i][1]*k];lift[i]=top+sizes[i][1]/2+.75;top+=sizes[i][1]+1.15}}
     list.forEach((item,i)=>{
-      const tex=item.video?new T.VideoTexture(item.media):new T.CanvasTexture(trim(item.media));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+      const tex=item.video?new T.VideoTexture(item.media):new T.CanvasTexture(item.media);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
       const [w,h]=sizes[i],mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));
       const k=stacked?0:places[i]/(total/2),x=stacked?Q:Q+places[i],z=k*k*1.1,ry=-k*.22,cy=stacked?lift[i]:1.75;mesh.position.set(x,cy,z);mesh.rotation.y=ry;root.add(mesh);
       screens.push({mesh,media:item.media,w,h,item});
@@ -347,19 +348,16 @@ window.Churro3D=function(canvas,opts){
   }
 
 
-  // The message without its empty margins.
-  function trim(img){const c=document.createElement('canvas'),k=img.naturalWidth/1268,h=1160*k/3.55;c.width=1160*k;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,h);x.drawImage(img,22*k,22*k,1160*k,h,0,0,1160*k,h);return c}
-
   // ---------- direction: where he stands, where we stand
   // x, z, yaw | camera | target | fov
   const D=[
     {h:[-5.4,-1.6,-.35],c:[.2,1.25,10.8],l:[.35,2.5,-2],f:38},
-    {h:[-6.1,-1.2,.1],c:[-2.2,3.9,10.8],l:[.1,1.6,-2.4],f:40},
+    {h:[-6.5,-1.2,.1],c:[-2.2,3.9,10.8],l:[.1,1.6,-2.4],f:40},
     {h:[L+9.7,-5.6,2.75],c:[L+4.6,3.7,11],l:[L+1.5,1.55,-3],f:40},
     {h:[W-6.3,3.2,-.15],c:[W-1.6,3.3,13.8],l:[W-1.2,2.5,-1],f:38},
     {h:[S-4.4,.2,-.15],c:[S-.4,1.0,10.6],l:[S+.6,2.1,0],f:39},
     {h:[S+13.2,0,-.5],c:[S+17.6,.75,6.6],l:[S+15.6,1.75,-.4],f:40},
-    {h:[PX-3,-11.2,-1.2],c:[PX-9.3,2.5,-5.6],l:[PX,2.85,-5.45],f:43},
+    {h:[PX-3,-11.2,-1.2],c:[PX-9.4,2.6,-5.4],l:[PX,2.85,-5.4],f:43},
     {h:[PX-2.6,.2,-1.1],c:[PX-8.8,2.4,5.5],l:[PX,2.45,5.5],f:43},
     {h:[K-6.6,2.9,-.1],c:[K-2.4,2.2,12.2],l:[K-1,2.3,0],f:38},
     {h:[O1-2.2,0,-.45],c:[O1+1.3,1.1,9.4],l:[O1,1.95,0],f:38},
@@ -373,9 +371,9 @@ window.Churro3D=function(canvas,opts){
     {o:[2,1,8],m:[2,3],w:0},{o:[2.6,1.5,16.2],m:[.02,.34],w:.97,air:[.12,.8,2.9]},{o:[4.4,.6,3.4],m:[0,.27],w:.6,c:.3},
     {o:[-4.6,.42,1.5],m:[0,.8],w:1},{o:[3.6,.5,4.6],m:[0,.82],w:.72},
     {o:[-4.6,.75,.9],m:[0,.82],w:.95},{o:[-5,1.6,2],m:[0,.8],w:.5},{o:[-3.6,.5,2.4],m:[0,.84],w:.95},
-    {o:[-4.4,1.15,1.6],m:[.34,.9],w:.9},{o:[-2.4,.38,3.6],m:[0,.86],w:.95},{o:[4.4,3.2,5],m:[0,.85],w:.9},
+    {o:[-4.4,1.15,1.6],m:[.26,.86],w:.9},{o:[-2.4,.38,3.6],m:[0,.86],w:.95},{o:[4.4,3.2,5],m:[0,.85],w:.9},
     {o:[1,1.4,7],m:[0,.6],w:.8},{o:[-3,2.2,6],m:[0,.6],w:.6}];
-  const DUR=[0,4.3,4.6,6,2,2.6,3,1.9,2.4,3.6,1.9,1.9,2.4,2.4];
+  const DUR=[0,2.2,2.2,2.3,1.7,1.9,2.2,1.6,1.8,2.3,1.7,1.7,1.9,1.9];
   // Where he is along a leg, with the detours that make him run like a horse.
   function leg(b,k){
     const A=D[b-1],B=D[b],e=k*k*(3-2*k)*.55+k*.45;
@@ -389,12 +387,14 @@ window.Churro3D=function(canvas,opts){
   }
   const V3=()=>new T.Vector3(),cp=V3(),cl=V3(),off=V3(),hv=V3();
   let width=1,height=1,portrait=false,tier=1;
-  const tiers=[{dpr:1.5,shadow:1024},{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:512}];
+  const tiers=[{dpr:1.5,shadow:1024},{dpr:1.25,shadow:1024},{dpr:1,shadow:1024},{dpr:.85,shadow:512},{dpr:.75,shadow:512,lite:true}];
   function resize(w,h){
     width=w;height=h;portrait=w<=h;const q=tiers[tier];
     renderer.setPixelRatio(q.dpr);renderer.setSize(w,h,false);
     camera.aspect=w/h;
     if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);sun.shadow.map?.dispose();sun.shadow.map=null}
+    // The last resort: matte cubes, and only the soft contact shadows.
+    sun.castShadow=!q.lite;horse.material=q.lite?matte:glaze;block.material=q.lite?matte:satin;
     if(stacked!==portrait&&shelf.length)setMedia(shelf);
     dirty=true;
   }
@@ -458,7 +458,7 @@ window.Churro3D=function(canvas,opts){
         }
       }else{
         // The unpaid invoices stand on the Lyon side, then slide over the edge.
-        const v=t-1,gone=phase(v,0,.17),grow=phase(v,.18,.36),slide=phase(v,.62,.82),over=clamp((v-.74)/.16),X0=mix(L+11.6,L-.5,slide),fall=-2.6*over*over,lean=.2*Math.sin(Math.PI*over)+.06*over;
+        const v=t-1,cell=.112,gone=phase(v,0,.17),grow=phase(v,.18,.36),slide=phase(v,.56,.76),over=clamp((v-.66)/.14),X0=mix(L+11.6,L-.1,slide),fall=-2.2*over*over,lean=.2*Math.sin(Math.PI*over)+.06*over;
         const set=v<.18?shapes.loss:shapes.late;shown=set.length;
         for(let i=0;i<shown;i++){
           const g=set[i];
@@ -477,12 +477,12 @@ window.Churro3D=function(canvas,opts){
       }
     }
     // A soft contact shadow under whatever stands on the floor.
-    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>1.4&&t<1.8?[mix(L+11.6,L+.2,phase(t-1,.62,.82)),4.9,-3.1,.6*phase(t,1.4,1.5)*(1-phase(t,1.74,1.8))]:t>9.3&&t<10.6?[O2,2.4,0,.4*phase(t,9.5,9.8)*(1-phase(t,10.3,10.5))]:t>10.6&&t<11.5?[O3+1.6,1.9,-.4,.45*phase(t,10.7,10.9)*(1-phase(t,11.25,11.5))]:[0,0,0,0];
+    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>1.3&&t<1.76?[mix(L+11.6,L+.2,phase(t-1,.56,.76)),4.9,-3.1,.6*phase(t,1.3,1.4)*(1-phase(t,1.66,1.74))]:t>9.3&&t<10.6?[O2,2.4,0,.4*phase(t,9.5,9.8)*(1-phase(t,10.3,10.5))]:t>10.6&&t<11.5?[O3+1.6,1.9,-.4,.45*phase(t,10.7,10.9)*(1-phase(t,11.25,11.5))]:[0,0,0,0];
     U.uRow.value.set(...rowAt);
     block.count=shown;block.visible=shown>0;block.instanceMatrix.needsUpdate=block.instanceColor.needsUpdate=true;
 
     // --- gaps
-    const gap=t<3?Math.max(5.7*phase(t,hit,.8),t>hit?.05:0):0;U.uGapA.value.y=gap;
+    const gap=t<3?Math.max(6.1*phase(t,hit,.8),t>hit?.05:0):0;U.uGapA.value.y=gap;
     walls[0].forEach(w=>{w.visible=gap>.001;w.position.x=L+w.side*gap});beds[0].visible=gap>.001;
     towns.forEach((b,i)=>{const on=phase(t,.82,.95)*(1-phase(t,2.6,2.8));b.mesh.visible=on>.01;b.mesh.position.y=mix(-1.1,.75,on)});
     rooster.visible=t>1&&t<3;{const q=phase(t,1.14,1.34),hop=Math.abs(Math.sin(sec*3.2))*.07;rooster.position.set(L+7.1,mix(7,0,q*q)+hop*q,-5.1);rooster.rotation.y=-.12+Math.sin(sec*.8)*.12}
@@ -529,9 +529,9 @@ window.Churro3D=function(canvas,opts){
 
     // --- gate and product
     const gs=t>4.6&&t<5.86;gate.visible=gs;const open=phase(t,5.3,5.52);leafs[0].rotation.y=open*1.75;leafs[1].rotation.y=-open*1.75;
-    brain.visible=queue.visible=t>5&&t<8;
+    brain.visible=t>5&&t<7;queue.visible=t>6.02&&t<8;
     // --- coin
-    coin.visible=t>8.5&&t<10.5;const c=clamp((t-8.6)/.36),land=clamp((t-8.86)/.14);
+    coin.visible=t>8.44&&t<10.5;const c=clamp((t-8.46)/.3),land=clamp((t-8.67)/.14);
     const cy=c<.72?1.35+7*(1-(c/.72)**2):1.35+.55*Math.abs(Math.sin((c-.72)/.28*Math.PI))*(1-c)*3;
     coin.position.set(O1+1.5,cy,0);coin.rotation.y=(1-ease(c))*18-.28+(c===1?Math.sin(sec*.9)*.16:0);coin.rotation.z=Math.sin(land*14)*(1-land)*.12;
     U.uTrail.value.set(O1-2.1,t>8.95&&t<11.6?(t>=11?O3+60*phase(t,11,11.5):x):0);
@@ -544,9 +544,9 @@ window.Churro3D=function(canvas,opts){
     cp.set(mix(A.c[0],B.c[0],s),mix(A.c[1],B.c[1],s),mix(A.c[2],B.c[2],s));cl.set(mix(A.l[0],B.l[0],s),mix(A.l[1],B.l[1],s),mix(A.l[2],B.l[2],s));
     hv.set(x,y*.55,z);
     if(w){const g=ease(clamp(w*1.12));off.set(...r.o).add(hv);cp.lerp(off,g);off.copy(hv);off.y+=1.1;off.x+=b===9?2.4:.8;cl.lerp(off,g)}
-    const hold=1-Math.sin(Math.PI*clamp(u));
+    const hold=(1-Math.sin(Math.PI*clamp(u)))*(t>5.5&&t<7.5?.2:1);
     cp.x+=Math.sin(sec*.21)*.35*hold;cp.y+=Math.sin(sec*.29+1)*.13*hold;
-    for(const [at,amp] of [[hit,.17],[1.9,.1],[8.03,.06],[8.86,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
+    for(const [at,amp] of [[hit,.17],[1.8,.1],[8.03,.06],[8.67,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
     let fov=mix(A.f,B.f,s)+7*w;
     if(b===12||a===12){const need=1.1+(wide+1.5)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=portrait?9.5:Math.max(9.6,need);D[12].l[1]=portrait?3:2.25}
     if(portrait){fov=mix(fov,64,.9);const pull=mix(2.1,1.05,w);cp.sub(cl).multiplyScalar(pull).add(cl);cp.y=Math.max(.35,cp.y)}
@@ -563,7 +563,7 @@ window.Churro3D=function(canvas,opts){
   function pace(now,moving){
     const d=now-lastAt;lastAt=now;if(d<=0||d>250)return;
     slow=slow*.96+(d>20.5?.04:0);smooth=d<18.5?smooth+1:Math.max(0,smooth-12);
-    if(slow>.55&&tier<tiers.length-1){barred=now+25000;tier++;slow=smooth=0;resize(width,height)}
+    if(slow>(tier===tiers.length-2?.75:.55)&&tier<tiers.length-1){barred=now+25000;tier++;slow=smooth=0;resize(width,height)}
     else if(smooth>170&&!moving&&tier&&now>barred){tier--;smooth=0;resize(width,height)}
   }
   function label(i){const s=screens[i];off.set(s.mesh.position.x,stacked?s.mesh.position.y-s.h/2-.2:-.12,s.mesh.position.z+.5).project(camera);return [(off.x+1)/2*width,(1-off.y)/2*height]}

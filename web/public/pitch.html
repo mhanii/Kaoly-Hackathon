@@ -99,8 +99,8 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 .slot:after{left:auto;right:16%}
 .slot:first-child:not(:last-child){transform:rotateY(11deg)}.slot:last-child:not(:first-child){transform:rotateY(-11deg)}
 .frame{display:block;position:relative;aspect-ratio:16/9}
-.frame video,.frame img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
-.frame img{object-fit:contain;background:#fff}
+.frame video,.frame img,.frame canvas{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
+.frame img,.frame canvas{object-fit:contain;background:#fff}
 .frame.vid:after{content:"";position:absolute;inset:0;margin:auto;width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;background:#fcfaf5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e04c08' d='M9 6.5 18 12l-9 5.5Z'/%3E%3C/svg%3E") center/78%;box-shadow:0 4px 24px #0007;transition:scale .2s}
 .slot:hover .vid:after{scale:1.12}
 .cap{position:absolute;top:calc(100% + var(--u)*1.2);left:0;right:0;font-size:calc(var(--u)*1.8);color:var(--soft);letter-spacing:-.03em;line-height:1.25}
@@ -121,7 +121,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 .card dt,.card dd{margin:0;padding:.5em 0;border-top:1px solid #e9dfd5}.card dt{color:#62584f;padding-right:2.4em}.card dd{font-weight:560}
 .card li{font-size:calc(var(--u)*3.1);font-weight:580;letter-spacing:-.055em;line-height:1.12;padding:.62em 0;border-top:1px solid #e9dfd5}
 #theatre{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#090908}
-#theatre video,#theatre img{width:100%;height:100%;object-fit:contain;display:block}
+#theatre video,#theatre img,#theatre canvas{width:100%;height:100%;object-fit:contain;display:block}
 #theatre button{position:absolute;z-index:2;right:20px;top:20px;width:52px;height:52px;border-radius:50%;background:#fcfaf5;color:#111;font-size:26px;display:grid;place-items:center}
 
 /* Short facts */
@@ -609,7 +609,7 @@ const $=id=>document.getElementById(id);
 // so running backwards puts the signs up again and closes the gate.
 // place: section, stop: where Churro stands in it, ms: travel time to this beat.
 const beats=[
-  {place:0,stop:0,key:0},{place:0,stop:1,key:0,ms:4300},{place:1,stop:0,key:0},{place:2,stop:0,key:0},
+  {place:0,stop:0,key:0},{place:0,stop:1,key:0,ms:2300},{place:1,stop:0,key:0},{place:2,stop:0,key:0},
   {place:3,stop:0,key:0},{place:3,stop:1,key:0,ms:2200},
   {place:4,stop:0,key:1,ms:2600},{place:5,stop:0,key:1},{place:6,stop:0,key:1},
   {place:7,stop:0,key:2,ms:3000},{place:8,stop:0,key:2},{place:9,stop:0,key:2},
@@ -719,7 +719,7 @@ let stage=null,shelf=[];
 const words=[['#sells'],['#yet'],['#late .line','#late .note'],['#visits .line'],[],['#say'],['#see .line'],[],['#tap .line','#approve'],['#o1 p','#o1 .note'],['#o2 h2','#o2 p'],['#o3 h2','#o3 .note','#o3 .under'],['#today .line'],['#end .line','#end .site']]
   .map(list=>list.flatMap(q=>[...document.querySelectorAll(q)]));
 // When a line arrives late or leaves early, so that the picture can speak first.
-const cue={1:[.2,.34],2:[.28,.42],3:[.2,.36],5:[.8,.97],6:[.8,.97],8:[.72,.92],9:[.84,.98],11:[.72,.95],12:[.6,.85],13:[.72,.97]};
+const cue={1:[.2,.34],2:[.28,.42],3:[.2,.36],5:[.8,.97],6:[.8,.97],8:[.72,.92],9:[.58,.74],11:[.72,.95],12:[.6,.85],13:[.72,.97]};
 function paint3(now){
   const t=position,seen=stage.render(t,now);
   words.forEach((list,i)=>{
@@ -869,12 +869,13 @@ function go(to){
   (function move(now){
     const f=ms?clamp((now-then)/ms):1;
     position=f<1?mix(from,to,mix(f,ease(f),.45)):to;
-    if(!stage||f===1)scrollTo(0,position*unit);
+    if(f===1)scrollTo(0,position*unit);
     if(f<1)glide=requestAnimationFrame(move);
     else{target=undefined;rest=to;history.replaceState({beat:to},'');if(reduced.matches||!ms)paint()}
   })(then);
 }
-const step=d=>go(Math.round(target??rest)+d);
+// Pressed again before he arrives: finish that step at once, start the next.
+const step=d=>{if(target!==undefined&&stage){position=rest=target;target=undefined}go(Math.round(target??rest)+d)};
 function rested(){
   if(target!==undefined||touching)return;
   const d=position-rest;
@@ -929,18 +930,29 @@ function show(node){
   if(node.matches('video')){node.controls=true;node.muted=false;node.currentTime=0;node.play().catch(()=>{})}
 }
 function hide(){
-  const node=theatre.querySelector('video,img');
+  const node=theatre.querySelector('video,img,canvas');
   if(node){if(node.pause){node.pause();node.controls=false;node.muted=true}home.append(node)}
 }
 theatre.onclose=hide;
 theatre.onclick=e=>{if(!e.target.matches('video'))theatre.close()};
 const captions=fetch('pitch/captions.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+// The message without its header, in wider lines: the same pixels, cut between
+// words of its fixed-width type. Any other picture is shown as it is.
+function letter(img){
+  const W=img.naturalWidth,H=img.naturalHeight,c=document.createElement('canvas'),x=c.getContext('2d');
+  if(W!==1268||H!==368){c.width=W;c.height=H;x.drawImage(img,0,0);return c}
+  const ch=(1161.5-41)/87,rows=[[[196,0,11]],[[265,0,38]],[[265,38,81]],[[265,81,88],[300,0,40]],[[300,40,73]]],k=2,line=36,pad=24;
+  c.width=Math.round((46.2*ch+pad*2)*k);c.height=(rows.length*line+14+pad*1.3)*k;
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';
+  rows.forEach((parts,r)=>{let at=pad;for(const [y,from,to] of parts){const w=(to-from)*ch;x.drawImage(img,40.5+from*ch,y,w,33,at*k,(pad*.6+r*line+(r?14:0))*k,w*k,33*k);at+=w}});
+  return c;
+}
 const slots=['call-1.mp4','call-2.mp4','email.png'].map(file=>{
   const name=file.split('.')[0],video=file.endsWith('mp4');
   const media=document.createElement(video?'video':'img');
   return new Promise(done=>{
     media.onerror=()=>done();
-    media[video?'onloadeddata':'onload']=()=>done({name,video,media});
+    media[video?'onloadeddata':'onload']=()=>done({name,video,media:video?media:letter(media)});
     if(video){media.muted=media.playsInline=true;media.loop=false;media.preload='auto'}else media.alt='';
     media.src='pitch/'+file;
   });
@@ -961,7 +973,7 @@ const sound=(()=>{
     if(cut){const s=ac.createBufferSource(),q=ac.createBiquadFilter();s.buffer=hiss;q.type='lowpass';q.frequency.value=cut;s.connect(q).connect(g);s.start(n);s.stop(n+Math.min(.6,len))}
   }
   function light(){[261.6,329.6,392,523.3,784].forEach((f,i)=>{const n=ac.currentTime+i*.07,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.09,n+.25);g.gain.exponentialRampToValueAtTime(.0001,n+2.4);o.connect(g).connect(out);o.start(n);o.stop(n+2.5)})}
-  const marks=[[.665,()=>hit(70,.9,.9,500)],[1.9,()=>hit(75,.8,.6,500)],[4.2,()=>hit(150,.3,.5,2400)],[4.3,()=>hit(130,.3,.5,2400)],[4.41,()=>hit(115,.3,.5,2400)],[5.3,()=>hit(60,.9,.35,300)],[8.01,()=>hit(900,.05,.3,6000)],[8.08,light],[8.86,()=>hit(1300,.8,.16,0)],[11.8,()=>hit(220,.5,.25,1800)]];
+  const marks=[[.665,()=>hit(70,.9,.9,500)],[1.8,()=>hit(75,.8,.6,500)],[4.2,()=>hit(150,.3,.5,2400)],[4.3,()=>hit(130,.3,.5,2400)],[4.41,()=>hit(115,.3,.5,2400)],[5.3,()=>hit(60,.9,.35,300)],[8.01,()=>hit(900,.05,.3,6000)],[8.08,light],[8.67,()=>hit(1300,.8,.16,0)],[11.8,()=>hit(220,.5,.25,1800)]];
   return {
     toggle(){if(!ac){ac=new AudioContext();out=ac.createGain();out.connect(ac.destination);hiss=noise()}on=!on;ac.resume();out.gain.value=on?.6:0;if(on)hit(600,.06,.2,0);return on},
     follow(t,now){
@@ -981,7 +993,7 @@ if(window.Churro3D&&window.THREE&&!reduced.matches&&!/[?&]2d\b/.test(location.se
     await document.fonts.load('700 40px Geist');
     stage=Churro3D($('stage'),{base:'vendor/'});
     document.body.classList.add('three');
-    [0,4300,4600,6000,2000,2600,3000,1900,2400,3600,1900,1900,2400,2400].forEach((ms,i)=>beats[i].ms=ms);
+    [0,2200,2200,2300,1700,1900,2200,1600,1800,2300,1700,1700,1900,1900].forEach((ms,i)=>beats[i].ms=ms);
   }catch(e){stage=null;document.body.classList.remove('three')}
 }
 $('stage').addEventListener('webglcontextlost',()=>{stage=null;document.body.classList.remove('three');places.forEach(el=>el.style.opacity='');resize()});
