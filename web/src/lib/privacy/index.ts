@@ -4,7 +4,9 @@ export type TokenKind = "PERSON" | "CLIENT" | "EMAIL" | "PHONE" | "ADDRESS" | "S
 
 /** One run = one map real<->token, kept in server memory only. Never log it, never send it. */
 export type Run = { readonly id: string };
-export type MaskResult = { text: string; masked: number; kinds: Partial<Record<TokenKind, number>> };
+/** One replacement, in text order. start/end index the ORIGINAL text, outStart/outEnd the masked text. For the scramble animation. */
+export type Replacement = { start: number; end: number; type: TokenKind; token: string; outStart: number; outEnd: number };
+export type MaskResult = { text: string; masked: number; kinds: Partial<Record<TokenKind, number>>; replacements: Replacement[] };
 /** For the UI: what the AI saw next to what the human sees, plus counts. */
 export type PrivacyView = { seen: string; shown: string; masked: number; kinds: Partial<Record<TokenKind, number>>; note: string };
 
@@ -27,3 +29,5 @@ export const throughGateway = (prompt: string, run: Run, send: (maskedPrompt: st
 /** True if this phone number or email belongs to a contact in the Brévane data (can never be messaged). */
 export const isBlockedContact = (value: string): boolean => impl.isBlockedContact(value);
 export { exchanges, knownLoaded } from "./engine.ts";
+export { fill, VARIABLES, listVariables } from "./fill.ts";
+export type { FillResult, FillSegment, VariableName } from "./fill.ts";

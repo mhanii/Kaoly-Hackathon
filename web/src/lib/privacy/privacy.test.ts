@@ -111,3 +111,29 @@ test("known limits (informational)", () => {
   const out = hard.map((t) => `${JSON.stringify(t)} -> ${JSON.stringify(mask(t, newRun()).text)}`);
   console.log("LIMITS\n  " + out.join("\n  "));
 });
+
+import { fill } from "./index.ts";
+test("mask returns ordered replacements with positions", () => {
+  const t = "Bonjour, appelez M. Dupont au 06 39 98 12 45 merci.";
+  const r = mask(t, newRun());
+  assert.equal(r.replacements.length, r.masked);
+  let prev = -1;
+  for (const x of r.replacements) {
+    assert.ok(x.start > prev); prev = x.end;
+    assert.equal(r.text.slice(x.outStart, x.outEnd), x.token);
+  }
+  assert.equal(t.slice(r.replacements[1]!.start, r.replacements[1]!.end), "06 39 98 12 45");
+  assert.equal(r.replacements[1]!.type, "PHONE");
+});
+test("fill: known variables, escaping, and blocking", () => {
+  const ok = fill("Bonjour {{contact.name}}, facture {{invoice.number}}.", { "contact.name": "Émilie <b>Simon</b> {{x}}", "invoice.number": "LY-F2026-03811" });
+  assert.ok(ok.ok);
+  if (ok.ok) { assert.ok(!ok.text.includes("<b>") && !ok.text.includes("{{")); assert.ok(ok.text.endsWith("LY-F2026-03811.")); assert.equal(ok.segments.filter((s) => s.variable).length, 2); }
+  const unk = fill("Bonjour {{contact.nom}}", { "contact.name": "A" });
+  assert.ok(!unk.ok && unk.problems[0]!.problem === "misspelt" && unk.problems[0]!.hint === "contact.name");
+  const un2 = fill("Total {{price.total}}", {});
+  assert.ok(!un2.ok && un2.problems[0]!.problem === "unknown" && un2.message.includes("price.total"));
+  const empty = fill("Bonjour {{contact.name}}", { "contact.name": "  " });
+  assert.ok(!empty.ok && empty.problems[0]!.problem === "empty");
+  assert.ok(!fill("Bonjour {{contact.name", { "contact.name": "A" }).ok);
+});

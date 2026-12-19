@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MaskResult, PrivacyView, Run, TokenKind } from "./index";
+import type { MaskResult, Replacement, PrivacyView, Run, TokenKind } from "./index.ts";
 
 type Known = { clients: string[]; persons: string[]; firstNames: string[]; blockedEmails: string[]; blockedPhones: string[] };
 type State = { map: Map<string, string>; real: Map<string, string>; counts: Record<string, number>; exchanges: { seen: string; shown: string; masked: number; at: number }[]; at: number };
@@ -134,13 +134,17 @@ export function mask(text: string, run: Run): MaskResult {
   const spans = detect(text);
   let out = "", at = 0;
   const kinds: Partial<Record<TokenKind, number>> = {};
+  const replacements: Replacement[] = [];
   for (const sp of spans) {
-    out += text.slice(at, sp.a) + token(s, sp.kind, text.slice(sp.a, sp.b));
+    out += text.slice(at, sp.a);
+    const tok = token(s, sp.kind, text.slice(sp.a, sp.b));
+    replacements.push({ start: sp.a, end: sp.b, type: sp.kind, token: tok, outStart: out.length, outEnd: out.length + tok.length });
+    out += tok;
     kinds[sp.kind] = (kinds[sp.kind] ?? 0) + 1;
     at = sp.b;
   }
   out += text.slice(at);
-  return { text: out, masked: spans.length, kinds };
+  return { text: out, masked: spans.length, kinds, replacements };
 }
 
 export function maskDeep<T>(value: T, run: Run): T {
