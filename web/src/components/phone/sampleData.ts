@@ -45,7 +45,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Lyon contract visit (billing guard)",
     hintFr: "Bloque la surfacturation grâce aux règles du contrat",
     hintEn: "Blocks overcharging using contract rules",
-    text: "Intervention terminée sur la machine à glaçons sous contrat, électrovanne ELECV-POL-107 remplacée en 40 minutes, tout fonctionne.",
+    text: "Intervention terminée sur la machine à glaçons sous contrat, thermostat THERM-UNI-100 remplacé en 40 minutes, tout fonctionne.",
     recommendedJobId: "PLAN-2026-0097",
   },
   {

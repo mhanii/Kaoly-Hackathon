@@ -119,6 +119,7 @@ export function TechnicianStudio({ initialJobs }: Props) {
 
   const waitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const outboxRef = useRef<PendingNote[]>(outbox);
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const isOffline = browserOffline || simulateOffline;
 
   const selectedJob = useMemo(
@@ -244,6 +245,7 @@ export function TechnicianStudio({ initialJobs }: Props) {
           },
         }));
         setSamplesOpen(false);
+        scrollAreaRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         if (opts.fromOutboxId) {
           persistOutbox(
             outboxRef.current.filter((x) => x.id !== opts.fromOutboxId),
@@ -351,12 +353,12 @@ export function TechnicianStudio({ initialJobs }: Props) {
   const baseProposals = baseThread?.proposals ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-[1248px] px-0 sm:px-6 py-0 sm:py-6 flex-1">
-      <div className="grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6 items-start">
+    <main className="mx-auto w-full max-w-[1248px] px-0 sm:px-5 py-0 sm:py-5 flex-1">
+      <div className="grid grid-cols-1 min-[960px]:grid-cols-[396px_minmax(0,1fr)] gap-5 items-start">
         {/* LEFT COLUMN: Phone-width one-hand technician interface */}
         <section
           aria-label={t("Écran technicien mobile", "Technician mobile screen")}
-          className="w-full max-w-[430px] mx-auto lg:mx-0 lg:sticky lg:top-6 bg-[#FAFAFA] sm:rounded-[34px] sm:border sm:border-black/10 sm:shadow-[0_12px_36px_rgba(0,0,0,0.06)] flex flex-col overflow-hidden min-h-[calc(100dvh-65px)] sm:min-h-[760px] sm:max-h-[calc(100dvh-96px)]"
+          className="w-full max-w-[430px] mx-auto min-[960px]:mx-0 min-[960px]:sticky min-[960px]:top-5 bg-[#FAFAFA] sm:rounded-[34px] sm:border sm:border-black/10 sm:shadow-[0_12px_36px_rgba(0,0,0,0.06)] flex flex-col overflow-hidden min-h-[calc(100dvh-106px)] sm:min-h-[720px] sm:max-h-[calc(100dvh-88px)]"
         >
           {/* Phone top strip */}
           <div className="bg-white px-4 pt-3 pb-2.5 border-b border-black/[0.06] flex items-center justify-between gap-2">
@@ -380,7 +382,10 @@ export function TechnicianStudio({ initialJobs }: Props) {
           </div>
 
           {/* Scrollable middle area */}
-          <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+          <div
+            ref={scrollAreaRef}
+            className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3"
+          >
             {/* Active job selector */}
             <JobPickerSheet
               jobs={jobs}
@@ -567,7 +572,7 @@ export function TechnicianStudio({ initialJobs }: Props) {
             </section>
 
             {/* Mobile-only quick link to office thread & demo reset */}
-            <div className="lg:hidden flex flex-wrap items-center justify-between gap-2 pt-1 pb-2">
+            <div className="min-[960px]:hidden flex flex-wrap items-center justify-between gap-2 pt-1 pb-2">
               <Link
                 href={`/fil/${selectedJob.id}`}
                 className="min-h-[44px] px-3.5 rounded-full bg-white border border-black/10 text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1.5"
@@ -587,21 +592,23 @@ export function TechnicianStudio({ initialJobs }: Props) {
           </div>
 
           {/* Sticky bottom thumb dock: Hold-to-Talk + Type */}
-          <VoiceRecorderDock
-            busy={busy}
-            elapsedWaitingSec={elapsedWaitingSec}
-            offline={isOffline}
-            onSubmitText={async (text) => {
-              await sendPayload(selectedJob, { text });
-            }}
-            onSubmitAudio={async (audio) => {
-              await sendPayload(selectedJob, { audio });
-            }}
-          />
+          <div className="sticky bottom-0 z-20 sm:static">
+            <VoiceRecorderDock
+              busy={busy}
+              elapsedWaitingSec={elapsedWaitingSec}
+              offline={isOffline}
+              onSubmitText={async (text) => {
+                await sendPayload(selectedJob, { text });
+              }}
+              onSubmitAudio={async (audio) => {
+                await sendPayload(selectedJob, { audio });
+              }}
+            />
+          </div>
         </section>
 
-        {/* RIGHT COLUMN (Desktop >= lg): Live Office View */}
-        <div className="hidden lg:block min-w-0">
+        {/* RIGHT COLUMN (Desktop >= 960px): Live Office View */}
+        <div className="hidden min-[960px]:block min-w-0">
           <OfficeLivePane
             job={selectedJob}
             baseEvents={baseEvents}
