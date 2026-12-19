@@ -214,6 +214,10 @@ start_live() {
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls.certresolver=letsencrypt" \
     --label "traefik.http.services.${CONTAINER_NAME}.loadbalancer.server.port=3000" \
     "$img" >/dev/null
+  # Private Odoo, when installed: reachable from the app only.
+  if docker network inspect kaoly-odoo-net >/dev/null 2>&1; then
+    docker network connect kaoly-odoo-net "$CONTAINER_NAME" || echo "Odoo network not attached" >&2
+  fi
 }
 
 echo "Starting live ${CONTAINER_NAME} (${IMAGE_TAG})..."
