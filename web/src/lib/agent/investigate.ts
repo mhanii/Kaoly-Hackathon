@@ -27,7 +27,6 @@ import type {
   InvestigateStartEvent,
   InvestigateStepEvent,
   InvestigatorOutput,
-  RunRecord,
 } from "./types.ts";
 
 export const AGENT_BUDGET: AgentBudget = {

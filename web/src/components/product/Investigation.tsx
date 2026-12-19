@@ -285,6 +285,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
   const received = host.messages.filter((m) => m.from === "customer").at(-1);
   const current = directory?.cases.find((c) => c.id === id);
   const sender = customer ?? current?.clientName ?? "";
+  const subject = lead ? mail.subject : (email?.subject ?? "");
   const [locked, setLocked] = useState<string>();
   const incoming = lead ? (received?.text ?? mail.body) : email?.body;
   const source =
@@ -418,12 +419,13 @@ export default function Investigation({ id, customer, job, email }: Props) {
     const documentSource = incoming ?? source;
     setLocked(documentSource);
     setPhase("preparing");
+    setMask(undefined);
     setShowMask(false);
     setSteps([]);
     setResult(undefined);
     setMode(undefined);
     try {
-      const prepared = await prepareDocument(sender, documentSource);
+      const prepared = await prepareDocument(sender, documentSource, subject);
       setMask(prepared);
       setPhase("masking");
     } catch {
@@ -440,6 +442,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
     controller.current?.abort();
     setPhase("idle");
     setLocked(undefined);
+    setMask(undefined);
     setShowMask(false);
     setSteps([]);
     setMode(undefined);
@@ -503,7 +506,11 @@ export default function Investigation({ id, customer, job, email }: Props) {
               {privacy ? (
                 <Scramble
                   parts={[{ from: sender, to: mask.sender }]}
-                  onDone={mask.body.masked ? undefined : startMasked}
+                  onDone={
+                    mask.body.masked || mask.heading.masked
+                      ? undefined
+                      : startMasked
+                  }
                 />
               ) : showMasked ? (
                 mask.sender
@@ -511,9 +518,22 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 sender
               )}
             </div>
-            {(lead || email) && (
+            {subject && (
               <div className="i-subject">
-                {lead ? mail.subject : email?.subject}
+                {privacy ? (
+                  <Scramble
+                    parts={maskParts(subject, mask.heading)}
+                    onDone={
+                      mask.heading.masked && !mask.body.masked
+                        ? startMasked
+                        : undefined
+                    }
+                  />
+                ) : showMasked ? (
+                  mask.heading.text
+                ) : (
+                  subject
+                )}
               </div>
             )}
             <blockquote lang={lead || email ? "fr" : lang}>
