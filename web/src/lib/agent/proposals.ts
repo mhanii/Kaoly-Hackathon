@@ -1,3 +1,4 @@
+import {term} from "../source-english.ts";
 // Deterministic "fixed checklist, no AI" analyzer and independent test baseline.
 // NEVER used inside the AI model path (per AGENT_DESIGN.md).
 import { fill, type VariableName } from "../privacy/index.ts";
@@ -206,7 +207,7 @@ export function analyzeCaseDeterministic(
       verdictStatus = "ask_human";
       verdict = "ask_human";
       storyParts.push(
-        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${siretLink.idfStatus}", while Lyon EBP (${siretLink.lyonClient}) marks Actif="${siretLink.lyonActive}".`,
+        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${term(siretLink.idfStatus)}", while Lyon EBP (${siretLink.lyonClient}) marks active="${term(siretLink.lyonActive)}".`,
       );
       claims.push(claim("c-siret-mismatch", storyParts[storyParts.length - 1], [siretRowId], returnedRows));
       const qid = `${caseId}:siret:${siretLink.siretHash}`;
@@ -258,19 +259,19 @@ export function analyzeCaseDeterministic(
 
     const primary = computeExpected(invTarget);
     const primaryEv: Evidence[] = [
-      makeEvidence(invTarget.id, returnedRows, invTarget.file, `${eur(primary.charged)} HT`),
+      makeEvidence(invTarget.id, returnedRows, invTarget.file, `${eur(primary.charged)} excl. VAT`),
       ...(primary.sheet ? [makeEvidence(primary.sheet.id, returnedRows, "interventions_lyon", primary.sheet.observations)] : []),
       ...(primary.visit ? [makeEvidence(primary.visit.id, returnedRows, "interventions_idf", primary.visit.report)] : []),
-      ...(primary.contract ? [makeEvidence(primary.contract.contrat_id, returnedRows, "contrats_maintenance", `${primary.contract.formule} (${primary.contract.statut})`)] : []),
+      ...(primary.contract ? [makeEvidence(primary.contract.contrat_id, returnedRows, "contrats_maintenance", `${primary.contract.formule} (${primary.contract.statut === "actif" ? "active" : "inactive"})`)] : []),
       ...(emailObj ? [makeEvidence(emailObj.id, returnedRows, "courriels", emailObj.body)] : []),
     ];
 
     // Check if "encore" / multi-invoice applies (e.g. M033418 -> 411LY2474)
-    const checkMulti = Boolean(emailObj && /encore/i.test(bodyText)) && serviceInvs.length > 1;
+    const checkMulti = Boolean(emailObj && /again|encore/i.test(bodyText)) && serviceInvs.length > 1;
     const allComputed = checkMulti ? serviceInvs.map(computeExpected) : [primary];
     const unpaidOver = allComputed.filter((x) => !x.inv.paidDate && x.delta > 0.01);
     const paidOver = allComputed.filter((x) => x.inv.paidDate && x.delta > 0.01);
-    const misuseItem = allComputed.find((x) => /utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
+    const misuseItem = allComputed.find((x) => /usage problem|utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
 
     if (checkMulti && unpaidOver.length > 1) {
       const unpaidHt = Math.round(unpaidOver.reduce((s, x) => s + x.delta, 0) * 100) / 100;
@@ -283,10 +284,10 @@ export function analyzeCaseDeterministic(
       const sheetIds = allComputed.map((x) => x.sheet?.id).filter(Boolean) as string[];
       const allInvIds = allComputed.map((x) => x.inv.id);
       storyParts.push(
-        `Investigating "encore" on ${emailObj?.id ?? invTarget.id} uncovered ${allComputed.length} service invoices for ${clientName} under active Premium contract ${primary.contract?.contrat_id ?? ""}: ` +
-        `${unpaidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalHt ?? 0)} HT unpaid)`).join(" + ")} = ${eur(unpaidHt)} HT (${eur(unpaidTtc)} TTC) due to be cancelled/credited, plus ` +
-        `${paidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalTtc ?? 0)} TTC paid)`).join(" + ")} = ${eur(paidTtc)} TTC already paid.` +
-        (misuseItem ? ` Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}) notes user misuse ("porte mal fermée / surcharge"), and conditions_contrats_2026.md has NO misuse exclusion clause — ask a human before refunding.` : ""),
+        `Investigating “again” on ${emailObj?.id ?? invTarget.id} uncovered ${allComputed.length} service invoices for ${clientName} under active Premium contract ${primary.contract?.contrat_id ?? ""}: ` +
+        `${unpaidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalHt ?? 0)} excl. VAT unpaid)`).join(" + ")} = ${eur(unpaidHt)} excl. VAT (${eur(unpaidTtc)} incl. VAT) due to be cancelled/credited, plus ` +
+        `${paidOver.map((x) => `${x.inv.id} (${eur(x.inv.totalTtc ?? 0)} incl. VAT paid)`).join(" + ")} = ${eur(paidTtc)} incl. VAT already paid.` +
+        (misuseItem ? ` Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}) notes user misuse ("door not fully closed / overload"), and conditions_contrats_2026.md has NO misuse exclusion clause — ask a human before refunding.` : ""),
       );
       claims.push(claim(
         "c-multi-overcharge",
@@ -297,13 +298,13 @@ export function analyzeCaseDeterministic(
 
       proposals.push(signDraft(caseId, {
         kind: "block_invoice",
-        title: `Credit unpaid invoices ${invIds.join(" + ")}: ${eur(unpaidHt)} HT (${eur(unpaidTtc)} TTC) & stop reminders`,
+        title: `Credit unpaid invoices ${invIds.join(" + ")}: ${eur(unpaidHt)} excl. VAT (${eur(unpaidTtc)} incl. VAT) & stop reminders`,
         why: `Active Premium contract ${primary.contract?.contrat_id ?? ""} covers travel, labour, and parts on all machines. Stop payment reminders.`,
         rule: RULES.invoice_block,
         evidence: [
           ...primaryEv,
           ...unpaidOver.filter(({ inv }) => inv.id !== invTarget.id)
-            .map(({ inv, charged }) => makeEvidence(inv.id, returnedRows, inv.file, `${eur(charged)} HT`)),
+            .map(({ inv, charged }) => makeEvidence(inv.id, returnedRows, inv.file, `${eur(charged)} excl. VAT`)),
         ],
         needsApproval: true,
         owner: billingOwnerFor(unpaidHt, true),
@@ -317,8 +318,8 @@ export function analyzeCaseDeterministic(
         if (!ans) {
           question = {
             id: qid,
-            prompt: `Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}, ${eur(misuseItem.inv.totalTtc ?? 0)} TTC paid) notes user misuse ("porte mal fermée / surcharge"). Contract terms state NO misuse exclusion. Refund it too (total ${eur(paidTtc)} TTC) or exclude it?`,
-            options: ["Refund all paid invoices (515.30 EUR TTC)", "Exclude LY25-4997 misuse visit (refund 226.10 EUR TTC only)"],
+            prompt: `Visit ${misuseItem.sheet?.id} (${misuseItem.inv.id}, ${eur(misuseItem.inv.totalTtc ?? 0)} incl. VAT paid) notes user misuse ("door not fully closed / overload"). Contract terms state NO misuse exclusion. Refund it too (total ${eur(paidTtc)} incl. VAT) or exclude it?`,
+            options: ["Refund all paid invoices (515.30 EUR incl. VAT)", "Exclude LY25-4997 misuse visit (refund 226.10 EUR incl. VAT only)"],
             impact: "Determines final paid refund amount and adds a clear rule to Company Brain.",
           };
         } else {
@@ -326,7 +327,7 @@ export function analyzeCaseDeterministic(
         }
       }
 
-      const tpl = "Bonjour {{contact.name}}, nous avons bien vérifié votre contrat {{contract.plan}} ({{contract.id}}) pour {{customer.name}}. Nous préparons l'annulation des factures impayées ({{invoice.number}}) et bloquons les relances. Bien cordialement, {{sender.name}}.";
+      const tpl = "Hello {{customer.name}}, we checked your {{contract.plan}} contract ({{contract.id}}). We’re preparing a credit for the unpaid invoices, including {{invoice.number}}, and pausing reminders. Kind regards, {{sender.name}}.";
       addMessageProposal(
         `Reply to ${emailObj?.id ?? invTarget.id} confirming cancellation of unpaid invoices and refund check.`,
         tpl,
@@ -339,17 +340,17 @@ export function analyzeCaseDeterministic(
       verdictStatus = "proven";
       verdict = essentielPartial ? "customer_partially_wrong" : "overcharged";
       storyParts.push(
-        `Lyon EBP billed ${eur(primary.charged)} HT on ${invTarget.id} (${primary.sheet?.id ?? ""}), whereas 2026 rules give ${eur(primary.expected.totalHt)} HT (overcharged by ${eur(primary.delta)} HT). ` +
+        `Lyon EBP billed ${eur(primary.charged)} excl. VAT on ${invTarget.id} (${primary.sheet?.id ?? ""}), whereas 2026 rules give ${eur(primary.expected.totalHt)} excl. VAT (overcharged by ${eur(primary.delta)} excl. VAT). ` +
         (essentielPartial
-          ? `Note: customer falsely claims Essentiel covers labour — Essentiel covers travel (69,00 €) only, labour (${eur(primary.expected.totalHt)} HT) remains billed.`
+          ? `Note: customer falsely claims Essentiel covers labour — Essentiel covers travel (€69.00) only, labour (${eur(primary.expected.totalHt)} excl. VAT) remains billed.`
           : `Active contract ${primary.contract?.contrat_id ?? ""} (${primary.contract?.formule ?? ""}) applies.`),
       );
       claims.push(claim("c-overcharge", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])], returnedRows));
 
       proposals.push(signDraft(caseId, {
         kind: "block_invoice",
-        title: `Credit ${invTarget.id}: -${eur(primary.delta)} HT (due ${eur(primary.expected.totalHt)} HT instead of ${eur(primary.charged)} HT)`,
-        why: `Overcharged ${eur(primary.delta)} HT. ${[...new Set(primary.expected.covered)].join(". ")}`,
+        title: `Credit ${invTarget.id}: -${eur(primary.delta)} excl. VAT (due ${eur(primary.expected.totalHt)} excl. VAT instead of ${eur(primary.charged)} excl. VAT)`,
+        why: `Overcharged ${eur(primary.delta)} excl. VAT. ${[...new Set(primary.expected.covered)].join(". ")}`,
         rule: RULES.invoice_block,
         evidence: primaryEv,
         needsApproval: true,
@@ -359,8 +360,8 @@ export function analyzeCaseDeterministic(
       }, { credit: invTarget.id, delta: primary.delta }));
 
       const tpl = essentielPartial
-        ? "Bonjour {{contact.name}}, concernant la facture {{invoice.number}} ({{customer.name}}), votre contrat {{contract.plan}} ({{contract.id}}) couvre le déplacement (avoir de {{refund.amount}}), mais la main-d'œuvre reste due sur une visite initiale. Bien cordialement, {{sender.name}}."
-        : "Bonjour {{contact.name}}, nous avons vérifié la facture {{invoice.number}} ({{customer.name}}) avec votre contrat {{contract.plan}} ({{contract.id}}) et préparons un avoir de {{refund.amount}}. Bien cordialement, {{sender.name}}.";
+        ? "Hello {{customer.name}}, your {{contract.plan}} contract covers travel on invoice {{invoice.number}} (credit: {{refund.amount}}). Labour is still payable on an initial visit. Kind regards, {{sender.name}}."
+        : "Hello {{customer.name}}, we checked invoice {{invoice.number}} against your {{contract.plan}} contract and are preparing a credit of {{refund.amount}}. Kind regards, {{sender.name}}.";
       addMessageProposal(
         `Reply to dispute on ${invTarget.id}.`,
         tpl,
@@ -373,14 +374,14 @@ export function analyzeCaseDeterministic(
       verdictStatus = "proven";
       verdict = "customer_wrong_undercharged";
       storyParts.push(
-        `Customer claim rejected: ${invTarget.id} charged ${eur(primary.charged)} HT, but ${primary.sheet?.id ?? "visit"} shows due total is ${eur(primary.expected.totalHt)} HT (omitted part; undercharged by ${eur(shortfall)} HT).`,
+        `Customer claim rejected: ${invTarget.id} charged ${eur(primary.charged)} excl. VAT, but ${primary.sheet?.id ?? "visit"} shows due total is ${eur(primary.expected.totalHt)} excl. VAT (omitted part; undercharged by ${eur(shortfall)} excl. VAT).`,
       );
       claims.push(claim("c-undercharged", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])], returnedRows));
 
       proposals.push(signDraft(caseId, {
         kind: "draft_invoice",
-        title: `Supplemental invoice for ${invTarget.id}: +${eur(shortfall)} HT`,
-        why: `Undercharged by ${eur(shortfall)} HT (part in technician observations not billed on ${invTarget.id}).`,
+        title: `Supplemental invoice for ${invTarget.id}: +${eur(shortfall)} excl. VAT`,
+        why: `Undercharged by ${eur(shortfall)} excl. VAT (part in technician observations not billed on ${invTarget.id}).`,
         rule: primary.contract ? RULES.invoice_block : RULES.invoice,
         evidence: primaryEv,
         needsApproval: true,
@@ -391,7 +392,7 @@ export function analyzeCaseDeterministic(
     } else {
       verdictStatus = "nothing_wrong";
       verdict = "ok_invoice";
-      storyParts.push(`Verified ${invTarget.id} (${eur(primary.charged)} HT): matches 2026 rate card and contract rules (${eur(primary.expected.totalHt)} HT due).`);
+      storyParts.push(`Verified ${invTarget.id} (${eur(primary.charged)} excl. VAT): matches 2026 rate card and contract rules (${eur(primary.expected.totalHt)} excl. VAT due).`);
       claims.push(claim("c-invoice-ok", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.visit ? [primary.visit.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : [])], returnedRows));
     }
   }
@@ -418,13 +419,13 @@ export function analyzeCaseDeterministic(
         `Contradiction detected for ${plan.planif_id}: ${clientName} (${plan.client_ref}) has a return visit scheduled on ${plan.date_prevue} for ${plan.piece_attendue ?? "part"}, ` +
         `yet ${comp.file === "interventions_lyon" ? "Lyon paper sheet" : "Paris report"} ${comp.id} proves it was already completed and resolved on ${comp.date}. ` +
         (existingInv
-          ? `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} HT).`
+          ? `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} excl. VAT).`
           : `There is no invoice yet in the export for ${comp.id} (6-week accounting cut-off: ${addDays(comp.date, CUTOFF_DAYS)}).`) +
         (missedCalls.length ? ` Unanswered call on ${missedCalls[0].at} (${missedCalls[0].waitSec} s wait).` : ""),
       );
       claims.push(claim("c-already-done", `Origin ${already.originId} led to completed visit ${comp.id} on ${comp.date}.`, [plan.planif_id, already.originId, comp.id], returnedRows));
       if (existingInv) {
-        claims.push(claim("c-invoiced", `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} HT).`, [comp.id, existingInv.id], returnedRows));
+        claims.push(claim("c-invoiced", `Already invoiced on ${existingInv.id} (${eur(existingInv.totalHt ?? 0)} excl. VAT).`, [comp.id, existingInv.id], returnedRows));
       } else {
         claims.push(claim("c-no-invoice-yet", `No invoice yet in the export for ${comp.id}; 6-week cut-off is ${addDays(comp.date, CUTOFF_DAYS)}.`, [comp.id, "conditions_contrats_2026.md", ...(partObj ? [partObj.ref] : []), ...(contract ? [contract.contrat_id] : [])], returnedRows));
       }
@@ -435,7 +436,7 @@ export function analyzeCaseDeterministic(
       const evDone: Evidence[] = [
         makeEvidence(already.originId, returnedRows, comp.file, "Origin visit"),
         makeEvidence(comp.id, returnedRows, comp.file, comp.text),
-        ...(existingInv ? [makeEvidence(existingInv.id, returnedRows, existingInv.file, `${eur(existingInv.totalHt ?? 0)} HT`)] : []),
+        ...(existingInv ? [makeEvidence(existingInv.id, returnedRows, existingInv.file, `${eur(existingInv.totalHt ?? 0)} excl. VAT`)] : []),
       ];
 
       proposals.push(signDraft(caseId, {
@@ -455,7 +456,7 @@ export function analyzeCaseDeterministic(
         const deadline = addDays(comp.date, CUTOFF_DAYS);
         proposals.push(signDraft(caseId, {
           kind: "draft_invoice",
-          title: `Draft invoice for ${comp.id}: ${eur(totalHt)} HT (cutoff ${deadline})`,
+          title: `Draft invoice for ${comp.id}: ${eur(totalHt)} excl. VAT (cutoff ${deadline})`,
           why: `No invoice yet in the export for ${comp.id}. Cut-off: ${deadline}.`,
           rule: contract ? RULES.invoice_block : RULES.invoice,
           evidence: evDone,
@@ -467,8 +468,8 @@ export function analyzeCaseDeterministic(
       }
 
       const tpl = missedCalls.length
-        ? "Bonjour {{contact.name}}, nous avons bien vu votre appel resté sans réponse pour {{customer.name}} et vous prions de nous excuser. La réparation est bien enregistrée comme terminée ; confirmez-nous que tout fonctionne pour annuler le prochain passage. Bien cordialement, {{sender.name}}."
-        : "Bonjour {{contact.name}}, notre technicien devait repasser pour {{customer.name}}, mais nos dossiers indiquent que la réparation est déjà faite. Pouvez-vous confirmer que tout fonctionne pour annuler ce passage ? Bien cordialement, {{sender.name}}.";
+        ? "Hello {{customer.name}}, we’re sorry we missed your call. Our records show that the repair is complete. Can you confirm everything works so we can cancel the return visit? Kind regards, {{sender.name}}."
+        : "Hello {{customer.name}}, our records show that the repair is complete. Can you confirm everything works before we cancel the return visit? Kind regards, {{sender.name}}.";
       addMessageProposal(
         missedCalls.length ? `Prepare apology callback for ${missedCalls[0].at} and confirm cancellation.` : `Confirm repair works before cancelling ${plan.planif_id}.`,
         tpl,
@@ -483,7 +484,7 @@ export function analyzeCaseDeterministic(
         if (w.eligible) {
           proposals.push(signDraft(caseId, {
             kind: "warranty_claim",
-            title: `File ${equipment.marque} warranty claim: ${eur(w.amountHt)} HT`,
+            title: `File ${equipment.marque} warranty claim: ${eur(w.amountHt)} excl. VAT`,
             why: `Eligible under ${equipment.marque} warranty until ${w.until}.`,
             rule: RULES.warranty,
             evidence: [makeEvidence(equipment.equipement_id, returnedRows, "parc_equipements", commIso)],

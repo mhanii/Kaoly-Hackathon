@@ -123,14 +123,14 @@ export function buildTemplateValues(
     "customer.name": meta?.name ?? entry.clientRef ?? "Client",
     "customer.address": meta?.address ?? meta?.city ?? "",
     "invoice.number": inv?.id ?? invoiceId ?? "",
-    "invoice.amount": inv?.totalHt !== null && inv?.totalHt !== undefined ? eur(inv.totalHt) + " HT" : "",
+    "invoice.amount": inv?.totalHt !== null && inv?.totalHt !== undefined ? eur(inv.totalHt) + " excl. VAT" : "",
     "invoice.due_date": inv?.dueDate ?? "",
     "invoice.date": inv?.date ?? "",
     "contract.id": contract?.contrat_id ?? "",
     "contract.plan": contract?.formule ?? "",
-    "refund.amount": refundAmountHt !== undefined ? eur(refundAmountHt) + " HT" : "",
+    "refund.amount": refundAmountHt !== undefined ? eur(refundAmountHt) + " excl. VAT" : "",
     "company.name": "Brévane Froid & Cuisine",
-    "sender.name": "Service comptable Brévane",
+    "sender.name": "Brévane Accounting",
     "date.today": "2026-12-01",
   };
 }
@@ -272,8 +272,8 @@ export function applyGate(
         if (shortfall > 0.01) {
           const p = signDraft(caseId, {
             kind: "draft_invoice",
-            title: `Supplemental invoice for ${existingInv.id}: +${eur(shortfall)} HT`,
-            why: `Billed ${eur(charged)} HT, but 2026 rules give ${eur(priced.price.totalHt)} HT (omitted part/labour shortfall: ${eur(shortfall)} HT).`,
+            title: `Supplemental invoice for ${existingInv.id}: +${eur(shortfall)} excl. VAT`,
+            why: `Billed ${eur(charged)} excl. VAT, but 2026 rules give ${eur(priced.price.totalHt)} excl. VAT (omitted part/labour shortfall: ${eur(shortfall)} excl. VAT).`,
             rule: priced.contract ? RULES.invoice_block : RULES.invoice,
             evidence: ev,
             needsApproval: true,
@@ -290,8 +290,8 @@ export function applyGate(
       const deadline = addDays(priced.visitDate, CUTOFF_DAYS);
       const p = signDraft(caseId, {
         kind: "draft_invoice",
-        title: `Draft invoice for ${priced.visitId}: ${eur(priced.price.totalHt)} HT (cutoff ${deadline})`,
-        why: `${act.reason} Computed by Gate (${priced.contract ? `${priced.contract.formule} ${priced.contract.statut}` : "out of contract"}). Cut-off: ${deadline}.`,
+        title: `Draft invoice for ${priced.visitId}: ${eur(priced.price.totalHt)} excl. VAT (cutoff ${deadline})`,
+        why: `${act.reason} Computed by Gate (${priced.contract ? `${priced.contract.formule} ${priced.contract.statut === "actif" ? "active" : "inactive"}` : "out of contract"}). Cut-off: ${deadline}.`,
         rule: priced.contract ? RULES.invoice_block : RULES.invoice,
         evidence: ev,
         needsApproval: true,
@@ -325,7 +325,7 @@ export function applyGate(
         const due = priced.price.totalHt;
         const delta = Math.round(((inv.totalHt ?? 0) - due) * 100) / 100;
         if (delta <= 0.01) {
-          refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused credit on ${inv.id}: charged ${eur(inv.totalHt ?? 0)} HT vs due ${eur(due)} HT (not overcharged).`, rowIds });
+          refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused credit on ${inv.id}: charged ${eur(inv.totalHt ?? 0)} excl. VAT vs due ${eur(due)} excl. VAT (not overcharged).`, rowIds });
           continue;
         }
         totalDelta = Math.round((totalDelta + delta) * 100) / 100;
@@ -335,7 +335,7 @@ export function applyGate(
       if (totalDelta > 0.01) {
         const p = signDraft(caseId, {
           kind: "block_invoice",
-          title: `Hold / credit ${credited.join(" + ")}: ${eur(totalDelta)} HT`,
+          title: `Hold / credit ${credited.join(" + ")}: ${eur(totalDelta)} excl. VAT`,
           why: act.reason,
           rule: RULES.invoice_block,
           evidence: [...ev, ...credited.filter((id) => !ev.some((e) => e.rowId === id))
@@ -389,7 +389,7 @@ export function applyGate(
       }
       const p = signDraft(caseId, {
         kind: "warranty_claim",
-        title: `File ${priced.equipment.marque} warranty claim: ${eur(w.amountHt)} HT`,
+        title: `File ${priced.equipment.marque} warranty claim: ${eur(w.amountHt)} excl. VAT`,
         why: act.reason,
         rule: RULES.warranty,
         evidence: ev,
@@ -411,7 +411,7 @@ export function applyGate(
         continue;
       }
       const values = buildTemplateValues(caseId, targetInv);
-      const message = rawTemplate || `Bonjour {{customer.name}}, suite à notre vérification, nous revenons vers vous concernant votre dossier. Bien cordialement, {{sender.name}}.`;
+      const message = rawTemplate || `Hello {{customer.name}}, we have reviewed your case and will follow up with you. Kind regards, {{sender.name}}.`;
       if (/\p{N}|€|\beuros?\b/iu.test(message.replace(/\{\{[^{}]*\}\}/g, ""))) {
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: use {{variables}} for amounts, dates and identifiers in the reply.", rowIds });
         continue;

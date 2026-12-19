@@ -6,7 +6,7 @@ export const fail = (error: string, status = 400) => NextResponse.json({ error }
 export const ok = <T>(body: T) => NextResponse.json(body, { headers: { "cache-control": "no-store" } });
 export function zodMessage(e: ZodError): string {
   const i = e.issues[0];
-  return i ? `Requête invalide (${i.path.join(".") || "corps"}).` : "Requête invalide.";
+  return i ? `Invalid request (${i.path.join(".") || "body"}).` : "Invalid request.";
 }
 export async function readJson(req: Request, maxBytes: number): Promise<unknown> {
   const len = Number(req.headers.get("content-length") ?? 0);
@@ -35,12 +35,12 @@ export function guard(limit: number) {
   let until = 0;
   let count = 0;
   return () => {
-    if (!signingReady()) return fail("Signature indisponible.", 503);
+    if (!signingReady()) return fail("Signing is unavailable.", 503);
     const now = Date.now();
     if (now >= until) {
       until = now + 60_000;
       count = 0;
     }
-    if (++count > limit) return fail("Trop de requêtes. Réessayez dans une minute.", 429);
+    if (++count > limit) return fail("Too many requests. Try again in a minute.", 429);
   };
 }

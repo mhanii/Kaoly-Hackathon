@@ -30,7 +30,7 @@ test("Fratelli: the compressor was fitted on 26 November and invoiced", () => {
   const props = proposalsFromChecks(f);
   assert.deepEqual(props.map((p) => p.kind), ["cancel_visit", "customer_message"]);
   assert.ok(props.every((p) => p.needsApproval));
-  assert.match(props[1].message!, /confirmer/);
+  assert.match(props[1].message!, /confirm/);
 });
 
 test("no phone number or e-mail in the data slice", () => {
@@ -97,7 +97,7 @@ test("stock status: van, local warehouse, other agency, none", () => {
 test("masking phones and e-mails before any model call", () => {
   const mail = ["jean", "exemple.fr"].join("@");
   const phone = ["06", "12", "34", "56", "78"].join(" ");
-  assert.equal(maskPersonal(`rappeler au ${phone} ou ${mail}`), "rappeler au [numéro masqué] ou [e-mail masqué]");
+  assert.equal(maskPersonal(`rappeler au ${phone} ou ${mail}`), "rappeler au [phone masked] ou [email masked]");
 });
 
 test("French durations", () => {
@@ -123,14 +123,14 @@ test("rules reader: a part with no name asks a question instead of inventing one
   const f = readRules("Il faut commander une pièce, je repasse la semaine prochaine.", j, catalogue);
   assert.equal(f.outcome, "part_needed");
   assert.equal(f.parts.length, 0);
-  assert.ok(f.missing.some((m) => /Quelle pièce/.test(m)));
+  assert.ok(f.missing.some((m) => /Which part/.test(m)));
 });
 
 test("rules reader: replacement advice is not a fitted part", () => {
   const j = { kind: "depannage" as const, equipment: { id: "E", label: "Meuble frigorifique", brand: "Polarys" } };
   const f = readRules("C'est réparé, 40 minutes, mais il faudrait remplacer le meuble qui est en fin de vie.", j, catalogue);
   assert.equal(f.outcome, "fixed");
-  assert.equal(f.replacementAdvised?.what, "meuble");
+  assert.equal(f.replacementAdvised?.what, "cabinet");
 });
 
 test("unknown references never pass", () => {
@@ -211,7 +211,7 @@ test("unnamed unavailable part needs clarification", () => {
   const j = job("PLAN-2026-0145");
   const f = readRules("J'ai pas la bonne pièce, faut que je repasse", j, catalogue);
   assert.equal(f.outcome, "part_needed");
-  assert.deepEqual(f.missing, ["Quelle pièce ?"]);
+  assert.deepEqual(f.missing, ["Which part?"]);
 });
 test("spoken duration and completed repair", () => {
   const j = job("PLAN-2026-0145");

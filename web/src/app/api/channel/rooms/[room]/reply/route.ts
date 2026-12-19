@@ -11,18 +11,18 @@ const Body = z.object({ hostKey: z.string().max(100), delivery: z.string().regex
 export async function POST(req: Request, { params }: Ctx) {
   const { room } = await params;
   const r = getRoom(room);
-  if (!r) return fail("Cette conversation a expiré.", 404);
+  if (!r) return fail("This conversation has expired.", 404);
   let raw: unknown;
-  try { raw = await readJson(req, 60_000); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 60_000); } catch { return fail("Cannot read this request."); }
   const p = Body.safeParse(raw);
-  if (!p.success) return fail("Requête invalide.");
-  if (!isHost(r, p.data.hostKey)) return fail("Non autorisé.", 403);
+  if (!p.success) return fail("Invalid request.");
+  if (!isHost(r, p.data.hostKey)) return fail("Not authorized.", 403);
   const receipt = getDelivery(p.data.delivery, room);
-  if (!receipt || !r.messages.some(m => m.from === "customer")) return fail("Réponse non autorisée.", 403);
+  if (!receipt || !r.messages.some(m => m.from === "customer")) return fail("Reply not authorized.", 403);
   const { proposal, invoice } = receipt;
-  if (proposal.kind !== "customer_message" || !verifyProposal(proposal)) return fail("Proposition non signée ou invalide.", 403);
+  if (proposal.kind !== "customer_message" || !verifyProposal(proposal)) return fail("Unsigned or invalid proposal.", 403);
   const text = cleanText(proposal.message);
-  if (!text) return fail("Message vide ou trop long (500 caractères au maximum).");
+  if (!text) return fail("Enter a message of up to 500 characters.");
   if (r.replied.has(proposal.id)) return ok({ duplicate: true });
   const res = post(r, "agent", text, proposal.id, invoice);
   if (res.ok) markReplied(r, proposal.id);

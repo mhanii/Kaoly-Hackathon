@@ -24,7 +24,7 @@ export function coverageChoice(answer: string) {
 export function reviewHistory(
   result: InvestigateResultEvent,
   steps: InvestigateStepEvent[],
-  lang: "en" | "fr",
+  _lang: "en" | "fr",
   choice = -1,
 ) {
   const ids = new Set(steps.flatMap((s) => s.rows.map((r) => r.rowId)));
@@ -49,8 +49,8 @@ export function reviewHistory(
   )
     return result;
 
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
-  const money = new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {
+  const t = (_fr: string, en: string) => en;
+  const money = new Intl.NumberFormat("en-GB", {
     style: "currency",
     currency: "EUR",
   }).format;
@@ -79,8 +79,8 @@ export function reviewHistory(
       `${note.id} · Le contrat ne précise aucune exclusion pour ce motif. Sans votre avis, aucun remboursement.`,
       `${note.id} · The terms list no such exclusion. No refund without a human review.`,
     ),
-    options: options[lang],
-    ...(choice >= 0 ? { answered: options[lang][choice] } : {}),
+    options: options.en,
+    ...(choice >= 0 ? { answered: options.en[choice] } : {}),
   };
   const signed = (base: Proposal, edits: Partial<Proposal>, key: string) => {
     const draft = {
@@ -117,7 +117,7 @@ export function reviewHistory(
                 "Suspendre les relances et vérifier les remboursements",
                 "Pause reminders and review the paid invoices",
               ),
-              why: story + " " + options[lang][choice] + ` · ${note.id}.`,
+              why: story + " " + options.en[choice] + ` · ${note.id}.`,
               lines: undefined,
               amountHt: undefined,
               evidence,
@@ -137,10 +137,10 @@ export function reviewHistory(
               title: t("Répondre au client", "Reply to the customer"),
               why: t(
                 "Réponse en français. Les champs seront remplis après validation.",
-                "French reply. Details are filled in after approval.",
+                "Details are filled in after approval.",
               ),
               message:
-                "Bonjour {{customer.name}},\n\nVous aviez raison : votre contrat {{contract.plan}} couvre le déplacement. Nous préparons la correction de la facture {{invoice.number}} et vérifions les autres interventions déjà facturées. Veuillez nous excuser pour cette erreur.\n\nService comptabilité · {{company.name}}",
+                "Hello {{customer.name}},\n\nYou were right. Your {{contract.plan}} contract covers travel. We’re correcting invoice {{invoice.number}} and reviewing the other visits you were billed for. We’re sorry for the mistake.\n\nAccounting · {{company.name}}",
             },
             "reply",
           ),
@@ -148,6 +148,23 @@ export function reviewHistory(
   return {
     ...result,
     contradiction: true,
+    // This checklist path requires all four invoices, job sheets and the full-fleet contract above.
+    invoiceVerdicts:
+      result.invoiceVerdicts ??
+      mail.invoices.map((i) => ({
+        invoiceId: i.id,
+        verdict:
+          i.sheet === note.id && choice !== 0
+            ? ("ask_human" as const)
+            : ("proven_wrong" as const),
+        reason:
+          i.sheet === note.id
+            ? choice === 0
+              ? "The reviewer confirmed that Premium applies to this visit."
+              : "The sheet mentions a usage problem. The contract lists no such exclusion. Review the charge before a refund."
+            : "Premium covers the visit, including travel, labour and parts.",
+        rowIds: [i.id, i.sheet, ct.id],
+      })),
     headline,
     story,
     proposals,

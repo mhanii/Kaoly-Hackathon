@@ -6,7 +6,7 @@ type Ctx = { params: Promise<{ room: string }> };
 export async function GET(req: Request, { params }: Ctx) {
   const { room } = await params;
   const r = getRoom(room);
-  if (!r) return new Response(JSON.stringify({ error: "Cette conversation a expiré." }), { status: 404, headers: { "content-type": "application/json" } });
+  if (!r) return new Response(JSON.stringify({ error: "This conversation has expired." }), { status: 404, headers: { "content-type": "application/json" } });
   const url = new URL(req.url);
   const after = Math.max(0, Number(req.headers.get("last-event-id") ?? url.searchParams.get("after") ?? 0) || 0);
   const enc = new TextEncoder();
