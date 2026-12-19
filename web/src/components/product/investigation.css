@@ -81,8 +81,9 @@
   color: var(--secondary);
   margin-top: 2px;
 }
+.i-subject > span:first-child { color: var(--muted); margin-right: 6px; }
 .i-letter blockquote {
-  font-size: clamp(24px, 2.4vw, 34px);
+  font-size: clamp(25px, 2.7vw, 39px);
   line-height: 1.23;
   letter-spacing: -0.044em;
   font-weight: 510;
@@ -157,7 +158,7 @@
   content: "";
   width: 14px;
   height: 14px;
-  background: #151514;
+  background: white;
   border-radius: 50%;
   transition: transform 0.2s;
 }
@@ -716,7 +717,7 @@
 }
 .i-case:is([data-phase="done"], [data-phase="running"])
   .i-letter
-  :is(.i-subject, p:not(.i-incoming)) {
+  p:not(.i-incoming) {
   display: none;
 }
 .i-case:is([data-phase="done"], [data-phase="running"]) .i-sender {

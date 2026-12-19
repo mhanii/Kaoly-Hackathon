@@ -521,7 +521,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
               )}
             </div>
             {subject && (
-              <div className="i-subject">
+              <div className="i-subject"><span>Subject</span>{" "}
                 {privacy ? (
                   <Scramble
                     parts={maskParts(subject, mask.heading)}
@@ -548,8 +548,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 mask.body.text
               ) : lead && source === mail.body ? (
                 <>
-                  <mark>{source.split(" ")[0]}</mark>
-                  {source.slice(source.indexOf(" "))}
+                  <mark>Again</mark>{source.slice(5)}
                 </>
               ) : (
                 source

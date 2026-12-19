@@ -16,7 +16,7 @@ email = dict(conn.execute(
 ).fetchone())
 invoice = email["subject"].split()[1]
 assert email["body"] == "Encore une facture de déplacement alors qu'on a un contrat. Merci de corriger."
-email["body"] = "Again, we’ve been billed for travel even though we have a contract. Please correct the invoice."
+email["body"] = "Again. Another travel charge when we have a contract. Please correct it."
 email["subject"] = f"Invoice {invoice} — incorrect charge"
 prior = list(conn.execute("""
     SELECT id, thread, date, corps FROM courriels

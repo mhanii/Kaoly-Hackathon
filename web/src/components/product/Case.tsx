@@ -183,14 +183,14 @@ function explanation(
         "Premium couvre le déplacement, la main-d’œuvre et les pièces.",
         "Premium covers travel, labour and parts.",
       );
-    if (plan === "Confort")
+    if (plan === "Comfort" || plan === "Confort")
       return t(
         "Confort couvre le déplacement et la main-d’œuvre. Vérifier les pièces.",
-        "Confort covers travel and labour. Check the parts charge.",
+        "Comfort covers travel and labour. Check the parts charge.",
       );
     return t(
       "Essentiel couvre le déplacement et la main-d’œuvre au retour.",
-      "Essentiel covers travel and labour on return visits.",
+      "Essential covers travel and labour on return visits.",
     );
   }
   if (item?.groupId === "renewals")

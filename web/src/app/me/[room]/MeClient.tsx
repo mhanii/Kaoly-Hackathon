@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRoom, type Msg } from "@/lib/channel/useRoom";
 
-const PREFILL = "Again, we’ve been billed for travel even though we have a contract. Please correct the invoice.";
+const PREFILL = "Again. Another travel charge when we have a contract. Please correct it.";
 const MAX = 500;
 let ctx: AudioContext | null = null;
 function ding() {

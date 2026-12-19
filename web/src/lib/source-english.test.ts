@@ -8,7 +8,7 @@ import threads from "../brevane/threads.json" with { type: "json" };
 import type { PlanJob, ThreadEvent } from "./types.ts";
 
 test("English source projections preserve row IDs, status codes and the prior complaint", () => {
-  assert.match(EMAIL_BY_ID.get("M033418")!.body, /^Again,/);
+  assert.match(EMAIL_BY_ID.get("M033418")!.body, /^Again\./);
   const prior = EMAIL_BY_ID.get("M018670")!;
   const reply = EMAIL_BY_ID.get("M018671")!;
   assert.equal(prior.matchedRef, "LY-F2025-01279");
