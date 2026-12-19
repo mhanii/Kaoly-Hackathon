@@ -9,7 +9,14 @@ export function useRoom(room: string, onIncoming?: (m: Msg) => void) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [status, setStatus] = useState<Status>("connecting");
   const last = useRef(0);
-  const cb = useRef(onIncoming); cb.current = onIncoming;
+  const cb = useRef(onIncoming);
+  useEffect(() => { cb.current = onIncoming; }, [onIncoming]);
+  const [active, setActive] = useState(room);
+  if (active !== room) {
+    setActive(room);
+    setMessages([]);
+    setStatus("connecting");
+  }
 
   const take = useCallback((incoming: Msg[]) => {
     const fresh = incoming.filter((m) => m.seq > last.current).sort((a, b) => a.seq - b.seq);
@@ -20,13 +27,16 @@ export function useRoom(room: string, onIncoming?: (m: Msg) => void) {
   }, []);
 
   useEffect(() => {
+    if (!room) return;
+    last.current = 0;
     let es: EventSource | null = null, poll: ReturnType<typeof setInterval> | null = null, dead = false;
     const catchUp = async () => {
       try {
         const r = await fetch(`/api/channel/rooms/${room}/messages?after=${last.current}`, { cache: "no-store" });
+        if (dead) return;
         if (r.status === 404) { setStatus("expired"); dead = true; es?.close(); return; }
         const j = await r.json() as { messages: Msg[] };
-        take(j.messages);
+        if (!dead) take(j.messages);
         if (!dead && (!es || es.readyState === 2)) setStatus("reconnecting");
       } catch { setStatus((s) => (s === "expired" ? s : "reconnecting")); }
     };
