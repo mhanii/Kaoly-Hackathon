@@ -1,5 +1,5 @@
-import rows from "@/brevane/queue.json";
-import { defaults, invoiceOwner, type Settings } from "./settings";
+import rows from "../brevane/queue.json" with { type: "json" };
+import { defaults, invoiceOwner, type Settings } from "./settings.ts";
 import type { Agency, Evidence, Proposal, QueueCase, QueueGroup, QueueId } from "./types";
 import type { ProposalDraft } from "./rules";
 
@@ -86,4 +86,11 @@ export function groups(dispatch:QueueCase[], sign:(id:string,d:ProposalDraft)=>P
     group("renewals","Upcoming renewals",`Estimated expiry within ${s.renewalDays} days, with no renewal email found this term.`,"annual"),
     group("reminders","Overdue invoices","Unpaid balances including tax with zero recorded reminders. Blank counts excluded.","receivable"),
   ];
+}
+
+export function queueDraft(id:string,settings:Settings) {
+  const row=data.find(r=>r.id===id);
+  if(!row) return null;
+  const owner=routing(row,settings);
+  return owner ? draft(row,owner,settings) : null;
 }

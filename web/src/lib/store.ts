@@ -39,6 +39,7 @@ function load() {
     channel.onmessage = (e: MessageEvent<SessionState>) => { state = { ...EMPTY, ...e.data }; emit(); };
   } catch { channel = null; }
   window.addEventListener("storage", (e) => {
+    if (e.key === "lefil:brain:updated") window.dispatchEvent(new Event("lefil-brain"));
     if (e.key !== KEY) return;
     try { state = e.newValue ? { ...EMPTY, ...(JSON.parse(e.newValue) as SessionState) } : EMPTY; } catch { state = EMPTY; }
     emit();
@@ -125,7 +126,23 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
   return entry;
 }
 
-export function reset() { set(EMPTY); }
+function notifyBrain() {
+  window.dispatchEvent(new Event("lefil-brain"));
+  try { localStorage.setItem("lefil:brain:updated",rid("B")); } catch { /* local tab only */ }
+}
+
+export function recordBrain(entry:AuditEntry) {
+  const s=snapshot();
+  set({...s,journal:[...s.journal,entry]});
+  if(entry.action==="approved") notifyBrain();
+}
+
+export async function reset() {
+  const res=await fetch("/api/brain",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reset"})});
+  if(!res.ok) throw new Error("Impossible de réinitialiser les règles.");
+  set(EMPTY);
+  notifyBrain();
+}
 
 export function useSession() {
   const s = useSyncExternalStore(subscribe, snapshot, serverSnapshot);

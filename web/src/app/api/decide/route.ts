@@ -1,3 +1,4 @@
+import { currentBrain } from "@/lib/policy";
 import { z } from "zod";
 import { decide } from "@/lib/engine";
 import { guard, fail, ok, readJson, zodMessage } from "../_util";
@@ -29,5 +30,5 @@ export async function POST(req: Request) {
   try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
-  return ok(decide(p.data));
+  return ok(decide(p.data,currentBrain(req).settings));
 }
