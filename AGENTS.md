@@ -1,9 +1,11 @@
 # Rules for every agent
 
-Kaoly Hackathon, Saturday 19 December 2026, 9:00-21:00. Two laptops: Hani (`mhanii`) and Pablo.
+Kaoly Hackathon, Saturday 19 December 2026, 9:00-21:00. Several people, one laptop each, identified by
+GitHub login. Setup for a new teammate: `README.md`.
 
 - **Spec first.** No code until `docs/SPEC.md` and `docs/CONTRACT.md` are frozen.
-  Read both before any task. Company and jury material is in `context/`.
+  Read both before any task. Company and jury material goes in `context/` (ignored by git:
+  it may be missing on your laptop, so ask your human instead of guessing).
 - **The contract is read-only.** To change it, post a `blocker`; a human edits it after agreeing.
 
 - **Git.** One branch and worktree per worker (`agent/<alias>`). Humans merge to `main`.

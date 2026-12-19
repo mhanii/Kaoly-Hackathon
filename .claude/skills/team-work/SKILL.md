@@ -1,6 +1,6 @@
 ---
 name: team-work
-description: Use when your work depends on, affects or must be handed to another agent or the other laptop (Hani <-> Pablo), when you spawn or manage top-level agents, or when you receive an "INCOMING MESSAGE". Covers who to message, with which command and label.
+description: Use when your work depends on, affects or must be handed to another agent or a teammate's laptop, when you spawn or manage top-level agents, or when you receive an "INCOMING MESSAGE". Covers who to message, with which command and label.
 ---
 
 # team-work
@@ -23,7 +23,7 @@ scripts/gh_bus.sh post @target "what" --label handoff [--urgent] [--title "..."]
 ```
 
 Targets: `@<alias>`, `@children` (your workers), `@parent`, `@orchestrators`, `@all` (emergencies only).
-On the bus they mean agents on the *other* laptop. `gh_bus.sh` pushes your `agent/<alias>` branch and the
+On the bus they mean agents on *every other* laptop: with more than two laptops, `@main` reaches each teammate's `main`, so name the person (GitHub login) in the message. `gh_bus.sh` pushes your `agent/<alias>` branch and the
 receiver sees `origin/<device>/<alias>:<path>`, already fetched (if not, run `git fetch origin`): commit first, and read it with `git show`. Use `--issue N` to reply in a thread; read it with
 `gh issue view N --comments` only if the bullets are not enough.
 
