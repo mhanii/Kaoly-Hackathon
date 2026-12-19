@@ -1,11 +1,14 @@
 import { z } from "zod";
-import { decide, getJob, getQueue } from "@/lib/engine";
-import { CASE_BY_ID } from "@/lib/agent/data";
 import { actionForProposal, effectiveBranch } from "@/lib/access/policy";
 import { attachSessionCookies, enforcePermission, readSession, rejectForgedSession } from "@/lib/access/server";
+import { CASE_BY_ID, CASE_IDS } from "@/lib/agent/data";
+import { getInvoice, issueDelivery, issueInvoice } from "@/lib/approved-files";
 import { appendAudit, getBrainState, getDecision, saveDecision } from "@/lib/db/index";
+import { decide, getJob, getQueue } from "@/lib/engine";
+import { releaseReply, resolveReply } from "@/lib/reply-document";
+import { verifyProposal } from "@/lib/sign";
 import type { Agency } from "@/lib/types";
-import { guard, fail, ok, readJson, zodMessage } from "../_util";
+import { fail, guard, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
 const Line = z.object({ label: z.string().max(300), qty: z.number(), unitHt: z.number(), totalHt: z.number(), coveredBy: z.string().max(300).optional() });
@@ -22,8 +25,9 @@ const Proposal = z.object({
 const Body = z.object({
   proposal: Proposal,
   decision: z.enum(["approve", "reject"]),
-  // Accepted for backwards compatibility; ignored for permissions (server trusts ONLY the signed httpOnly cookie).
   actor: z.string().trim().min(1).max(80).optional(),
+  room: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  invoice: z.string().regex(/^[0-9a-f]{48}$/).optional(),
   seen: z.array(z.string().max(100)).max(2500).optional(),
 }).strict();
 
@@ -56,7 +60,7 @@ export async function POST(req: Request) {
   if (!p.success) return fail(zodMessage(p.error));
 
   const brain = getBrainState(session.workspaceId);
-  const { proposal, decision } = p.data;
+  const { proposal, decision, room, invoice } = p.data;
   const rawBranch = resolveBranch(proposal.threadId, proposal.owner.name);
   const branch = effectiveBranch(proposal, rawBranch, brain.settings);
   const action = actionForProposal(proposal);
@@ -69,6 +73,14 @@ export async function POST(req: Request) {
     { threadId: proposal.threadId, proposalId: proposal.id, ruleId: proposal.rule.id },
   );
   if (!gate.ok) return gate.response;
+
+  const document = decision === "approve" && proposal.kind === "customer_message"
+    && proposal.message && CASE_IDS.has(proposal.threadId) && verifyProposal(proposal)
+    ? resolveReply(proposal) : null;
+  if (document && !document.ok) return fail(document.message, 422);
+  if (invoice && (!document || getInvoice(invoice)?.proposal.threadId !== proposal.threadId)) {
+    return fail("Facture expirée ou sans rapport avec le dossier.", 422);
+  }
 
   const already = getDecision(session.workspaceId, proposal.id);
   const seen = already ? [proposal.id] : [];
@@ -96,5 +108,13 @@ export async function POST(req: Request) {
     }
   }
   const row = appendAudit(session.workspaceId, entry, { actorId: session.actor.id, actorRole: session.actor.role });
-  return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
+  if (entry.action !== "approved") {
+    return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
+  }
+  if (document?.ok) {
+    const approved = releaseReply(proposal, document);
+    if (room) approved.delivery = issueDelivery(approved.release, entry.at, room, invoice);
+    return attachSessionCookies(ok({ ...row, document: approved }), session.workspaceId, session.actor.id);
+  }
+  return attachSessionCookies(ok({ ...row, invoice: issueInvoice(proposal, entry.at) }), session.workspaceId, session.actor.id);
 }

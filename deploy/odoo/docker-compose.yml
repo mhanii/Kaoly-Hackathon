@@ -1,0 +1,64 @@
+name: kaoly-odoo
+
+services:
+  db:
+    image: postgres:16
+    container_name: kaoly-odoo-db
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: kaoly
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+    networks:
+      - odoo-db-net
+    labels:
+      - traefik.enable=false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d kaoly"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  odoo:
+    image: odoo:20.0
+    container_name: kaoly-odoo
+    restart: unless-stopped
+    mem_limit: 1536m
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: db
+      PORT: "5432"
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+    networks:
+      - odoo-db-net
+      - kaoly-odoo-net
+    labels:
+      - traefik.enable=false
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/health', timeout=5)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  odoo-db-data:
+  odoo-web-data:
+
+networks:
+  odoo-db-net:
+    driver: bridge
+    internal: true
+  kaoly-odoo-net:
+    name: kaoly-odoo-net
+    driver: bridge
+    internal: true

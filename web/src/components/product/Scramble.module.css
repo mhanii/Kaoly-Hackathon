@@ -20,11 +20,18 @@
   animation: clear 420ms ease-out;
 }
 @keyframes turn {
-  from { transform: perspective(5em) rotateX(-80deg); }
+  from {
+    transform: perspective(5em) rotateX(-80deg);
+  }
 }
 @keyframes clear {
-  from { background: #ffb27b; }
+  from {
+    background: #ffb27b;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cell, .settled { animation: none; }
+  .cell,
+  .settled {
+    animation: none;
+  }
 }

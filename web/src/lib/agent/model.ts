@@ -103,7 +103,7 @@ async function callOpenAiCompatible(
           type: "function",
           function: { name: t.name, description: t.description, parameters: t.parameters },
         })),
-        tool_choice: "auto",
+        tool_choice: tools.length === 1 ? { type: "function", function: { name: tools[0].name } } : "auto",
         ...extraBody,
       }),
     });

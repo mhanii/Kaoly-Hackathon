@@ -30,6 +30,7 @@ if [[ ! -s "$PREV_FILE" ]]; then
   exit 1
 fi
 PREV_IMAGE="$(cat "$PREV_FILE")"
+[[ -s "$HOME/kaoly/known.json" ]] || { echo "No $HOME/kaoly/known.json on the server: refusing to start without the names list" >&2; exit 1; }
 if ! docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
   echo "Previous image $PREV_IMAGE not found locally on server" >&2
   exit 1
@@ -45,6 +46,8 @@ docker run -d \
   --memory 768m \
   --network "$PROXY_NETWORK" \
   --env-file "$HOME/kaoly/.env" \
+  -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+  -e PRIVACY_KNOWN=/run/private/known.json \
   --label "traefik.enable=true" \
   --label "traefik.docker.network=${PROXY_NETWORK}" \
   --label "traefik.http.routers.${CONTAINER_NAME}-web.entrypoints=web" \
@@ -83,6 +86,15 @@ echo "Deploying ${IMAGE_TAG} to ${SERVER} (host: ${APP_HOST}, network: ${PROXY_N
 # 1. Stream clean committed web/ source via git archive (no node_modules, no .env, no data/)
 ssh -o BatchMode=yes "$SERVER" "rm -rf '$REMOTE_TMP' && mkdir -p '$REMOTE_TMP'"
 git archive --format=tar HEAD web .dockerignore | ssh -o BatchMode=yes "$SERVER" "tar -xf - -C '$REMOTE_TMP'"
+
+# 1b. Names list for the privacy gateway: git-ignored, built locally from data/brevane.db, sent as a private file
+#     (mode 644 inside a 700 directory), mounted read-only into the container. Never committed, never in the image.
+KNOWN_LOCAL="$REPO_ROOT/web/.private/known.json"
+if [[ ! -s "$KNOWN_LOCAL" ]]; then
+  python3 "$REPO_ROOT/web/scripts/build-privacy.py" >/dev/null
+fi
+[[ -s "$KNOWN_LOCAL" ]] || { echo "web/.private/known.json missing: names would go unmasked. Run web/scripts/build-privacy.py (needs data/brevane.db)." >&2; exit 1; }
+ssh -o BatchMode=yes "$SERVER" 'umask 077; mkdir -p "$HOME/kaoly"; chmod 700 "$HOME/kaoly"; cat > "$HOME/kaoly/known.json.new" && chmod 644 "$HOME/kaoly/known.json.new" && mv "$HOME/kaoly/known.json.new" "$HOME/kaoly/known.json"' < "$KNOWN_LOCAL"
 
 # 2. Ensure ~/kaoly/.env (mode 600, SIGNING_SECRET never printed), build, healthcheck staging, then swap
 ssh -o BatchMode=yes "$SERVER" bash -s -- "$REMOTE_TMP" "$IMAGE_TAG" "$APP_HOST" "$PROXY_NETWORK" "$CONTAINER_NAME" "$STAGING_NAME" <<'REMOTE_DEPLOY'
@@ -141,6 +153,8 @@ docker run -d \
   --memory 768m \
   --network "$PROXY_NETWORK" \
   --env-file "$ENV_FILE" \
+  -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+  -e PRIVACY_KNOWN=/run/private/known.json \
   --label "traefik.enable=false" \
   "$IMAGE_TAG" >/dev/null
 
@@ -148,7 +162,7 @@ STAGING_OK=0
 for i in $(seq 1 30); do
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$STAGING_NAME" 2>/dev/null || echo missing)"
   if [[ "$status" == "healthy" ]]; then
-    if docker exec "$STAGING_NAME" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"; then
+    if docker exec "$STAGING_NAME" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>process.exit(j.ok&&j.privacy===true?0:1)).catch(()=>process.exit(1))"; then
       STAGING_OK=1
       break
     fi
@@ -185,6 +199,8 @@ start_live() {
     --memory 768m \
     --network "$PROXY_NETWORK" \
     --env-file "$ENV_FILE" \
+    -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+    -e PRIVACY_KNOWN=/run/private/known.json \
     --label "traefik.enable=true" \
     --label "traefik.docker.network=${PROXY_NETWORK}" \
     --label "traefik.http.routers.${CONTAINER_NAME}-web.entrypoints=web" \
@@ -198,6 +214,10 @@ start_live() {
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls.certresolver=letsencrypt" \
     --label "traefik.http.services.${CONTAINER_NAME}.loadbalancer.server.port=3000" \
     "$img" >/dev/null
+  # Private Odoo, when installed: reachable from the app only.
+  if docker network inspect kaoly-odoo-net >/dev/null 2>&1; then
+    docker network connect kaoly-odoo-net "$CONTAINER_NAME" || echo "Odoo network not attached" >&2
+  fi
 }
 
 echo "Starting live ${CONTAINER_NAME} (${IMAGE_TAG})..."

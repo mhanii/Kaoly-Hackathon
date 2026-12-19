@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { readBrain } from "@/components/product/server";
 import { getQueue } from "@/lib/engine";
 import { signingReady } from "@/lib/sign";
+import { prepareDocument } from "@/components/product/prepare";
+import { dispute, lead } from "@/components/home/dispute";
 import { Hero } from "@/components/home/Hero";
 import { Proof, NoProof } from "@/components/home/Proof";
 import { Agents } from "@/components/home/Agents";
@@ -24,6 +26,7 @@ async function LiveCase() {
     .find((g) => g.id === "billing")
     ?.cases.find(
       (c) =>
+        c.id === lead?.id &&
         c.proposal.kind === "block_invoice" &&
         c.proposal.amountHt === 0 &&
         c.proposal.evidence.some(
@@ -34,6 +37,9 @@ async function LiveCase() {
     <Proof
       groups={groups.map(({ id, count, amount }) => ({ id, count, amount }))}
       item={item}
+      preview={
+        item ? await prepareDocument(item.client, dispute.body) : undefined
+      }
     />
   );
 }
