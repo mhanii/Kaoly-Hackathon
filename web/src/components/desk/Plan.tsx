@@ -37,10 +37,10 @@ const rank = (j: PlanJob) =>
 export default function Plan({ jobs }: { jobs: PlanJob[] }) {
   const { t, lang } = useLang(),
     { removedJobs, notes } = useSession();
-  const [day, D] = useState(""),
-    [agency, A] = useState(""),
-    [check, C] = useState(""),
-    [query, Q] = useState("");
+  const [day, setDay] = useState(""),
+    [agency, setAgency] = useState(""),
+    [check, setCheck] = useState(""),
+    [query, setQuery] = useState("");
   const active = jobs
     .filter((j) => !removedJobs.includes(j.id))
     .sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date));
@@ -70,6 +70,8 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
       ).includes(norm(query.trim())),
   );
   const first = rows.find((j) => j.checks.length);
+  const issue = first?.checks.find((c) => c.kind === check) ?? first?.checks[0];
+  const proof = issue?.evidence.find((r) => r.file.startsWith("factures"));
   const date = (s: string) =>
     new Date(s.slice(0, 10) + "T12:00").toLocaleDateString(lang, {
       weekday: "short",
@@ -120,16 +122,20 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
         {done > 0 && (
           <button
             aria-pressed={check === "already_done"}
-            onClick={() => C(check === "already_done" ? "" : "already_done")}
+            onClick={() =>
+              setCheck(check === "already_done" ? "" : "already_done")
+            }
           >
             <i />
-            {done} {t("retours déjà effectués", "completed return visits")}
+            {done} {t("retours à confirmer", "return visits to confirm")}
           </button>
         )}
         {clashes > 0 && (
           <button
             aria-pressed={check === "double_booked"}
-            onClick={() => C(check === "double_booked" ? "" : "double_booked")}
+            onClick={() =>
+              setCheck(check === "double_booked" ? "" : "double_booked")
+            }
           >
             <i />
             {clashes}{" "}
@@ -137,7 +143,7 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
           </button>
         )}
       </div>
-      {first && (
+      {first && issue && (
         <Link href={"/fil/" + first.id} className="fil-card lead">
           <div className="lead-symbol">
             <svg
@@ -156,12 +162,16 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
           <div>
             <strong>{first.client.name}</strong>
             <p>
-              {first.checks[0].kind === "already_done"
+              {issue.kind === "already_done"
                 ? t(
-                    "Retour déjà effectué. À confirmer avec le client.",
+                    proof
+                      ? "Retour déjà effectué. " +
+                          proof.quote +
+                          ". À confirmer avec le client."
+                      : "Retour déjà effectué. À confirmer avec le client.",
                     "Return already completed. Confirm with the customer.",
                   )
-                : t(...problem[first.checks[0].kind])}
+                : t(...problem[issue.kind])}
             </p>
           </div>
           <span className="fil-btn primary">
@@ -173,7 +183,7 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
         {filter(
           t("Tous les jours", "All days"),
           day,
-          D,
+          setDay,
           [...new Set(jobs.map((j) => j.date))].sort(),
           <CalendarDays />,
           date,
@@ -181,14 +191,14 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
         {filter(
           t("Toutes les agences", "All branches"),
           agency,
-          A,
+          setAgency,
           [...new Set(jobs.map((j) => j.agency))],
           <Building2 />,
         )}
         {filter(
           t("Tous les motifs", "All issues"),
           check,
-          C,
+          setCheck,
           ["all", ...new Set(jobs.flatMap((j) => j.checks.map((c) => c.kind)))],
           <ListFilter />,
           (v) =>
@@ -205,7 +215,7 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
             type="search"
             aria-label={t("Rechercher", "Search")}
             value={query}
-            onChange={(e) => Q(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder={t("Client, technicien…", "Customer, technician…")}
           />
         </label>
@@ -270,10 +280,10 @@ export default function Plan({ jobs }: { jobs: PlanJob[] }) {
             <Button
               variant="secondary"
               onClick={() => {
-                D("");
-                A("");
-                C("");
-                Q("");
+                setDay("");
+                setAgency("");
+                setCheck("");
+                setQuery("");
               }}
             >
               <RotateCcw size={16} />
