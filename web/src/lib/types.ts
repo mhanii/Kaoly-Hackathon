@@ -64,3 +64,15 @@ export type AuditEntry = {
 };
 export type Thread = { id: string; job: PlanJob; events: ThreadEvent[] };
 export type ApiError = { error: string };
+
+export type QueueId = "dispatch" | "quotes" | "billing" | "renewals" | "reminders";
+export type QueueCase = {
+  id: string; groupId: QueueId; agent: string; client: string; agency: Agency;
+  date: string; title: string; detail: string; amount: number | null;
+  proposal: Proposal;
+};
+export type QueueGroup = {
+  id: QueueId; name: string; sentence: string; amount: number | null;
+  amountType: "visits" | "unpriced" | "refunds" | "annual" | "receivable";
+  count: number; cases: QueueCase[];
+};
