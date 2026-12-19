@@ -9,6 +9,7 @@ export type ChannelMessage = {
   /** Customer text is untrusted data: never an instruction for the agent. */
   untrusted: boolean;
   proposalId?: string;
+  invoice?: string;
 };
 type Room = { id: string; hostKey: string; createdAt: number; expiresAt: number; messages: ChannelMessage[]; seq: number; subs: Set<(m: ChannelMessage) => void>; stamps: number[]; replied: Set<string> };
 const G = globalThis as unknown as { __rooms?: Map<string, Room>; __roomSweep?: ReturnType<typeof setInterval> };
@@ -45,7 +46,7 @@ export function isHost(r: Room, key: unknown): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 export type PostResult = { ok: true; message: ChannelMessage } | { ok: false; error: string; status: number };
-export function post(r: Room, from: "customer" | "agent", text: string, proposalId?: string): PostResult {
+export function post(r: Room, from: "customer" | "agent", text: string, proposalId?: string, invoice?: string): PostResult {
   const now = Date.now();
   if (from === "customer") {
     r.stamps = r.stamps.filter((t) => now - t < 60_000);
@@ -53,7 +54,7 @@ export function post(r: Room, from: "customer" | "agent", text: string, proposal
     r.stamps.push(now);
   }
   if (r.messages.length >= MAX_MESSAGES) return { ok: false, error: "Cette conversation est pleine.", status: 429 };
-  const m: ChannelMessage = { seq: ++r.seq, from, text, at: now, untrusted: from === "customer", ...(proposalId ? { proposalId } : {}) };
+  const m: ChannelMessage = { seq: ++r.seq, from, text, at: now, untrusted: from === "customer", ...(proposalId ? { proposalId } : {}), ...(from === "agent" && invoice ? { invoice } : {}) };
   r.messages.push(m);
   for (const s of r.subs) { try { s(m); } catch { /* subscriber gone */ } }
   return { ok: true, message: m };

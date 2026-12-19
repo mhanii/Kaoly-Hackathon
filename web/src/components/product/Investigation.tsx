@@ -149,6 +149,16 @@ function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
                 {messages.map((m) => (
                   <p key={m.seq} data-sender={m.from}>
                     {m.text}
+                    {m.invoice && (
+                      <a
+                        className="p-link"
+                        href={"/api/invoices/" + m.invoice}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t("Projet de facture · PDF", "Draft invoice · PDF")}
+                      </a>
+                    )}
                   </p>
                 ))}
               </div>
@@ -563,7 +573,7 @@ export default function Investigation({ id, customer, job }: Props) {
                   </form>
                 </section>
               ) : (
-                <Fixes result={result} customer={sender} host={host} />
+                <Fixes result={result} host={host} />
               )}
             </>
           )}

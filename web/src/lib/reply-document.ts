@@ -4,7 +4,7 @@ import { replyTemplate } from "@/components/product/template";
 import { signProposal } from "./sign";
 import type { Proposal } from "./types";
 
-export type ApprovedDocument = { segments: FillSegment[]; release: Proposal };
+export type ApprovedDocument = { segments: FillSegment[]; release: Proposal; delivery?: string };
 
 /** The privacy library escapes HTML. React and room messages use text nodes,
  * so restore exactly one escape layer, without interpreting HTML. */

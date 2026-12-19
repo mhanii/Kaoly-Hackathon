@@ -19,25 +19,42 @@ export function Fixes({
 }: {
   result: InvestigateResultEvent;
   host: Host;
-  customer: string;
 }) {
   const { t } = useProduct();
+  const [attachment, setAttachment] = useState<string>();
   if (!result.proposals.length) return null;
   return (
     <section className="i-fixes">
       <h2>{t("À valider", "For your approval")}</h2>
       {result.proposals.map((p) => (
-        <Fix key={p.id} p={p} host={host} />
+        <Fix
+          key={p.id}
+          p={p}
+          host={host}
+          attachment={attachment}
+          attach={setAttachment}
+        />
       ))}
     </section>
   );
 }
-function Fix({ p, host }: { p: Proposal; host: Host }) {
+function Fix({
+  p,
+  host,
+  attachment,
+  attach,
+}: {
+  p: Proposal;
+  host: Host;
+  attachment?: string;
+  attach: (token: string) => void;
+}) {
   const { t, eur, owner } = useProduct();
   const { decided, decide, journal } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [document, setDocument] = useState<ApprovedDocument>();
+  const [invoice, setInvoice] = useState<string>();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [skip, setSkip] = useState(false);
@@ -52,11 +69,11 @@ function Fix({ p, host }: { p: Proposal; host: Host }) {
     !!host.room &&
     host.messages.some((m) => m.from === "customer") &&
     p.kind === "customer_message";
-  async function deliver(release: Proposal) {
+  async function deliver(delivery: string) {
     setSending(true);
     setError("");
     try {
-      const response = await host.reply(release, p.owner.name);
+      const response = await host.reply(delivery);
       if (!response.ok) throw Error();
       setSent(true);
     } catch {
@@ -75,10 +92,21 @@ function Fix({ p, host }: { p: Proposal; host: Host }) {
     setPending(true);
     setError("");
     try {
-      const entry = await decide(p, decision, p.owner.name);
+      const entry = await decide(
+        p,
+        decision,
+        p.owner.name,
+        decision === "approve" && wantsReply
+          ? { room: host.room?.room, invoice: attachment }
+          : undefined,
+      );
+      if (entry.invoice) {
+        setInvoice(entry.invoice);
+        attach(entry.invoice);
+      }
       if (entry.action === "approved" && entry.document) {
         setDocument(entry.document);
-        if (wantsReply) await deliver(entry.document.release);
+        if (entry.document.delivery) await deliver(entry.document.delivery);
       } else if (entry.action !== "approved" && entry.action !== "rejected") {
         setError(
           t(
@@ -156,6 +184,24 @@ function Fix({ p, host }: { p: Proposal; host: Host }) {
           </div>
         ))}
       </details>
+      {invoice && (
+        <a
+          href={"/api/invoices/" + invoice}
+          className="p-link"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("Ouvrir le projet de facture · PDF", "Open draft invoice · PDF")}
+        </a>
+      )}
+      {!done && wantsReply && attachment && (
+        <small>
+          {t(
+            "Projet de facture joint à cette réponse.",
+            "Draft invoice attached to this reply.",
+          )}
+        </small>
+      )}
       <footer aria-live="polite" className="p-between">
         {done ? (
           <>
@@ -213,8 +259,8 @@ function Fix({ p, host }: { p: Proposal; host: Host }) {
           {error}
         </p>
       )}
-      {document && wantsReply && !sent && !sending && (
-        <Button onClick={() => deliver(document.release)}>
+      {document?.delivery && wantsReply && !sent && !sending && (
+        <Button onClick={() => deliver(document.delivery!)}>
           <Send size={15} />
           {t("Envoyer au téléphone", "Send to phone")}
         </Button>
