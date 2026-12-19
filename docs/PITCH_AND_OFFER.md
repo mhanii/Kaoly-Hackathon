@@ -1,40 +1,31 @@
-# Pitch & Offer — FINAL (Pablo, 2026-12-19 11:15 CET)
+# Pitch & Offer — FINAL (Pablo, 2026-12-19 11:30 CET)
 
-> Honesty first. Every number traces to `docs/bottlenecks:bottlenecks_found.md` v3. Nothing invented.
+> **STOP / PIVOT NOTICE FOR BUILD:** We are **NOT** building a technician voicemail / fridge-repair phone app (`/technicien`).  
+> We are building **CRM for Humans + Controlled AI Agents** (YC 25/26 infrastructure vibe: Roma + Salus/Alter + Glen on top of existing CRMs). Brévane is **only the live dataset** loaded inside it.
 
 ## 1. Who we are (one line)
-**Controlled AI agents on top of your CRM, fixing the bottlenecks your own data proves.**
-Not "AI for everything". Not a new CRM. Not competing with OpenAI/Anthropic: their models are a part; our value is the rules, the data plumbing and the audit trail.
+**"Controlled AI agents on top of your CRM, fixing the bottlenecks your own data proves."**
+- **CRM for Humans + AI Agents:** humans and agents work in one shared CRM control queue. We don't compete with OpenAI/Anthropic — their models are a commodity part; we sell **control, deterministic policy gates, multi-site memory, and auditability**.
 
 ## 2. Niche
-**The CRM layer** of companies with several sites, several teams and customer data spread over many tools.
-Where money dies: between the customer record and the people who should act on it.
+**The CRM layer** of multi-site, multi-team companies with disconnected tools (NOT a single vertical like bars/fridges/repairs, NOT vague "AI for everything").
 
-## 3. How it works (same for every client)
-1. Plug in the exports (CRM, invoices, contracts, jobs, calls).
-2. Find the bottlenecks, each with the row it comes from and its cost in euros.
-3. An agent proposes the action (draft quote, renewal email, corrected invoice, customer message).
-4. Rules in code validate or block it. AI only reads and drafts.
-5. A human approves anything with money or a customer commitment. Everything is logged.
+## 3. What Hani builds (in ONE sentence)
+**One drop-dead gorgeous, ultra-clean live Agentic CRM demo (strictly following `ui/DESIGN.md`, zero slop, public URL, no login) where AI agents + deterministic runtime policy gates catch, draft, block, and resolve the 5 real CRM bottlenecks live on Brévane's 2-site data — no voicemail gimmick.**
 
-## 4. Live proof: Brévane (2 sites, 2 teams, 2 years of real data)
-| CRM bottleneck | Data (v3) | Agent action |
-|---|---|---|
-| Quote request lost in free text | 0 of 340 notes became a quote (checkbox: 484/484) | Draft quote the same day |
-| Contracts lapse in silence | 44% not renewed; 61% of those got no email | Renewal email ready to approve |
-| Contract customer overcharged (Lyon) | 328 of 612 checked invoices | Rule blocks the invoice |
-| Invoices never reminded | €668k | Reminder queue, oldest first |
-| Customer record not read before planning | Pizzeria Fratelli: compressor fitted 26 Nov, invoiced 30 Nov (€718.11), new visit planned 1 Dec | Visit flagged before the van leaves |
+### The 5 real CRM bottlenecks shown live (Paris + Lyon dataset)
+1. **Unquoted CRM notes (`0/340` in free text vs `484/484` checkbox):** agent reads CRM text notes (`"quote?"`) -> drafts same-day quote for human approval.
+2. **Silent contract churn (`44%` unrenewed, `61%` never emailed):** agent queues renewal outreach with exact contract terms before expiry.
+3. **Contract overcharge guard (`328/612` Lyon invoices overcharged):** deterministic runtime policy gate (Salus/Alter style) **blocks** the wrong invoice before it leaves.
+4. **Unreminded overdue cash (`€668k` with zero reminders, out of `€1.9M` overdue):** prioritized collection queue with human 1-click approval.
+5. **Disconnected multi-site/schedule CRM record (`Pizzeria Fratelli`):** compressor fitted 26 Nov, invoiced 30 Nov (`€718.11`), duplicate visit still scheduled 1 Dec -> flagged & blocked before dispatch.
 
-## 5. Offer
-- **€1 audit.** "Yes, it's bait. We're fishing you. If you like what we find, you pay for the rest."
-- **€7,000 implementation.** Under Brévane's €10k court limit. No hiring, no firing.
-- **Guarantee:** if we don't recover or prevent €7,000 in 30 days, measured in your own logs, you get the €7,000 back.
-- Why we can: Lyon unbilled work (~€47k last year) + missed manufacturer warranties (~€16k/yr) = **~€63k exposed** before counting quotes, duplicate visits or lapsed contracts (note: Lyon €25k overcharges are refunds Brévane owes, not new cash).
+### Non-negotiable UI rules (`ui/DESIGN.md` / `docs/UI.md`)
+- Pure `#FAFAFA` / `#FFFFFF` / `#0A0A0A`, hairline `1px` borders, `JetBrains Mono` for EUR/IDs/rules, **zero purple/neon AI slop**, zero clutter.
+- English-first for judges (with FR data citations), scannable in 2 seconds: **Bottleneck Queue (€ + row source) -> Agent Proposal + Runtime Policy Gate -> 1-Click Human Approve/Block -> Immutable Audit Log**.
 
-## 6. Authority (true only)
-- 4-5 real companies signed today: ideally each pays the €1 → "X companies paid us this morning" is literally true.
-- Exact outreach number confirmed by Pablo before stage. No one called "client" without a signature or a payment.
-
-## 7. Pitch (3 min, English) — Pablo owns it
-Hook (Pizzeria Fratelli) → problem (€14.2M revenue, €410k loss, court rules) → demo → "AI drafts, code decides, humans approve" → offer → close: "Before the AI wave replaces companies like this, someone has to give them control. We start with the CRM."
+## 4. What Pablo owns: Pitch + Hormozi-Style Offer (3 min live + 2 min Q&A)
+- **€1 Live CRM Audit (Lead Magnet):** *"Yes, we're fishing you with a €1 audit — plug in your CRM exports, we show every euro leaking between teams with exact row IDs."*
+- **€7,000 Deployment** (fits under Brévane's €10k court capex limit; zero hiring, zero firing).
+- **100% Refund Guarantee:** if in 30 days we don't recover or prevent at least **€7,000** verified in your own CRM logs, **full €7,000 refund** (backed by ~€63k exposed floor in Lyon unbilled ~€47k + warranties ~€16k alone, before quotes & renewals).
+- **Real founder traction today:** closing real €1 audit clients today so every traction claim on stage is 100% verifiable.
