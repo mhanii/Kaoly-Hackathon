@@ -1,8 +1,14 @@
 "use client";
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, Check, LockKeyhole } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ArrowRight,
+  ChevronRight,
+  Check,
+  LockKeyhole,
+} from "lucide-react";
 import { AgentMark } from "@/components/brand/Icons";
 import { Button } from "@/components/ui";
 import { useSession } from "@/lib/store";
@@ -21,6 +27,7 @@ import "./Queue.css";
 type Row = Pick<QueueCase, "id" | "client" | "agency" | "date" | "amount"> & {
   owner: string;
   pid: string;
+  decision?: "approve" | "reject";
   source?: string;
   reference?: string;
   contractAmount?: number;
@@ -30,32 +37,233 @@ type Row = Pick<QueueCase, "id" | "client" | "agency" | "date" | "amount"> & {
 };
 type Group = { id: QueueId; amount: number | null; cases: Row[] };
 
-// The same scale for all five groups. One square per pending case, batched
-// into one path so large queues don't add thousands of DOM nodes.
-function CaseField({ count, capacity }: { count: number; capacity: number }) {
-  const rows = Math.max(1, Math.ceil(capacity / 72));
-  const marks = Array.from({ length: count }, (_, i) => {
-    const x = Math.floor(i / rows) * 3;
-    const y = (rows - 1 - (i % rows)) * 3;
-    return `M${x} ${y}h2v2h-2Z`;
-  });
+const order: QueueId[] = [
+  "reminders",
+  "billing",
+  "quotes",
+  "renewals",
+  "dispatch",
+];
+function problem(id: QueueId, n: number) {
+  const singular = n === 1;
+  return {
+    reminders: singular
+      ? "late invoice was never chased."
+      : "late invoices were never chased.",
+    billing: singular
+      ? "Lyon invoice looks too high."
+      : "Lyon invoices look too high.",
+    quotes: singular
+      ? "quote was never written."
+      : "quotes were never written.",
+    renewals: singular ? "contract needs a look." : "contracts need a look.",
+    dispatch: singular
+      ? "van may be going out for nothing."
+      : "vans may be going out for nothing.",
+  }[id];
+}
+export default function Queue({
+  groups,
+}: {
+  groups: { id: QueueId; pending: string[] }[];
+}) {
+  useRuleRefresh();
+  const { decided } = useSession();
+  const rows = groups
+    .map(({ id, pending }) => ({
+      id,
+      count: pending.filter((pid) => !decided[pid]).length,
+    }))
+    .filter((row) => row.count)
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return (
-    <svg
-      className="q-field"
-      viewBox={`0 0 216 ${rows * 3}`}
-      aria-hidden
-      preserveAspectRatio="none"
-    >
-      <path d={marks.join("")} fill="currentColor" />
-    </svg>
+    <main className="product q-desk q-home">
+      <h1>
+        {rows.length === 0
+          ? "You’re all caught up."
+          : rows.length === 1
+            ? "1 thing needs you."
+            : rows.length + " things need you."}
+      </h1>
+      <nav className="q-problems" aria-label="Cases to review">
+        {rows.map(({ id, count }) => (
+          <Link
+            key={id}
+            href={"/queue?group=" + id}
+            prefetch={false}
+            data-group={id}
+          >
+            <AgentMark agent={id} size={90} />
+            <b>{count}</b> <span>{problem(id, count)}</span>
+            <ArrowRight aria-hidden />
+          </Link>
+        ))}
+      </nav>
+    </main>
   );
 }
 
-export default function Queue({
-  groups,
+export function Review({
+  item,
+  group,
+  position,
+  total,
+  actor,
+}: {
+  item?: QueueCase;
+  group: QueueId;
+  position: number;
+  total: number;
+  actor: string;
+}) {
+  useRuleRefresh();
+  const { decide, decided } = useSession();
+  const { date, eur, owner, router } = useProduct();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const path = "/queue?group=" + group;
+  const recorded = item && decided[item.proposal.id];
+  useEffect(() => {
+    if (recorded) router.refresh();
+  }, [recorded, router]);
+  const bar = (
+    <header className="p-between q-review-nav">
+      <Link className="p-link" href="/queue" prefetch={false}>
+        <ArrowLeft size={18} />
+        Queue
+      </Link>
+      {item && (
+        <span>
+          {position} of {total}
+        </span>
+      )}
+      <Link className="p-link" href={path + "&view=all"} prefetch={false}>
+        See all <ArrowRight size={16} />
+      </Link>
+    </header>
+  );
+  if (!item)
+    return (
+      <main className="product q-desk q-review">
+        {bar}
+        <h1>You’re all caught up.</h1>
+      </main>
+    );
+  const { proposal, client, amount, id } = item;
+  const issue = {
+    reminders:
+      "No one has followed up on the " +
+      eur(amount ?? 0) +
+      " due on " +
+      date(item.date, true) +
+      ".",
+    billing: "This invoice looks " + eur(amount ?? 0) + " too high, excl. VAT.",
+    quotes: "The technician recommended a replacement, but there’s no quote.",
+    renewals:
+      "The contract may end on " +
+      date(item.date, true) +
+      " and no renewal email was found.",
+    dispatch:
+      "The repair looks complete, but a van is still booked for " +
+      date(item.date, true) +
+      ".",
+  }[group];
+  const draft = {
+    reminders: "a payment reminder",
+    billing: "an invoice hold for review",
+    quotes: "a replacement quote for pricing",
+    renewals: "a renewal letter",
+    dispatch: "a cancellation for the return visit",
+  }[group];
+  async function approve() {
+    if (pending || recorded) return;
+    setPending(true);
+    setError("");
+    try {
+      const result = await decide(proposal, "approve", actor);
+      if (result.action !== "approved") {
+        setError(result.summary);
+        router.refresh();
+        setPending(false);
+      }
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not save your decision.",
+      );
+      setPending(false);
+    }
+  }
+  return (
+    <main className="product q-desk q-review">
+      {bar}
+      <article aria-live="polite" aria-busy={pending}>
+        <AgentMark agent={group} size={112} />
+        <h1>{client}</h1>
+        <p>{issue}</p>
+        <p>
+          Churro prepared {draft}.
+          {group === "dispatch" && " Confirm with the customer first."}
+        </p>
+        <div className="q-choices">
+          <Button disabled={pending || !!recorded} onClick={approve}>
+            <Check size={20} />
+            {recorded ? "Approved" : pending ? "Approving…" : "Approve"}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={pending}
+            onClick={() =>
+              router.replace(
+                position === total
+                  ? "/queue"
+                  : path + "&after=" + encodeURIComponent(id),
+              )
+            }
+          >
+            Not now
+          </Button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <details className="q-proof">
+          <summary className="p-link">
+            <ChevronDown size={17} />
+            <span>Show proof</span>
+          </summary>
+          {proposal.message && <blockquote>{proposal.message}</blockquote>}
+          <p>{proposal.why}</p>
+          <p>{proposal.rule.text}</p>
+          {proposal.evidence.map((e, i) => (
+            <div key={i}>
+              <strong>{e.quote}</strong>
+              <small>
+                {e.file} · {e.rowId}
+                {e.date && " · " + date(e.date, true)}
+              </small>
+            </div>
+          ))}
+          <small>
+            {proposal.rule.id} · {owner(proposal.owner.name)}
+          </small>
+          <div className="p-between">
+            <Agent id={group} />
+            <Link
+              className="p-link"
+              href={"/case/" + encodeURIComponent(id) + "?investigate=0"}
+            >
+              Full case <ArrowRight size={16} />
+            </Link>
+          </div>
+        </details>
+      </article>
+    </main>
+  );
+}
+
+export function QueueTable({
+  current,
   settings,
 }: {
-  groups: Group[];
+  current: Group;
   settings: Settings;
 }) {
   const { name, owner, date, eur, agent } = useProduct();
@@ -64,22 +272,12 @@ export default function Queue({
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(25);
   const [history, setHistory] = useState(false);
-  const q = useSearchParams();
-  const selected = q.get("group") || q.get("agent");
-  const current = groups.find((g) => g.id === selected) ?? groups[0];
   const { id, cases } = current;
-  const capacity = Math.max(...groups.map((group) => group.cases.length));
-  const shortNames = {
-    dispatch: "Visits",
-    quotes: "Quotes",
-    billing: "Billing",
-    renewals: "Renewals",
-    reminders: "Overdue",
-  };
+  const decision = (c: Row) => decided[c.pid] ?? c.decision;
   const query = normalize(search);
   const rows = cases.filter(
     (c) =>
-      !!decided[c.pid] === history &&
+      !!decision(c) === history &&
       (!query ||
         normalize(
           [
@@ -104,7 +302,7 @@ export default function Queue({
       " days. No renewal email found.",
     reminders: "Past due, incl. VAT. Zero reminders recorded.",
   }[id];
-  const done = cases.filter((c) => decided[c.pid]).length;
+  const done = cases.filter((c) => decision(c)).length;
   const amount =
     current.amount !== null && id !== "dispatch" ? current.amount : null;
   const amountLabel = {
@@ -117,7 +315,13 @@ export default function Queue({
   return (
     <main className="product q-desk">
       <header className="p-between p-heading">
-        <h1>Decision queue</h1>
+        <div>
+          <Link className="p-link" href={"/queue?group=" + id} prefetch={false}>
+            <ArrowLeft size={16} />
+            Review one at a time
+          </Link>
+          <h1>{name(id)}</h1>
+        </div>
         <Filter
           value={search}
           set={setSearch}
@@ -125,63 +329,6 @@ export default function Queue({
         />
       </header>
       <div className="q-layout">
-        <nav className="q-fleet" aria-label="Case groups">
-          {groups.map((g) => {
-            const count = g.cases.filter((c) => !decided[c.pid]).length;
-            return (
-              <Link
-                key={g.id}
-                href={"/queue?group=" + g.id}
-                prefetch={false}
-                aria-label={name(g.id) + " · " + count + " pending"}
-                aria-current={id === g.id ? "page" : undefined}
-                data-group={g.id}
-                scroll={false}
-                onNavigate={(event) => {
-                  // All five groups are already in the snapshot. Keep the URL shareable without re-signing it.
-                  event.preventDefault();
-                  if (g.id !== id)
-                    window.history.pushState(null, "", "?group=" + g.id);
-                  setLimit(25);
-                  setSearch("");
-                  setHistory(false);
-                }}
-              >
-                {id === g.id && (
-                  <svg className="q-orbit" viewBox="0 0 100 100" aria-hidden>
-                    {Array.from({ length: 24 }, (_, i) => (
-                      <ellipse
-                        key={i}
-                        cx="50"
-                        cy="50"
-                        rx={42 + 4 * Math.cos(i * 0.8)}
-                        ry={35 + 2 * Math.sin(i)}
-                        transform={`rotate(${i * 7.5} 50 50)`}
-                      />
-                    ))}
-                  </svg>
-                )}
-                <AgentMark agent={g.id} size={78} />
-                <b>{count}</b>
-                <span className="q-short">{shortNames[g.id]}</span>
-                <span className="q-name">{name(g.id)}</span>
-                <small>
-                  {g.amount == null
-                    ? "Unpriced"
-                    : g.id === "dispatch"
-                      ? "On hold"
-                      : eur(g.amount, true) +
-                        (g.id === "billing"
-                          ? " est."
-                          : g.id === "renewals"
-                            ? " / year"
-                            : " due")}
-                </small>
-                <CaseField count={count} capacity={capacity} />
-              </Link>
-            );
-          })}
-        </nav>
         <section className="q-list" aria-label={name(id)}>
           <header className="q-summary">
             <div>
@@ -272,8 +419,8 @@ export default function Queue({
               <span>
                 {history ? (
                   <>
-                    {decided[c.pid] === "approve" && <Check size={15} />}
-                    {decided[c.pid] === "approve" ? "Approved" : "Refused"}
+                    {decision(c) === "approve" && <Check size={15} />}
+                    {decision(c) === "approve" ? "Approved" : "Refused"}
                   </>
                 ) : c.amount != null ? (
                   eur(c.amount)

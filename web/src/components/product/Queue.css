@@ -1,136 +1,204 @@
+.product.q-home {
+  max-width: 1160px;
+  padding-top: clamp(28px, 6svh, 82px);
+  padding-bottom: 30px;
+}
+.q-home h1 {
+  font-size: clamp(54px, min(7.2vw, 11svh), 102px);
+  margin-bottom: clamp(22px, 4.5svh, 65px);
+  letter-spacing: -0.075em;
+}
+.q-problems {
+  border-bottom: 1px solid var(--line);
+}
+.q-problems a {
+  display: grid;
+  grid-template-columns: clamp(72px, 7vw, 104px) 3ch 1fr auto;
+  gap: clamp(18px, 2.5vw, 42px);
+  align-items: center;
+  min-height: clamp(84px, 12.6svh, 140px);
+  border-top: 1px solid var(--line);
+  padding: 6px clamp(6px, 1.5vw, 22px) 6px 0;
+  font-size: clamp(24px, 2.6vw, 39px);
+  letter-spacing: -0.043em;
+  line-height: 1.15;
+  transition: background 0.18s;
+}
+.q-problems a:is(:hover, :focus-visible) {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--row-hover) 60%,
+    transparent
+  );
+}
+.q-problems img,
+.q-review img {
+  image-rendering: pixelated;
+  justify-self: center;
+  width: clamp(60px, min(6vw, 9.6svh), 96px);
+}
+.q-problems a:is(:hover, :focus-visible) img {
+  animation: q-hop 0.58s steps(8);
+}
+.q-problems a b {
+  font-weight: 470;
+  font-size: 1.36em;
+  letter-spacing: -0.065em;
+  justify-self: end;
+  color: var(--accent);
+  font-variant-numeric: proportional-nums;
+}
+.q-problems a svg {
+  width: clamp(26px, 3vw, 46px);
+  height: auto;
+  color: var(--muted);
+  transition:
+    transform 0.2s,
+    color 0.2s;
+}
+.q-problems a:is(:hover, :focus-visible) svg {
+  transform: translateX(6px);
+  color: var(--accent);
+}
+@keyframes q-hop {
+  35% {
+    transform: translateY(-10%) rotate(-6deg);
+  }
+  70% {
+    transform: scale(1.08, 0.95);
+  }
+}
+.product.q-review {
+  max-width: 1060px;
+  padding-top: clamp(18px, 3svh, 50px);
+}
+.q-review-nav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  color: var(--muted);
+}
+.q-review-nav span {
+  font-variant-numeric: tabular-nums;
+}
+.q-review article {
+  padding-top: clamp(20px, 6svh, 82px);
+  text-align: center;
+  animation: q-enter 0.28s ease-out;
+}
+@keyframes q-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.q-review img {
+  width: clamp(78px, 13svh, 123px);
+  margin: 0 auto 18px;
+}
+.q-review h1 {
+  text-align: center;
+  font-size: clamp(42px, 5vw, 74px);
+  overflow-wrap: anywhere;
+  letter-spacing: -0.059em;
+  margin-bottom: 24px;
+}
+.q-review article > p {
+  font-size: clamp(19px, 1.9vw, 28px);
+  line-height: 1.35;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+  max-width: 36em;
+  margin: 0 auto 8px;
+}
+.q-review article > p:first-of-type {
+  color: var(--ink);
+}
+.q-choices {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin: clamp(26px, 5svh, 58px) auto 14px;
+}
+.q-review .q-choices .fil-btn {
+  min-height: 56px;
+  font-size: 18px;
+  min-width: 165px;
+}
+.q-proof {
+  max-width: 680px;
+  text-align: left;
+  margin: auto;
+}
+.q-proof summary {
+  justify-content: center;
+  width: fit-content;
+  margin: auto;
+  color: var(--muted);
+}
+.q-proof[open] summary svg {
+  transform: rotate(180deg);
+}
+.q-proof[open] {
+  padding-bottom: 22px;
+}
+.q-proof > div,
+.q-proof > p,
+.q-proof > small,
+.q-proof blockquote {
+  display: block;
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+  overflow-wrap: anywhere;
+}
+.q-proof > .p-between {
+  display: flex;
+  flex-wrap: wrap;
+}
+.q-proof blockquote {
+  white-space: pre-line;
+}
+@media (max-width: 760px) {
+  .q-home h1 {
+    font-size: clamp(36px, 9.8vw, 60px);
+    margin-bottom: 30px;
+  }
+  .q-problems a {
+    font-size: clamp(17px, 4.9vw, 26px);
+    grid-template-columns: clamp(38px, 11vw, 62px) 2.8ch 1fr auto;
+    gap: clamp(8px, 2.7vw, 18px);
+    min-height: clamp(84px, 12.6svh, 108px);
+    padding-right: 3px;
+    letter-spacing: -0.032em;
+  }
+  .q-problems a b {
+    font-size: 1.33em;
+  }
+  .q-problems a svg {
+    width: 21px;
+  }
+  .q-review h1 {
+    font-size: clamp(34px, 9vw, 52px);
+  }
+  .q-choices {
+    gap: 10px;
+  }
+  .q-review .q-choices .fil-btn {
+    min-width: 0;
+    flex: 1;
+    min-height: 50px;
+    font-size: 16px;
+    padding: 0 12px;
+  }
+  .q-review-nav {
+    padding-bottom: 6px;
+  }
+}
 .q-desk .q-layout {
   display: block;
 }
-.q-fleet {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-bottom: 1px solid var(--line);
-  background: var(--grid);
-}
-.q-fleet a {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  position: relative;
-  padding: 20px var(--pad);
-  gap: 2px;
-  color: var(--secondary);
-}
-.q-fleet a::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  inset-inline: 0;
-  height: 100%;
-  background: linear-gradient(0deg, #fc762f24, transparent);
-  border-bottom: 3px solid var(--orange);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.q-fleet a[aria-current]::before {
-  opacity: 1;
-}
-.q-field {
-  grid-column: 1/-1;
-  width: 100%;
-  height: clamp(18px, 2vw, 34px);
-  margin-top: 12px;
-  color: #827369;
-  transition: color 180ms;
-}
-.q-fleet a:is(:hover, :focus-visible, [aria-current]) .q-field {
-  color: var(--accent);
-}
-.q-fleet [aria-current] .q-field {
-  animation: reveal-cases 0.55s ease-out;
-}
-@keyframes reveal-cases {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-.q-fleet a:hover::before {
-  opacity: 0.65;
-}
-.q-orbit {
-  grid-area: 1/2/2/3;
-  place-self: center;
-  position: absolute;
-  width: 140%;
-  max-width: none;
-  fill: none;
-  stroke: var(--signal);
-  stroke-width: 0.55;
-  pointer-events: none;
-  animation: q-spin 1.2s ease-out;
-}
-.q-orbit ellipse:nth-child(3n) {
-  stroke: #ffb454b0;
-}
-@keyframes q-spin {
-  from {
-    opacity: 0;
-    transform: scale(0.7) rotate(-130deg);
-  }
-}
-.q-fleet img {
-  position: relative;
-  grid-area: 1/2;
-  width: clamp(49px, 5.4vw, 78px);
-  image-rendering: pixelated;
-  transform-origin: bottom center;
-}
-.q-fleet :is(a[aria-current], a:hover, a:focus-visible) img {
-  animation: q-hop 0.68s steps(8);
-}
-.q-fleet
-  [data-group="dispatch"]:is([aria-current], :hover, :focus-visible)
-  img {
-  animation-name: q-swoop;
-}
-@keyframes q-hop {
-  15% {
-    transform: scale(1.1, 0.85);
-  }
-  52% {
-    transform: translateY(-16px) rotate(-9deg);
-  }
-  85% {
-    transform: scale(1.04, 0.92);
-  }
-}
-@keyframes q-swoop {
-  0% {
-    transform: translate(-18px, 6px) rotate(12deg);
-  }
-  60% {
-    transform: translate(4px, -16px) rotate(-14deg);
-  }
-}
-.q-fleet a b {
-  grid-area: 1/1;
-  font-size: clamp(38px, 4.4vw, 66px);
-  font-weight: 450;
-  letter-spacing: -0.07em;
-  line-height: 1;
-  font-variant-numeric: proportional-nums;
-}
-.q-fleet a:is([aria-current], :hover, :focus-visible) b,
 .q-tools .p-link {
   color: var(--accent);
-}
-.q-fleet span,
-.q-fleet small {
-  grid-column: 1/-1;
-}
-.q-fleet span {
-  margin-top: 8px;
-  font-weight: 530;
-  font-size: clamp(15px, 1.28vw, 19px);
-  letter-spacing: -0.028em;
-}
-.q-fleet [aria-current] span {
-  color: var(--ink);
 }
 .q-desk .q-summary {
   display: flex;
@@ -168,10 +236,9 @@
   margin: 0;
 }
 .q-desk .q-line {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(
-      0,
-      1.1fr
-    ) 105px 112px 16px;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 1.1fr)
+    105px 112px 16px;
   position: relative;
 }
 .q-desk .q-titles {
@@ -243,12 +310,6 @@
   }
 }
 @media (max-width: 1060px) {
-  .q-fleet a {
-    padding-inline: 10px;
-  }
-  .q-fleet .q-name {
-    display: none;
-  }
   .q-desk .q-line {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) 100px 105px 16px;
   }
@@ -257,31 +318,6 @@
   }
 }
 @media (max-width: 760px) {
-  .q-fleet a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 12px 0;
-  }
-  .q-fleet img {
-    width: clamp(34px, 9vw, 50px);
-  }
-  .q-orbit {
-    width: clamp(51px, 13.5vw, 75px);
-    top: calc(12px - clamp(8.5px, 2.25vw, 12.5px));
-  }
-  .q-fleet a b {
-    font-size: clamp(25px, 7.2vw, 36px);
-  }
-  .q-fleet span {
-    font-size: clamp(11px, 3vw, 14px);
-    margin-top: 3px;
-  }
-  .q-fleet small,
-  .q-field {
-    display: none;
-  }
   .q-desk .q-summary {
     display: block;
     padding: 22px 0 10px;
