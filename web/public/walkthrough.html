@@ -95,7 +95,7 @@ dialog::backdrop{background:#090908}
 @media(max-width:760px){
   main{padding:2vh 4vw 1.6vh}
   #more span,#live span{display:none}
-  footer{gap:12px;font-size:13px}#jumps{gap:12px}
+  footer{gap:12px;font-size:13px}#jumps{gap:12px}#live{text-transform:capitalize}
   #controls{gap:5px}#controls button{width:44px;height:44px}
   #end{gap:8px;font-size:15px;top:91%}#end>*{padding:.75em 1.1em}
 }
@@ -143,7 +143,7 @@ dialog::backdrop{background:#090908}
   <footer>
     <a id="more" href="demo_walkthrough.html">Five problems<span>&nbsp;↗</span></a>
     <div id="jumps">
-      <a id="live" href="/case/M033418" title="Open the live product (L)" aria-keyshortcuts="l"><span>Open&nbsp;</span>Live<span>&nbsp;↗</span></a>
+      <a id="live" href="/case/M033418" title="Open the live product (L)" aria-keyshortcuts="l"><span>Open&nbsp;</span>live<span>&nbsp;↗</span></a>
       <button id="offer" aria-haspopup="dialog" title="Our offer (O)" aria-keyshortcuts="o">Our offer</button>
       <button id="pitch" hidden>Play the pitch</button>
     </div>
@@ -568,11 +568,11 @@ function compose(phone,box){
     [185,ground,185],[185,ground,185],[185,ground,235],[258,ground,165],[185,ground,215],[185,ground,120],[185,ground,120],
     [105,ground,190],[262,ground,190],[185,ground,125],[112,ground,165],[185,478,96],[56,ground,108],[185,484,285]
   ]:[
-    [600,ground,235],[600,ground,235],[600,ground,290],[850,ground,235],[600,ground,285],[600,ground,215],[600,ground,215],
-    [470,ground,270],[790,ground,270],[600,ground,225],[350,ground,235],[600,518,150],[400,ground,290],[600,520,400]
+    [600,ground,235],[600,ground,235],[600,ground,290],[805,ground,235],[600,ground,285],[600,ground,215],[600,ground,215],
+    [470,ground,270],[790,ground,270],[600,ground,225],[395,ground,235],[600,518,150],[400,ground,290],[600,520,400]
   ];
   // The two beats that run between the branch signs start at the other one.
-  const runs={3:[p(-146,-500),2600],10:[p(146,500),1700]};
+  const runs={3:[p(-146,-410),2600],10:[p(146,410),1700]};
   const at=(t,ms)=>{
     const i=Math.min(last-1,Math.floor(t)), u=phase(t-i,.06,.94);
     const spot=route[i].map((v,j)=>mix(v,route[i+1][j],u));
@@ -642,7 +642,7 @@ function compose(phone,box){
     const node=layer(3,3,lines(C,p(230,270),words,p(words.includes('|')?43:54,120),'accent display',630));
     paints.push((t,ms)=>{
       const clock=since(3,t,ms)-450, from=i*900;
-      const enter=i?phase(clock,from,from+220):1, leave=i<2?phase(clock,from+700,from+900):0;
+      const enter=i?phase(clock,from-70,from+130):1, leave=i<2?phase(clock,from+740,from+900):0;
       node.style.opacity*=enter*(1-leave);
       node.style.transform=move(0,24*(1-enter)-24*leave);
     });
