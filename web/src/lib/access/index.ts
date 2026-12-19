@@ -12,6 +12,7 @@ export {
   isRefundProposal,
   isValidAutonomy,
   raisesOwnPower,
+  roleToTitle,
   type Action,
   type AutonomyMode,
   type BranchScope,
@@ -21,3 +22,19 @@ export {
   type Person,
   type Role,
 } from "./policy.ts";
+export {
+  ACCOUNTANT_LIMIT_EUR,
+  ALL_TOOLS,
+  TITLES,
+  TITLE_ORDER,
+  canApprove,
+  canUseTool,
+  isTitle,
+  lockedToolsForTitle,
+  toolRefusalMessage,
+  toolsForTitle,
+  type ApproveKind,
+  type ApprovalCheck,
+  type Title,
+  type TitleSpec,
+} from "./titles.ts";

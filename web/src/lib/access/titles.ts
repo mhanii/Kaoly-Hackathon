@@ -15,6 +15,8 @@ export const ALL_TOOLS: readonly AgentToolName[] = [
   "get_visits",
   "get_job_sheets",
   "get_invoices",
+  "search_client_invoices",
+  "search_client_jobs",
   "get_contract",
   "get_calls",
   "get_emails",
@@ -26,7 +28,6 @@ export const ALL_TOOLS: readonly AgentToolName[] = [
 
 export type TitleSpec = {
   label: string;
-  labelFr: string;
   tools: readonly AgentToolName[];
   approve: readonly ApproveKind[];
   /** Maximum euro amount for invoice_correction approvals. null = no cap, 0 = none. */
@@ -38,8 +39,7 @@ export type TitleSpec = {
 export const TITLES: Record<Title, TitleSpec> = {
   technician: {
     label: "Technician",
-    labelFr: "Technicien frigoriste",
-    tools: ["get_plan", "get_job_sheets", "get_stock_and_vans"],
+    tools: ["get_plan", "get_job_sheets", "get_visits", "search_client_jobs", "get_stock_and_vans"],
     approve: [],
     maxInvoiceEur: 0,
     ownJobsOnly: true,
@@ -47,22 +47,24 @@ export const TITLES: Record<Title, TitleSpec> = {
   },
   dispatcher: {
     label: "Dispatcher",
-    labelFr: "Planificatrice / dispatch",
-    tools: ["get_plan", "get_visits", "get_job_sheets", "get_calls", "get_stock_and_vans"],
+    tools: ["get_plan", "get_visits", "get_job_sheets", "search_client_jobs", "get_calls", "get_stock_and_vans", "get_company_rules"],
     approve: ["visit"],
     maxInvoiceEur: 0,
     example: "PLAN-2026-0087: compressor already fitted, cancel after a call to the customer.",
   },
   accountant: {
     label: "Accountant",
-    labelFr: "Comptable",
     tools: [
       "get_invoices",
+      "search_client_invoices",
       "get_contract",
       "get_emails",
       "get_prices",
       "get_company_rules",
       "get_job_sheets",
+      "get_visits",
+      "search_client_jobs",
+      "get_customer_links",
     ],
     approve: ["invoice_correction"],
     maxInvoiceEur: ACCOUNTANT_LIMIT_EUR,
@@ -70,7 +72,6 @@ export const TITLES: Record<Title, TitleSpec> = {
   },
   director: {
     label: "Director",
-    labelFr: "Présidente-directrice générale",
     tools: ALL_TOOLS,
     approve: ["visit", "invoice_correction", "refund", "brain_rule"],
     maxInvoiceEur: null,
@@ -150,6 +151,8 @@ const TOOL_LABELS: Record<AgentToolName, string> = {
   get_visits: "field visits",
   get_job_sheets: "job sheets",
   get_invoices: "invoices",
+  search_client_invoices: "invoices",
+  search_client_jobs: "job history",
   get_contract: "contracts",
   get_calls: "phone calls",
   get_emails: "emails",

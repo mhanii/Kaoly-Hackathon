@@ -22,7 +22,7 @@ const Grant = z.object({
 }).strict();
 const check = guard(60);
 const fingerprint = (state: Brain) => sha(brainCookie(state), 32);
-const conflict = () => fail("La règle a changé. Vérifiez la nouvelle version.", 409);
+const conflict = () => fail("This rule changed. Review the latest version.", 409);
 
 export function GET(req: Request) {
   const err = check();

@@ -1,17 +1,22 @@
 // Read-only investigation tools over the Brévane data slice and company rules.
+// Enforces strict per-case clientRef scoping so prompt injections cannot exfiltrate other clients.
 import { z } from "zod";
 import { addDays, eur, RATES, WARRANTY_CLAIM_DAYS, WARRANTY_LABOUR_HT, WARRANTY_MONTHS } from "../rules.ts";
 import type { Agency } from "../types.ts";
 import {
   CASE_BY_ID,
   DATA,
+  EMAIL_BY_ID,
+  INVOICE_BY_ID,
   linkedClientRefs,
   PLAN_BY_ID,
   PRICE_BY_REF,
   STAFF_BY_ID,
 } from "./data.ts";
+import { TITLES } from "../access/titles.ts";
 import { getHumanAnswersForCase } from "./memory.ts";
-import type { AgentSystem, AgentToolName, AgentToolRow } from "./types.ts";
+import type { ChatToolDef } from "./model.ts";
+import type { AgentRole, AgentSystem, AgentToolName, AgentToolRow, Title } from "./types.ts";
 
 export type ToolExecOutput = {
   tool: AgentToolName;
@@ -22,6 +27,7 @@ export type ToolExecOutput = {
 };
 
 export const ToolArgsSchema = z.object({
+  why: z.string().max(240).optional(),
   caseId: z.string().max(64).optional(),
   clientRef: z.string().max(64).optional(),
   visitId: z.string().max(64).optional(),
@@ -37,40 +43,316 @@ export const ToolArgsSchema = z.object({
 
 export type ToolArgs = z.infer<typeof ToolArgsSchema>;
 
-export const TOOL_SPECS: { name: AgentToolName; system: AgentSystem; description: string; params: string }[] = [
-  { name: "get_plan", system: "planning", description: "Read scheduled jobs (Dec 1-5) and detect technician slot clashes.", params: "{ caseId?, clientRef?, technicianId? }" },
-  { name: "get_visits", system: "paris_field", description: "Read Paris/IDF field app interventions (interventions_idf).", params: "{ clientRef, since? }" },
-  { name: "get_job_sheets", system: "lyon_sheets", description: "Read Lyon paper job sheets typed into Excel (interventions_lyon + pieces_utilisees).", params: "{ clientRef?, visitId?, since? }" },
-  { name: "get_invoices", system: "finance", description: "Read Sage 100 (Paris) and EBP (Lyon) invoices; verify whether a visit was invoiced.", params: "{ clientRef?, invoiceId?, visitId? }" },
-  { name: "get_contract", system: "contracts", description: "Read maintenance contracts (Essentiel/Confort/Premium) and equipment park (parc_equipements).", params: "{ clientRef, equipmentId? }" },
-  { name: "get_calls", system: "aircall", description: "Read Aircall phone logs including missed/unanswered customer follow-ups.", params: "{ clientRef, since? }" },
-  { name: "get_emails", system: "emails", description: "Read shared mailbox emails (disputes, credit note requests, SAV threads).", params: "{ clientRef?, invoiceId? }" },
-  { name: "get_stock_and_vans", system: "stock", description: "Check Paris/Lyon warehouse stock and technician van stock for a part ref.", params: "{ partRef, technicianId? }" },
-  { name: "get_prices", system: "catalogue", description: "Check part buy/sell prices in catalogue_pieces and 2026 rate cards.", params: "{ partRef?, agency? }" },
-  { name: "get_company_rules", system: "rules", description: "Read official company rules: return-visit billing, contract cover, 6-week cut-off, warranty.", params: "{ topic? }" },
-  { name: "get_customer_links", system: "crm", description: "Cross-check Sellsy (Paris) vs EBP (Lyon) via SIRET, disambiguate 3-letter staff initials, and read stored human answers.", params: "{ clientRef?, initials?, caseId? }" },
+export type ToolSpec = {
+  name: AgentToolName;
+  system: AgentSystem;
+  description: string;
+  parameters: Record<string, unknown>;
+};
+
+export const TOOL_SPECS: ToolSpec[] = [
+  {
+    name: "get_plan",
+    system: "planning",
+    description: "Read scheduled jobs (Dec 1-5) and detect technician slot clashes.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        caseId: { type: "string" },
+        clientRef: { type: "string" },
+        technicianId: { type: "string" },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "get_visits",
+    system: "paris_field",
+    description: "Read Paris/IDF field app interventions (interventions_idf).",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        visitId: { type: "string" },
+        since: { type: "string", description: "ISO date YYYY-MM-DD, default 2025-01-01" },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "get_job_sheets",
+    system: "lyon_sheets",
+    description: "Read Lyon paper job sheets typed into Excel (interventions_lyon + pieces_utilisees).",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        visitId: { type: "string" },
+        since: { type: "string", description: "ISO date YYYY-MM-DD, default 2025-01-01" },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "search_client_jobs",
+    system: "lyon_sheets",
+    description: "Search ALL historical Paris visits and Lyon job sheets for the client since a date (default 2025-01-01).",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        since: { type: "string", description: "ISO date YYYY-MM-DD, default 2025-01-01" },
+      },
+      required: ["why", "clientRef"],
+    },
+  },
+  {
+    name: "get_invoices",
+    system: "finance",
+    description: "Read Sage 100 (Paris) and EBP (Lyon) invoices by invoiceId, visitId, or clientRef.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        invoiceId: { type: "string" },
+        visitId: { type: "string" },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "search_client_invoices",
+    system: "finance",
+    description: "Search ALL service and contract invoices for the client across Sage & EBP since a date (e.g. 2025-01-01) to catch patterns ('Encore une facture...').",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        since: { type: "string", description: "ISO date YYYY-MM-DD, default 2025-01-01" },
+      },
+      required: ["why", "clientRef"],
+    },
+  },
+  {
+    name: "get_contract",
+    system: "contracts",
+    description: "Read maintenance contracts (Essentiel/Confort/Premium) and equipment park (parc_equipements).",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        equipmentId: { type: "string" },
+      },
+      required: ["why", "clientRef"],
+    },
+  },
+  {
+    name: "get_calls",
+    system: "aircall",
+    description: "Read Aircall phone logs including missed/unanswered customer follow-ups.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        since: { type: "string" },
+      },
+      required: ["why", "clientRef"],
+    },
+  },
+  {
+    name: "get_emails",
+    system: "emails",
+    description: "Read shared mailbox emails (disputes, credit note requests, SAV threads) for the active case.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        invoiceId: { type: "string" },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "get_stock_and_vans",
+    system: "stock",
+    description: "Check Paris/Lyon warehouse stock and technician van stock for a part ref.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        partRef: { type: "string" },
+        technicianId: { type: "string" },
+      },
+      required: ["why", "partRef"],
+    },
+  },
+  {
+    name: "get_prices",
+    system: "catalogue",
+    description: "Check part buy/sell prices in catalogue_pieces and 2026 rate cards.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        partRef: { type: "string" },
+        agency: { type: "string", enum: ["Gennevilliers", "Vénissieux"] },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "get_company_rules",
+    system: "rules",
+    description: "Read official company rules: contract terms (no misuse exclusion), return-visit labour waiver, 6-week cut-off, warranty.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        topic: { type: "string", enum: ["all", "billing", "contract", "return", "warranty", "cutoff"] },
+      },
+      required: ["why"],
+    },
+  },
+  {
+    name: "get_customer_links",
+    system: "crm",
+    description: "Cross-check Sellsy (Paris) vs EBP (Lyon) via SIRET, disambiguate 3-letter staff initials, and read stored human answers.",
+    parameters: {
+      type: "object",
+      properties: {
+        why: { type: "string", description: "One short line explaining why you call this tool." },
+        clientRef: { type: "string" },
+        initials: { type: "string" },
+      },
+      required: ["why"],
+    },
+  },
 ];
 
-function resolveRefs(args: ToolArgs): string[] {
-  if (args.clientRef) return linkedClientRefs(args.clientRef);
-  if (args.caseId) {
-    const c = CASE_BY_ID.get(args.caseId);
-    if (c) return linkedClientRefs(c.clientRef);
-  }
-  return [];
+export const TOOLS_BY_ROLE: Record<AgentRole, AgentToolName[]> = {
+  investigator: TOOL_SPECS.map((t) => t.name),
+  reminder: ["search_client_invoices", "get_invoices", "get_emails", "get_contract", "get_company_rules", "get_customer_links"],
+  renewal: ["get_contract", "search_client_invoices", "get_emails", "get_company_rules", "get_customer_links"],
+};
+
+export const TOOLS_BY_TITLE: Record<Title, AgentToolName[]> = {
+  technician: [...TITLES.technician.tools],
+  dispatcher: [...TITLES.dispatcher.tools],
+  accountant: [...TITLES.accountant.tools],
+  director: [...TITLES.director.tools],
+};
+
+export function toChatToolDefs(allowed: AgentToolName[]): ChatToolDef[] {
+  const set = new Set(allowed);
+  return TOOL_SPECS.filter((t) => set.has(t.name)).map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: t.parameters,
+  }));
 }
 
-export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseId?: string): ToolExecOutput {
+export function resolveCaseEntry(caseId: string): {
+  clientRef: string | null;
+  invoiceId?: string;
+  emailId?: string;
+  agency?: Agency;
+} {
+  const summary = CASE_BY_ID.get(caseId);
+  if (summary) {
+    return {
+      clientRef: summary.clientRef,
+      invoiceId: summary.invoiceId ?? (INVOICE_BY_ID.has(caseId) ? caseId : undefined),
+      emailId: EMAIL_BY_ID.has(caseId) ? caseId : undefined,
+      agency: summary.agency,
+    };
+  }
+  const email = EMAIL_BY_ID.get(caseId);
+  if (email) {
+    const inv = INVOICE_BY_ID.get(email.matchedRef);
+    return {
+      clientRef: inv?.clientRef ?? (email.matchedRef.startsWith("411LY") || email.matchedRef.startsWith("CLI-") ? email.matchedRef : null),
+      invoiceId: inv?.id,
+      emailId: email.id,
+      agency: inv?.branch ?? "Vénissieux",
+    };
+  }
+  const inv = INVOICE_BY_ID.get(caseId);
+  if (inv) return { clientRef: inv.clientRef, invoiceId: inv.id, agency: inv.branch };
+  const plan = PLAN_BY_ID.get(caseId);
+  if (plan) return { clientRef: plan.client_ref, agency: plan.agence };
+  return { clientRef: null };
+}
+
+function allowedScopeRefs(contextCaseId?: string): Set<string> | null {
+  if (!contextCaseId) return null;
+  const entry = resolveCaseEntry(contextCaseId);
+  if (!entry.clientRef) return new Set();
+  return new Set(linkedClientRefs(entry.clientRef));
+}
+
+function resolveScopedRefs(args: ToolArgs, contextCaseId?: string): { refs: string[]; blocked: boolean } {
+  const scope = allowedScopeRefs(contextCaseId);
+  if (args.clientRef) {
+    const requested = linkedClientRefs(args.clientRef);
+    if (scope && !requested.some((r) => scope.has(r))) {
+      return { refs: [], blocked: true };
+    }
+    return { refs: scope ? requested.filter((r) => scope.has(r)) : requested, blocked: false };
+  }
+  if (scope) return { refs: [...scope], blocked: false };
+  if (args.caseId) {
+    const entry = resolveCaseEntry(args.caseId);
+    if (entry.clientRef) return { refs: linkedClientRefs(entry.clientRef), blocked: false };
+  }
+  return { refs: [], blocked: false };
+}
+
+export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseId?: string, title?: Title): ToolExecOutput {
+  if (title && !TOOLS_BY_TITLE[title].includes(tool)) {
+    const sys = TOOL_SPECS.find((t) => t.name === tool)?.system ?? "crm";
+    return {
+      tool,
+      system: sys,
+      branch: "Shared",
+      rows: [],
+      found: `Access denied: your role (${title}) cannot access ${tool.replace(/_/g, " ")}.`,
+    };
+  }
   const args = ToolArgsSchema.parse(rawArgs);
-  const refs = resolveRefs({ ...args, caseId: args.caseId ?? contextCaseId });
+  const { refs, blocked } = resolveScopedRefs(args, contextCaseId);
+  const scope = allowedScopeRefs(contextCaseId);
+
+  if (blocked) {
+    const sys = TOOL_SPECS.find((t) => t.name === tool)?.system ?? "crm";
+    return {
+      tool,
+      system: sys,
+      branch: "Shared",
+      rows: [],
+      found: "Scope blocked: tool can only inspect records belonging to the active case customer.",
+    };
+  }
 
   switch (tool) {
     case "get_plan": {
-      const targetPlan = args.caseId ? PLAN_BY_ID.get(args.caseId) : undefined;
+      const targetId = args.caseId ?? contextCaseId;
+      const targetPlan = targetId ? PLAN_BY_ID.get(targetId) : undefined;
       const matches = DATA.plans.filter((p) => {
-        if (args.caseId && p.planif_id === args.caseId) return true;
+        if (scope && !scope.has(p.client_ref) && !(targetPlan && p.technicien === targetPlan.technicien && p.date_prevue === targetPlan.date_prevue && p.creneau_prevu === targetPlan.creneau_prevu)) {
+          return false;
+        }
+        if (targetId && p.planif_id === targetId) return true;
         if (refs.length && refs.includes(p.client_ref) && !args.caseId) return true;
-        if (args.technicianId && p.technicien === args.technicianId) return true;
+        if (args.technicianId && p.technicien === args.technicianId && (!scope || scope.has(p.client_ref))) return true;
         if (targetPlan && p.technicien === targetPlan.technicien && p.date_prevue === targetPlan.date_prevue && p.creneau_prevu === targetPlan.creneau_prevu) return true;
         return false;
       });
@@ -104,12 +386,12 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
     }
 
     case "get_visits": {
-      const since = args.since ?? "2026-09-01";
+      const since = args.since ?? "2025-01-01";
       const matches = DATA.visits.filter((v) =>
-        (refs.includes(v.clientRef) || (args.visitId && v.id === args.visitId)) &&
-        ((v.startedAt ?? v.requestedAt ?? "") >= since || v.id === args.visitId),
+        (!scope || scope.has(v.clientRef)) &&
+        ((refs.includes(v.clientRef) && (v.startedAt ?? v.requestedAt ?? "") >= since) || (args.visitId && v.id === args.visitId)),
       );
-      const rows: AgentToolRow[] = matches.map((v) => ({
+      const rows: AgentToolRow[] = matches.slice(-20).map((v) => ({
         rowId: v.id,
         file: "interventions_idf",
         branch: "Gennevilliers",
@@ -136,21 +418,22 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
     }
 
     case "get_job_sheets": {
-      const since = args.since ?? "2026-09-01";
+      const since = args.since ?? "2025-01-01";
       const matches = DATA.jobSheets.filter((j) =>
-        (args.visitId && j.id === args.visitId) ||
-        (refs.includes(j.clientRef) && (j.visitDate >= since || j.id === args.visitId)),
+        (!scope || scope.has(j.clientRef)) &&
+        ((args.visitId && j.id === args.visitId) || (refs.includes(j.clientRef) && j.visitDate >= since)),
       );
-      const rows: AgentToolRow[] = matches.map((j) => ({
+      const rows: AgentToolRow[] = matches.slice(-25).map((j) => ({
         rowId: j.id,
         file: "interventions_lyon",
         branch: "Vénissieux",
         date: j.visitDate,
-        label: `${j.type ?? "?"} · ${j.result ?? j.status ?? "?"} · ${j.durationRaw ?? "?"} · tech ${j.techInitials ?? "?"} · typed ${j.typedAt || "?"}`,
+        label: `${j.type ?? "?"} · ${j.result ?? j.status ?? "?"} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${j.typedAt || "?"}`,
         quote: j.observations,
         fields: {
           clientRef: j.clientRef,
           material: j.material,
+          type: j.type,
           techInitials: j.techInitials,
           siteMin: j.siteMin,
           typedAt: j.typedAt,
@@ -167,22 +450,76 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
       };
     }
 
-    case "get_invoices": {
+    case "search_client_jobs": {
+      const since = args.since ?? "2025-01-01";
+      const idfMatches = DATA.visits.filter((v) => refs.includes(v.clientRef) && (v.startedAt ?? v.requestedAt ?? "") >= since);
+      const lyMatches = DATA.jobSheets.filter((j) => refs.includes(j.clientRef) && j.visitDate >= since);
+      const rows: AgentToolRow[] = [
+        ...idfMatches.map((v) => ({
+          rowId: v.id,
+          file: "interventions_idf",
+          branch: "Gennevilliers" as const,
+          date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
+          label: `${v.type} · ${v.result ?? v.status ?? "?"} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
+          quote: v.report,
+          fields: {
+            clientRef: v.clientRef,
+            equipmentId: v.equipmentId,
+            type: v.type,
+            siteMin: v.siteMin,
+            partsUsed: v.partsUsed.map((p) => `${p.ref}x${p.qty}`).join(",") || null,
+          },
+        })),
+        ...lyMatches.map((j) => ({
+          rowId: j.id,
+          file: "interventions_lyon",
+          branch: "Vénissieux" as const,
+          date: j.visitDate,
+          label: `${j.type ?? "?"} · ${j.result ?? j.status ?? "?"} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
+          quote: j.observations,
+          fields: {
+            clientRef: j.clientRef,
+            material: j.material,
+            type: j.type,
+            techInitials: j.techInitials,
+            siteMin: j.siteMin,
+            partsUsed: j.partsUsed.map((p) => `${p.ref}x${p.qty}`).join(",") || null,
+          },
+        })),
+      ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 30);
+      return {
+        tool,
+        system: lyMatches.length ? "lyon_sheets" : "paris_field",
+        branch: lyMatches.length && !idfMatches.length ? "Vénissieux" : idfMatches.length && !lyMatches.length ? "Gennevilliers" : "Shared",
+        rows,
+        found: `Found ${rows.length} historical job(s) since ${since} (${idfMatches.length} Paris, ${lyMatches.length} Lyon).`,
+      };
+    }
+
+    case "get_invoices":
+    case "search_client_invoices": {
+      const since = args.since ?? "2025-01-01";
       const matches = DATA.invoices.filter((inv) => {
-        if (args.invoiceId && inv.id === args.invoiceId) return true;
-        if (args.visitId && inv.visitId === args.visitId) return true;
-        if (refs.length && refs.includes(inv.clientRef) && !args.invoiceId && !args.visitId) return true;
-        return false;
-      });
-      const rows: AgentToolRow[] = matches.map((inv) => ({
+        if (scope && !scope.has(inv.clientRef)) return false;
+        if (tool === "get_invoices") {
+          if (args.invoiceId && inv.id === args.invoiceId) return true;
+          if (args.visitId && inv.visitId === args.visitId) return true;
+          if (refs.length && refs.includes(inv.clientRef) && !args.invoiceId && !args.visitId) return inv.date >= since;
+          return false;
+        }
+        return refs.includes(inv.clientRef) && inv.date >= since;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      const rows: AgentToolRow[] = matches.slice(0, 30).map((inv) => ({
         rowId: inv.id,
         file: inv.file,
         branch: inv.branch,
         date: inv.date,
-        label: `${inv.nature ?? "INVOICE"} · ${inv.totalHt !== null ? eur(inv.totalHt) + " HT" : "?"} · ${inv.paidDate ? `paid ${inv.paidDate}` : "UNPAID"}`,
+        label: `${inv.nature ?? "INVOICE"} · ${inv.totalHt !== null ? eur(inv.totalHt) + " HT" : "?"} (${inv.totalTtc !== null ? eur(inv.totalTtc) + " TTC" : "?"}) · ${inv.paidDate ? `PAID ${inv.paidDate}` : "UNPAID"} · due ${inv.dueDate ?? "?"} · reminders=${inv.reminders ?? 0}`,
         quote: inv.visitId ? `Linked visit ${inv.visitId}` : "No linked visit ref",
         fields: {
           clientRef: inv.clientRef,
+          nature: inv.nature,
           visitId: inv.visitId,
           contractId: inv.contractId,
           totalHt: inv.totalHt,
@@ -193,17 +530,18 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         },
       }));
       const branch: Agency | "Shared" = matches.length && matches.every((m) => m.branch === matches[0].branch) ? matches[0].branch : "Shared";
+      const unpaid = matches.filter((m) => !m.paidDate && (m.nature ?? "").toUpperCase() !== "CONTRAT").length;
       const found = rows.length === 0
         ? (args.visitId ? `No invoice yet in the export for ${args.visitId}.` : "No matching invoices in the export.")
-        : `${rows.length} invoice(s) found (${rows.filter((r) => r.fields?.paidDate === null).length} unpaid).`;
+        : `${rows.length} invoice(s) found (${unpaid} unpaid service invoice(s)).`;
       return { tool, system: "finance", branch, rows, found };
     }
 
     case "get_contract": {
       const cts = DATA.contracts.filter((c) => refs.includes(c.client_ref));
       const eqs = DATA.equipment.filter((e) =>
-        (args.equipmentId && e.equipement_id === args.equipmentId) ||
-        (refs.includes(e.client_ref) && !args.equipmentId),
+        (!scope || scope.has(e.client_ref)) &&
+        ((args.equipmentId && e.equipement_id === args.equipmentId) || (refs.includes(e.client_ref) && !args.equipmentId)),
       );
       const rows: AgentToolRow[] = [
         ...cts.map((c) => ({
@@ -211,26 +549,29 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "contrats_maintenance",
           branch: "Shared" as const,
           date: c.date_debut ?? undefined,
-          label: `Contract ${c.formule} (${c.statut}) · ${c.prix_annuel_ht !== null ? eur(c.prix_annuel_ht) + "/yr" : ""} · ${c.reconduction ?? ""}`,
+          label: `Contract ${c.formule} (${c.statut}) · ${c.prix_annuel_ht !== null ? eur(c.prix_annuel_ht) + "/yr" : ""} · ${c.nb_equipements ?? "?"} machines · ${c.reconduction ?? ""}`,
           quote: `Start ${c.date_debut ?? "?"}, end ${c.date_fin ?? "ongoing"}, renewed ${c.dernier_renouvellement ?? "never"}`,
           fields: {
             clientRef: c.client_ref,
             plan: c.formule,
             status: c.statut,
             active: c.statut === "actif",
+            dateStart: c.date_debut,
             dateEnd: c.date_fin,
+            nbEquipments: c.nb_equipements,
           },
         })),
-        ...eqs.slice(0, 10).map((e) => ({
+        ...eqs.slice(0, 15).map((e) => ({
           rowId: e.equipement_id,
           file: "parc_equipements",
           branch: e.agence,
           date: e.date_mise_en_service ?? undefined,
-          label: `${e.type} · ${e.marque} ${e.modele ?? ""} · loc: ${e.localisation ?? "?"}`,
+          label: `${e.type} · ${e.marque} ${e.modele ?? ""} · loc: ${e.localisation ?? "?"} · contract ${e.contrat_id ?? "none"}`,
           quote: `Commissioned ${e.date_mise_en_service ?? "unknown"} · contract ${e.contrat_id ?? "none"}`,
           fields: {
             clientRef: e.client_ref,
             brand: e.marque,
+            type: e.type,
             commissioned: e.date_mise_en_service,
             contractId: e.contrat_id,
             location: e.localisation,
@@ -250,7 +591,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
       const since = args.since ?? "2026-11-01";
       const matches = DATA.calls.filter((c) => refs.includes(c.clientRef) && c.at >= since);
       const rows: AgentToolRow[] = matches.map((c) => ({
-        rowId: c.id,
+        rowId: c.at, // Exact appels_aircall.date_heure in brevane.db
         file: "appels_aircall",
         branch: c.queue?.includes("Lyon") ? "Vénissieux" : "Shared",
         date: c.at.slice(0, 10),
@@ -275,9 +616,17 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
     }
 
     case "get_emails": {
-      const invId = args.invoiceId;
+      const entry = contextCaseId ? resolveCaseEntry(contextCaseId) : null;
+      const invId = args.invoiceId ?? entry?.invoiceId;
+      const invSet = new Set(
+        DATA.invoices.filter((i) => (!scope || scope.has(i.clientRef)) && refs.includes(i.clientRef)).map((i) => i.id),
+      );
+      if (invId && (!scope || !INVOICE_BY_ID.has(invId) || scope.has(INVOICE_BY_ID.get(invId)!.clientRef))) {
+        invSet.add(invId);
+      }
       const matches = DATA.emails.filter((e) =>
-        (invId && (e.matchedRef === invId || (e.subject ?? "").includes(invId) || e.body.includes(invId))) ||
+        (entry?.emailId && e.id === entry.emailId) ||
+        invSet.has(e.matchedRef) ||
         refs.includes(e.matchedRef),
       );
       const rows: AgentToolRow[] = matches.map((e) => ({
@@ -323,7 +672,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
       if (ref && args.technicianId) {
         const vanQty = DATA.vans[args.technicianId]?.[ref] ?? 0;
         rows.push({
-          rowId: `${args.technicianId}/${ref}`,
+          rowId: ref,
           file: "stock_vehicules",
           branch: "Shared",
           label: `Van stock for ${args.technicianId}: ${vanQty} unit(s) of ${ref}`,
@@ -356,67 +705,51 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         }
       }
       const agencies: Agency[] = args.agency ? [args.agency] : ["Gennevilliers", "Vénissieux"];
-      for (const ag of agencies) {
-        const r = RATES[ag];
-        rows.push({
-          rowId: `RATE-2026-${ag === "Gennevilliers" ? "IDF" : "LY"}`,
-          file: "grille_tarifaire_2026",
-          branch: ag,
-          label: `2026 Rate Card (${r.label}): travel ${eur(r.travel)} HT, labour ${eur(r.hour)} HT/h (1h min, 0.5h steps)`,
-          quote: `travel=${r.travel}, hour=${r.hour}`,
-          fields: { agency: ag, travelHt: r.travel, hourHt: r.hour },
-        });
-      }
+      rows.push({
+        rowId: "grille_tarifaire_2026.md",
+        file: "grille_tarifaire_2026",
+        branch: agencies.length === 1 ? agencies[0] : "Shared",
+        label: agencies.map((ag) => `${RATES[ag].label}: travel ${eur(RATES[ag].travel)} HT, labour ${eur(RATES[ag].hour)} HT/h (1h min, 0.5h steps)`).join(" | "),
+        quote: "IDF travel 79, hour 92; Lyon travel 69, hour 86",
+        fields: { idfTravel: RATES.Gennevilliers.travel, idfHour: RATES.Gennevilliers.hour, lyTravel: RATES["Vénissieux"].travel, lyHour: RATES["Vénissieux"].hour },
+      });
       return { tool, system: "catalogue", branch: args.agency ?? "Shared", rows, found: `Loaded ${rows.length} price/rate row(s).` };
     }
 
     case "get_company_rules": {
       const rows: AgentToolRow[] = [
         {
-          rowId: "RULE-RETURN-LABOUR",
+          rowId: "conditions_contrats_2026.md",
           file: "conditions_contrats_2026",
           branch: "Shared",
-          label: "Return visits: travel is NEVER billed again; return labour is ONLY billed to out-of-contract customers; parts follow plan (Essentiel/Confort bill parts, Premium includes parts).",
-          quote: "Return travel=0, return labour=0 under any active contract, Essentiel covers travel only on initial visit.",
+          label: "Contract tiers & return rules: Essentiel (travel covered; initial labour & parts billed), Confort (travel & labour covered; parts billed), Premium (travel, labour & parts covered). On ANY return visit (revisite/RETOUR), travel=0 and return labour=0 under any active contract. NO misuse exclusion clause exists in the terms; never invent one — ask a human. Accounting cut-off: reports unbilled after 6 weeks (42 days, e.g. 2026-11-23 -> " + addDays("2026-11-23", 42) + ") are never invoiced.",
+          quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts. Return labour=0 under active contract. NO misuse exclusion clause.",
         },
         {
-          rowId: "RULE-CONTRACT-COVER",
-          file: "conditions_contrats_2026",
-          branch: "Shared",
-          label: "Contract tiers: Essentiel (travel covered; labour & parts billed), Confort (travel & labour covered; parts billed), Premium (travel, labour & parts covered).",
-          quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts.",
-        },
-        {
-          rowId: "RULE-CUTOFF-6WEEKS",
-          file: "conditions_contrats_2026",
-          branch: "Shared",
-          label: "Accounting 6-week cut-off: a service report not invoiced within 6 weeks (42 days) of the visit is never invoiced.",
-          quote: `6 weeks (42 days) from visit date (e.g. 2026-11-23 -> ${addDays("2026-11-23", 42)}).`,
-        },
-        {
-          rowId: "RULE-ALREADY-DONE",
+          rowId: "procedure_depannage_2019.md",
           file: "procedure_depannage_2019",
           branch: "Shared",
           label: "Duplicate return visit: if same part was already fitted and resolved, confirm with client before cancelling.",
           quote: "Always confirm with client before cancelling a planned return.",
         },
         {
-          rowId: "RULE-WARRANTY-60D",
+          rowId: "garanties_fabricants.md",
           file: "garanties_fabricants",
           branch: "Shared",
           label: `Manufacturer warranty: ${Object.entries(WARRANTY_MONTHS).map(([b, m]) => `${b} ${m}m`).join(", ")}; consumables excluded; claim within ${WARRANTY_CLAIM_DAYS} days for buy price + ${WARRANTY_LABOUR_HT} EUR HT.`,
           quote: `Claim deadline = +${WARRANTY_CLAIM_DAYS} days; labour allowance = ${WARRANTY_LABOUR_HT} EUR HT.`,
         },
       ];
-      return { tool, system: "rules", branch: "Shared", rows, found: "Loaded 5 company policy & contract rules." };
+      return { tool, system: "rules", branch: "Shared", rows, found: "Loaded official company rules (contracts, cut-off, dispatch, warranties)." };
     }
 
     case "get_customer_links": {
       const rows: AgentToolRow[] = [];
       for (const link of DATA.siretLinks) {
-        if (!refs.length || refs.includes(link.idfClient) || refs.includes(link.lyonClient)) {
+        if (refs.includes(link.idfClient) || refs.includes(link.lyonClient)) {
+          const targetId = refs.includes(link.idfClient) ? link.idfClient : link.lyonClient;
           rows.push({
-            rowId: `SIRET-${link.siretHash}`,
+            rowId: targetId,
             file: "clients_idf_sellsy+clients_lyon_ebp",
             branch: "Shared",
             label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${link.idfStatus}) <-> Lyon ${link.lyonClient} (Actif=${link.lyonActive})`,
@@ -445,8 +778,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
       }
       if (args.initials) {
         const init = args.initials.toUpperCase();
-        const staffMatches = DATA.staff.filter((s) => s.initials.toUpperCase() === init);
-        for (const s of staffMatches) {
+        for (const s of DATA.staff.filter((x) => x.initials.toUpperCase() === init)) {
           rows.push({
             rowId: s.id,
             file: "salaries",
@@ -457,17 +789,17 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           });
         }
       }
-      const cid = args.caseId ?? contextCaseId;
-      if (cid) {
-        for (const ans of getHumanAnswersForCase(cid)) {
+      if (contextCaseId) {
+        for (const ans of getHumanAnswersForCase(contextCaseId)) {
+          // Stored human memory attached as note; never masqueraded as a DB rowId.
           rows.push({
-            rowId: `HUMAN-${ans.questionId}`,
+            rowId: contextCaseId,
             file: "human_memory",
             branch: "Shared",
-            date: ans.at.slice(0, 10),
-            label: `Human resolution for ${ans.questionId}: "${ans.answer}"`,
+            date: ans.when.slice(0, 10),
+            label: `Human answer (${ans.who} at ${ans.when}): Q="${ans.question}" -> A="${ans.answer}"`,
             quote: ans.answer,
-            fields: { questionId: ans.questionId, answer: ans.answer },
+            fields: { questionId: ans.questionId, who: ans.who, when: ans.when, answer: ans.answer },
           });
         }
       }

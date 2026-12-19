@@ -85,12 +85,13 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
-  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId))) {
+  const isFreeText = p?.threadId === "FREE-TEXT" || String(p?.threadId ?? "").startsWith("PHONE-");
+  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId) && !isFreeText)) {
     return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
   }
   const qExpected = queueIds.has(p.threadId) ? queueDraft(p.threadId, settings) : null;
-  if (qExpected && p.id === proposalId(p.threadId, qExpected.kind, { rule: qExpected.rule.id })) {
-    if (p.signature !== finish(p.threadId, qExpected, { rule: qExpected.rule.id }).signature)
+  if (queueIds.has(p.threadId) && p.id === proposalId(p.threadId, p.kind, { rule: p.rule.id })) {
+    if (!qExpected || p.signature !== finish(p.threadId, qExpected, { rule: qExpected.rule.id }).signature)
       return { id: id("stale"), ...base, action: "invalid_blocked", summary: "La règle a changé. Actualisez le dossier." };
   } else if (p.kind === "draft_invoice" || (p.kind === "block_invoice" && p.amountHt !== undefined)) {
     const agency = JOBS.get(p.threadId)?.agency ?? CASE_BY_ID.get(p.threadId)?.agency;

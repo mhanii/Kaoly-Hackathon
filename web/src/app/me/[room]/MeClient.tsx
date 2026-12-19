@@ -47,6 +47,7 @@ export default function MeClient({ room }: { room: string }) {
           <div key={m.seq} style={{ alignSelf: m.from === "customer" ? "flex-end" : "flex-start", maxWidth: "85%", background: m.from === "customer" ? "#ff6a1a" : "#eee", color: m.from === "customer" ? "#fff" : "#111", padding: "8px 12px", borderRadius: 14, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             <div style={{ fontSize: 11, opacity: 0.75 }}>{m.from === "customer" ? "Vous" : "Service client (validé par un humain)"}</div>
             {m.text}
+            {m.from === "agent" && m.invoice && <a href={"/api/invoices/" + m.invoice} target="_blank" rel="noreferrer" style={{display:"block",fontWeight:600,paddingTop:12,textDecoration:"underline"}}>Ouvrir le projet de facture · PDF</a>}
           </div>
         ))}
         <div ref={end} />

@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { decide, getJob, getQueue } from "@/lib/engine";
-import { CASE_BY_ID } from "@/lib/agent/data";
+import { CASE_BY_ID, CASE_IDS } from "@/lib/agent/data";
 import { actionForProposal, effectiveBranch } from "@/lib/access/policy";
 import { attachSessionCookies, enforcePermission, readSession, rejectForgedSession } from "@/lib/access/server";
 import { appendAudit, getBrainState, getDecision, saveDecision } from "@/lib/db/index";
+import { getInvoice, issueDelivery, issueInvoice } from "@/lib/approved-files";
+import { releaseReply, resolveReply } from "@/lib/reply-document";
+import { verifyProposal } from "@/lib/sign";
 import type { Agency } from "@/lib/types";
-import { guard, fail, ok, readJson, zodMessage } from "../_util";
+import { fail, guard, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
 const Line = z.object({ label: z.string().max(300), qty: z.number(), unitHt: z.number(), totalHt: z.number(), coveredBy: z.string().max(300).optional() });
@@ -24,6 +27,8 @@ const Body = z.object({
   decision: z.enum(["approve", "reject"]),
   // Accepted for backwards compatibility; ignored for permissions (server trusts ONLY the signed httpOnly cookie).
   actor: z.string().trim().min(1).max(80).optional(),
+  room: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  invoice: z.string().regex(/^[0-9a-f]{48}$/).optional(),
   seen: z.array(z.string().max(100)).max(2500).optional(),
 }).strict();
 
@@ -51,12 +56,12 @@ export async function POST(req: Request) {
   if (session.forged) return rejectForgedSession(session, "decide");
 
   let raw: unknown;
-  try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 100_000); } catch { return fail("Unreadable request."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
 
   const brain = getBrainState(session.workspaceId);
-  const { proposal, decision } = p.data;
+  const { proposal, decision, room, invoice } = p.data;
   const rawBranch = resolveBranch(proposal.threadId, proposal.owner.name);
   const branch = effectiveBranch(proposal, rawBranch, brain.settings);
   const action = actionForProposal(proposal);
@@ -69,6 +74,14 @@ export async function POST(req: Request) {
     { threadId: proposal.threadId, proposalId: proposal.id, ruleId: proposal.rule.id },
   );
   if (!gate.ok) return gate.response;
+
+  const document = decision === "approve" && proposal.kind === "customer_message"
+    && proposal.message && CASE_IDS.has(proposal.threadId) && verifyProposal(proposal)
+    ? resolveReply(proposal) : null;
+  if (document && !document.ok) return attachSessionCookies(fail(document.message, 422), session.workspaceId, session.actor.id);
+  if (invoice && (!document || getInvoice(invoice)?.proposal.threadId !== proposal.threadId)) {
+    return attachSessionCookies(fail("Invoice expired or unrelated to this case.", 422), session.workspaceId, session.actor.id);
+  }
 
   const already = getDecision(session.workspaceId, proposal.id);
   const seen = already ? [proposal.id] : [];
@@ -89,12 +102,20 @@ export async function POST(req: Request) {
       const dupEntry = {
         ...entry,
         action: "duplicate_blocked" as const,
-        summary: `Déjà décidé : « ${proposal.title} ». La deuxième décision est refusée.`,
+        summary: `Already decided: "${proposal.title}". Duplicate decision refused.`,
       };
       const row = appendAudit(session.workspaceId, dupEntry, { actorId: session.actor.id, actorRole: session.actor.role });
       return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
     }
   }
   const row = appendAudit(session.workspaceId, entry, { actorId: session.actor.id, actorRole: session.actor.role });
-  return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
+  if (entry.action !== "approved") {
+    return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
+  }
+  if (document?.ok) {
+    const approved = releaseReply(proposal, document);
+    if (room) approved.delivery = issueDelivery(approved.release, entry.at, room, invoice);
+    return attachSessionCookies(ok({ ...row, document: approved }), session.workspaceId, session.actor.id);
+  }
+  return attachSessionCookies(ok({ ...row, invoice: issueInvoice(proposal, entry.at) }), session.workspaceId, session.actor.id);
 }

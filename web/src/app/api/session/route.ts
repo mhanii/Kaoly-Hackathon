@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   const session = readSession(req);
   if (session.forged) return rejectForgedSession(session, "session");
   let raw: unknown;
-  try { raw = await readJson(req, 4096); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 4096); } catch { return fail("Unreadable request."); }
   const parsed = CompactBody.safeParse(raw);
   if (!parsed.success) return fail(zodMessage(parsed.error));
   const body = parsed.data;

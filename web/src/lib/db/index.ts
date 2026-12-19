@@ -38,6 +38,7 @@ export type StoredAnswer = {
   workspaceId: string;
   questionId: string;
   caseId: string;
+  question: string;
   answer: string;
   actorId: string;
   actorRole: string;
@@ -115,6 +116,7 @@ function initSchema(db: DatabaseSync): void {
       workspace_id TEXT NOT NULL,
       question_id TEXT NOT NULL,
       case_id TEXT NOT NULL,
+      question TEXT NOT NULL DEFAULT '',
       answer TEXT NOT NULL,
       actor_id TEXT NOT NULL,
       actor_role TEXT NOT NULL,
@@ -157,6 +159,11 @@ function initSchema(db: DatabaseSync): void {
       SELECT RAISE(ABORT, 'audit is append-only');
     END;
   `);
+
+  const ansCols = db.prepare("PRAGMA table_info(human_answers)").all() as Array<Record<string, unknown>>;
+  if (!ansCols.some((c) => c.name === "question")) {
+    db.exec("ALTER TABLE human_answers ADD COLUMN question TEXT NOT NULL DEFAULT ''");
+  }
 
   const upsertPerson = db.prepare(`
     INSERT INTO people (id, name, role, title, title_fr, branch, matricule, is_agent, active)
@@ -478,34 +485,38 @@ export function saveWorkspaceAnswer(
   questionId: string,
   answer: string,
   actor: Person,
+  question = "",
 ): StoredAnswer {
   ensureWorkspace(workspaceId);
   const now = new Date().toISOString();
   const clean = answer.trim().slice(0, 300);
+  const cleanQ = question.trim().slice(0, 300);
   getDb()
     .prepare(
-      `INSERT INTO human_answers (workspace_id, question_id, case_id, answer, actor_id, actor_role, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO human_answers (workspace_id, question_id, case_id, question, answer, actor_id, actor_role, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(workspace_id, question_id) DO UPDATE SET
+         question = excluded.question,
          answer = excluded.answer,
          actor_id = excluded.actor_id,
          actor_role = excluded.actor_role,
          created_at = excluded.created_at`,
     )
-    .run(workspaceId, questionId, caseId, clean, actor.id, actor.role, now);
-  return { workspaceId, questionId, caseId, answer: clean, actorId: actor.id, actorRole: actor.role, createdAt: now };
+    .run(workspaceId, questionId, caseId, cleanQ, clean, actor.id, actor.role, now);
+  return { workspaceId, questionId, caseId, question: cleanQ, answer: clean, actorId: actor.id, actorRole: actor.role, createdAt: now };
 }
 
 export function getWorkspaceAnswersForCase(workspaceId: string, caseId: string): StoredAnswer[] {
   const rows = getDb()
     .prepare(
-      "SELECT workspace_id, question_id, case_id, answer, actor_id, actor_role, created_at FROM human_answers WHERE workspace_id = ? AND (case_id = ? OR question_id LIKE 'global:%') ORDER BY id ASC",
+      "SELECT workspace_id, question_id, case_id, question, answer, actor_id, actor_role, created_at FROM human_answers WHERE workspace_id = ? AND (case_id = ? OR question_id LIKE 'global:%') ORDER BY id ASC",
     )
     .all(workspaceId, caseId) as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     workspaceId: String(r.workspace_id),
     questionId: String(r.question_id),
     caseId: String(r.case_id),
+    question: String(r.question ?? ""),
     answer: String(r.answer),
     actorId: String(r.actor_id),
     actorRole: String(r.actor_role),
@@ -515,12 +526,13 @@ export function getWorkspaceAnswersForCase(workspaceId: string, caseId: string):
 
 export function listWorkspaceAnswers(workspaceId: string): StoredAnswer[] {
   const rows = getDb()
-    .prepare("SELECT workspace_id, question_id, case_id, answer, actor_id, actor_role, created_at FROM human_answers WHERE workspace_id = ? ORDER BY id ASC")
+    .prepare("SELECT workspace_id, question_id, case_id, question, answer, actor_id, actor_role, created_at FROM human_answers WHERE workspace_id = ? ORDER BY id ASC")
     .all(workspaceId) as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     workspaceId: String(r.workspace_id),
     questionId: String(r.question_id),
     caseId: String(r.case_id),
+    question: String(r.question ?? ""),
     answer: String(r.answer),
     actorId: String(r.actor_id),
     actorRole: String(r.actor_role),

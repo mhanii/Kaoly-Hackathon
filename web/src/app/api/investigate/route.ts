@@ -1,9 +1,12 @@
-import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { CASE_BY_ID, CASE_IDS, DATA } from "@/lib/agent/data";
+import { z } from "zod";
+import { CASE_BY_ID, CASE_IDS, DATA, EMAIL_BY_ID, INVOICE_BY_ID, PLAN_BY_ID } from "@/lib/agent/data";
+import { buildTemplateValues } from "@/lib/agent/gate";
 import { currentInvestigateMode, runInvestigation } from "@/lib/agent/investigate";
-import { runWithWorkspaceMemory } from "@/lib/agent/memory";
-import { getJob } from "@/lib/engine";
+import { getRunRecord, listRunRecords, runWithWorkspaceMemory } from "@/lib/agent/memory";
+import { acquireInvestigationSlot } from "@/lib/agent/quota";
+import { resolveCaseEntry } from "@/lib/agent/tools";
+import { roleToTitle } from "@/lib/access/policy";
 import {
   attachSessionCookies,
   enforcePermission,
@@ -11,14 +14,25 @@ import {
   rejectForgedSession,
 } from "@/lib/access/server";
 import { appendAudit, getBrainState } from "@/lib/db/index";
+import { getJob } from "@/lib/engine";
+import { mask, newRun, VARIABLES } from "@/lib/privacy";
 import { fail, guard, ok, readJson, zodMessage } from "../_util";
 
 const BodySchema = z.object({
   caseId: z.string().trim().min(1).max(64),
   lang: z.enum(["en", "fr"]).optional(),
+  role: z.enum(["investigator", "reminder", "renewal"]).optional(),
+  // Accepted for backwards compatibility; effective tool list always derives from the signed session actor's title.
+  title: z.enum(["technician", "dispatcher", "accountant", "director"]).optional(),
+  message: z.string().max(2000).optional(),
+  emailOverride: z.object({
+    subject: z.string().max(300).optional(),
+    body: z.string().max(3000).optional(),
+  }).strict().optional(),
   humanAnswer: z.object({
     questionId: z.string().trim().min(1).max(120),
     answer: z.string().trim().min(1).max(300),
+    who: z.string().trim().max(80).optional(),
   }).strict().optional(),
 }).strict();
 
@@ -28,10 +42,42 @@ export function GET(req: Request) {
   const err = check();
   if (err) return err;
   const session = readSession(req);
+  const url = new URL(req.url);
+  const runId = url.searchParams.get("runId")?.trim();
+  if (runId) {
+    const rec = getRunRecord(runId);
+    if (!rec) return attachSessionCookies(fail("Record not found.", 404), session.workspaceId, session.actor.id);
+    return attachSessionCookies(ok({ run: rec }), session.workspaceId, session.actor.id);
+  }
+  const caseId = url.searchParams.get("caseId")?.trim();
+  if (caseId) {
+    const summary = CASE_BY_ID.get(caseId);
+    const email = EMAIL_BY_ID.get(caseId);
+    const plan = PLAN_BY_ID.get(caseId);
+    const entry = resolveCaseEntry(caseId);
+    const invoice = entry.invoiceId ? INVOICE_BY_ID.get(entry.invoiceId) : INVOICE_BY_ID.get(caseId);
+    if (!summary && !email && !plan && !invoice) {
+      return attachSessionCookies(fail("Unknown case.", 404), session.workspaceId, session.actor.id);
+    }
+    const previewRun = newRun();
+    const rawPreview = [email?.subject, email?.body, plan?.notes_dispatch].filter(Boolean).join("\n") || summary?.title || caseId;
+    return attachSessionCookies(ok({
+      ...currentInvestigateMode(),
+      case: summary ?? null,
+      email: email ?? null,
+      plan: plan ?? null,
+      invoice: invoice ?? null,
+      maskResult: mask(rawPreview, previewRun),
+      variables: VARIABLES,
+      templateValues: buildTemplateValues(caseId),
+      runs: listRunRecords(caseId),
+    }), session.workspaceId, session.actor.id);
+  }
   const res = ok({
     ...currentInvestigateMode(),
     meta: DATA.meta,
     cases: DATA.cases,
+    recentRuns: listRunRecords().slice(0, 20),
   });
   return attachSessionCookies(res, session.workspaceId, session.actor.id);
 }
@@ -44,36 +90,54 @@ export async function POST(req: Request) {
 
   let raw: unknown;
   try {
-    raw = await readJson(req, 8192);
+    raw = await readJson(req, 16384);
   } catch {
-    return fail("Requête illisible.");
+    return fail("Unreadable request.");
   }
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return fail(zodMessage(parsed.error));
-  const summary = CASE_BY_ID.get(parsed.data.caseId);
-  if (!summary || !CASE_IDS.has(parsed.data.caseId)) {
-    return fail("Ce dossier ne fait pas partie de l'audit.", 404);
+
+  const cid = parsed.data.caseId;
+  const isFreeText = cid === "FREE-TEXT" || cid.startsWith("PHONE-");
+  if (!isFreeText && !CASE_IDS.has(cid)) {
+    return fail("This case is not part of the audit.", 404);
   }
 
   const settings = getBrainState(session.workspaceId).settings;
-  const assignedTechId = getJob(parsed.data.caseId)?.technician.id;
-  const viewGate = enforcePermission(
-    session,
-    "view_job",
-    { branch: summary.agency, assignedTechId, settings },
-    { threadId: parsed.data.caseId, ruleId: "RBAC-VIEW" },
-  );
-  if (!viewGate.ok) return viewGate.response;
+  const summary = CASE_BY_ID.get(cid);
+  if (summary) {
+    const assignedTechId = getJob(cid)?.technician.id;
+    const viewGate = enforcePermission(
+      session,
+      "view_job",
+      { branch: summary.agency, assignedTechId, settings },
+      { threadId: cid, ruleId: "RBAC-VIEW" },
+    );
+    if (!viewGate.ok) return viewGate.response;
+  }
 
   if (parsed.data.humanAnswer) {
     const ansGate = enforcePermission(
       session,
       "answer_question",
-      { branch: summary.agency, settings },
-      { threadId: parsed.data.caseId, ruleId: "RBAC-ANSWER" },
+      { branch: summary?.agency ?? "all", settings },
+      { threadId: cid, ruleId: "RBAC-ANSWER" },
     );
     if (!ansGate.ok) return ansGate.response;
   }
+
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
+  const slot = acquireInvestigationSlot(ip);
+  if (!slot.ok) return fail(slot.error, slot.status);
+
+  const effectiveTitle = roleToTitle(session.actor.role);
+  const effectiveReq = {
+    ...parsed.data,
+    title: effectiveTitle,
+    ...(parsed.data.humanAnswer
+      ? { humanAnswer: { ...parsed.data.humanAnswer, who: session.actor.name } }
+      : {}),
+  };
 
   const encoder = new TextEncoder();
 
@@ -88,10 +152,13 @@ export async function POST(req: Request) {
           { workspaceId: session.workspaceId, actor: session.actor },
           () =>
             runInvestigation(
-              parsed.data,
+              effectiveReq,
               {
                 onStart: (ev) => send("start", ev),
                 onStep: (ev) => send("step", ev),
+                onVerdict: (ev) => send("verdict", ev),
+                onDraft: (ev) => send("draft", ev),
+                onRefused: (ev) => send("refused", ev),
               },
               settings,
             ),
@@ -101,21 +168,29 @@ export async function POST(req: Request) {
           {
             id: `I-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
             at: new Date().toISOString(),
-            threadId: parsed.data.caseId,
+            threadId: cid,
             actor: result.mode === "ai" ? "Churro" : session.actor.name,
             action: "read",
-            summary: `${result.modeLabel}: ${result.headline} (${result.stepsCount} steps, ${result.proposals.length} draft(s)).`,
+            summary: `${result.modeLabel} [${effectiveTitle}]: ${result.headline} (${result.stepsCount} steps, ${result.proposals.length} draft(s)).`,
             ruleId: "INVESTIGATE",
             ...(result.model ? { model: result.model } : {}),
           },
-          { actorId: result.mode === "ai" ? "AG-CHURRO" : session.actor.id, actorRole: result.mode === "ai" ? "agent" : session.actor.role },
+          {
+            actorId: result.mode === "ai" ? "AG-CHURRO" : session.actor.id,
+            actorRole: result.mode === "ai" ? "agent" : session.actor.role,
+          },
         );
         send("result", result);
-      } catch {
-        send("error", { error: "L'enquête a été interrompue. Réessayez." });
+      } catch (e) {
+        const msg = e instanceof Error && e.message.includes("privacy") ? e.message : "The investigation was interrupted. Please try again.";
+        send("error", { error: msg });
       } finally {
+        slot.release();
         controller.close();
       }
+    },
+    cancel() {
+      slot.release();
     },
   });
 

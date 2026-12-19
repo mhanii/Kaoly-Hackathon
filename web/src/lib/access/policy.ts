@@ -3,8 +3,25 @@
 import type { Agency, Proposal, ProposalKind } from "../types.ts";
 import type { Change, Setting } from "../brain.ts";
 import { defaults, type Settings } from "../settings.ts";
+import type { Title } from "./titles.ts";
 
 export type Role = "technician" | "dispatcher" | "accounting" | "cfo" | "director" | "agent";
+
+export function roleToTitle(role: Role): Title {
+  switch (role) {
+    case "technician":
+      return "technician";
+    case "dispatcher":
+      return "dispatcher";
+    case "accounting":
+      return "accountant";
+    case "cfo":
+    case "director":
+      return "director";
+    case "agent":
+      return "technician";
+  }
+}
 export type BranchScope = Agency | "all";
 export type AutonomyMode = "supervised" | "draft_only" | "auto_low_risk";
 
@@ -42,7 +59,7 @@ export const PEOPLE: Person[] = [
     name: "Marion Kone",
     role: "director",
     title: "CEO (Director)",
-    titleFr: "Présidente-directrice générale",
+    titleFr: "CEO (Director)",
     branch: "all",
     matricule: "E001",
     isAgent: false,
@@ -52,7 +69,7 @@ export const PEOPLE: Person[] = [
     name: "Lina Poirier",
     role: "cfo",
     title: "Finance Manager (CFO)",
-    titleFr: "Directrice administrative et financière",
+    titleFr: "Finance Manager (CFO)",
     branch: "all",
     matricule: "E002",
     isAgent: false,
@@ -62,7 +79,7 @@ export const PEOPLE: Person[] = [
     name: "Maxime Rodriguez",
     role: "accounting",
     title: "Lyon Accounting",
-    titleFr: "Comptable (agence Lyon)",
+    titleFr: "Lyon Accounting",
     branch: "Vénissieux",
     matricule: "E152",
     isAgent: false,
@@ -72,7 +89,7 @@ export const PEOPLE: Person[] = [
     name: "Adrien Faure",
     role: "accounting",
     title: "Paris Accounting",
-    titleFr: "Comptable (Paris)",
+    titleFr: "Paris Accounting",
     branch: "Gennevilliers",
     matricule: "E149",
     isAgent: false,
@@ -82,7 +99,7 @@ export const PEOPLE: Person[] = [
     name: "Mélanie François",
     role: "dispatcher",
     title: "Lyon Dispatcher",
-    titleFr: "Planificatrice / dispatch (Lyon)",
+    titleFr: "Lyon Dispatcher",
     branch: "Vénissieux",
     matricule: "E040",
     isAgent: false,
@@ -92,7 +109,7 @@ export const PEOPLE: Person[] = [
     name: "Isabelle Renault",
     role: "dispatcher",
     title: "Paris Dispatcher",
-    titleFr: "Planificatrice / dispatch (Paris)",
+    titleFr: "Paris Dispatcher",
     branch: "Gennevilliers",
     matricule: "E037",
     isAgent: false,
@@ -102,7 +119,7 @@ export const PEOPLE: Person[] = [
     name: "Sandrine Boyer",
     role: "technician",
     title: "Lyon Technician",
-    titleFr: "Technicienne frigoriste (Lyon)",
+    titleFr: "Lyon Technician",
     branch: "Vénissieux",
     matricule: "E105",
     isAgent: false,
@@ -112,7 +129,7 @@ export const PEOPLE: Person[] = [
     name: "Romain Maillard",
     role: "technician",
     title: "Lyon Technician",
-    titleFr: "Technicien frigoriste (Lyon)",
+    titleFr: "Lyon Technician",
     branch: "Vénissieux",
     matricule: "E104",
     isAgent: false,
@@ -122,7 +139,7 @@ export const PEOPLE: Person[] = [
     name: "Churro",
     role: "agent",
     title: "Investigation Agent",
-    titleFr: "Agent d'enquête contrôlé",
+    titleFr: "Investigation Agent",
     branch: "all",
     isAgent: true,
   },
