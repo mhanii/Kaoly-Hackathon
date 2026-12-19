@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { fill, VARIABLES, type VariableName } from "../privacy/fill.ts";
+import type { ReviewContext } from "./checker.ts";
+import { runAgent, type RunAgentResult } from "./harness.ts";
 import type { AgentClaim } from "./types.ts";
 
 export const writerSystem = `Draft a brief, courteous French customer reply and a one-sentence French
@@ -36,4 +38,22 @@ export function validateDraft(draft: Draft, values: DraftValues): Draft {
     }
   }
   return draft;
+}
+
+export async function runWriter(
+  ctx: ReviewContext, accepted: AgentClaim[], values: DraftValues,
+): Promise<RunAgentResult<Draft>> {
+  const input = writerInput(accepted, values);
+  const result = await runAgent({
+    ...ctx, name: "writer", tools: [], outputSchema: writerSchema,
+    system: `${writerSystem}\nCall submit_result with both templates.`,
+    initialUserMessage: `<untrusted_facts>${JSON.stringify(input).replaceAll("<", "\\u003c")}</untrusted_facts>`,
+  });
+  if (!result.ok) return result;
+  try {
+    validateDraft(result.output, values);
+    return result;
+  } catch {
+    return { ...result, ok: false, status: "not_finished", reason: "Invalid draft template" };
+  }
 }

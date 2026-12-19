@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { runAgent, type RunAgentOptions, type RunAgentResult } from "./harness.ts";
 import type { AgentClaim, AgentToolRow } from "./types.ts";
 
 export const checkerSystem = `You are the independent evidence checker for a French service company.
@@ -20,6 +21,7 @@ export const checkerSchema = z.strictObject({
   })).min(1).max(20),
 });
 export type Verdict = z.infer<typeof checkerSchema>["verdicts"][number];
+export type ReviewContext = Pick<RunAgentOptions<unknown>, "run" | "modelConfig" | "budget" | "fakeTurnHandler">;
 
 // Rebuild from tool results, never from model-provided evidence, story, or action rationale.
 export function checkerInput(claims: AgentClaim[], rows: ReadonlyMap<string, AgentToolRow>) {
@@ -49,4 +51,24 @@ export function matchVerdicts(claims: AgentClaim[], verdicts: Verdict[], canRetu
     canReturn = false;
     return v;
   });
+}
+
+export async function runChecker(
+  ctx: ReviewContext, claims: AgentClaim[], rows: ReadonlyMap<string, AgentToolRow>, canReturn: boolean,
+  lang: "en" | "fr" = "en",
+): Promise<RunAgentResult<{ verdicts: Verdict[] }>> {
+  const input = checkerInput(claims, rows);
+  const result = await runAgent({
+    ...ctx, name: "checker", tools: [], outputSchema: checkerSchema,
+    system: `${checkerSystem}\n${canReturn ? "" : "Final review: accept or reject only."}
+Use submit_result. Write reasons in ${lang === "fr" ? "French" : "English"}.`,
+    initialUserMessage: `<untrusted_claims>${JSON.stringify(input).replaceAll("<", "\\u003c")}</untrusted_claims>`,
+  });
+  if (!result.ok) return result;
+  try {
+    const verdicts = matchVerdicts(claims, result.output.verdicts, canReturn);
+    return { ...result, output: { verdicts } };
+  } catch {
+    return { ...result, ok: false, status: "not_finished", reason: "Invalid verdict set" };
+  }
 }
