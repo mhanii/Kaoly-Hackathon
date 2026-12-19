@@ -3,7 +3,7 @@ import { Suspense, type ComponentProps } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Inbox, CalendarDays, BookOpen } from "lucide-react";
+import { Inbox } from "lucide-react";
 import BrainCore from "@/components/product/BrainCore";
 
 // Keep the existing call signature for screens consuming the shared hook.
@@ -53,8 +53,6 @@ function Header() {
             [
               ["/queue", "Queue", Inbox],
               ["/brain", "Brain", null],
-              ["/planning", "Schedule", CalendarDays],
-              ["/journal", "Audit log", BookOpen],
             ] as const
           ).map(([href, name, Icon]) => {
             const active =

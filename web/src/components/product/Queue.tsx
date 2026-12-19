@@ -99,6 +99,10 @@ export default function Queue({
           </Link>
         ))}
       </nav>
+      <footer className="q-more">
+        <Link href="/planning">Schedule</Link>
+        <Link href="/journal">Audit log</Link>
+      </footer>
     </main>
   );
 }

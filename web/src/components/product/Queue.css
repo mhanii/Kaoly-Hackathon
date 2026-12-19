@@ -368,3 +368,13 @@
     font-size: 14px;
   }
 }
+
+.q-more {
+  display: flex;
+  gap: 24px;
+  margin-top: 26px;
+  font-size: 14px;
+}
+.q-more a {
+  color: var(--muted);
+}
