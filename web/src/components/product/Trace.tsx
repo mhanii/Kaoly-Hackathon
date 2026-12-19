@@ -182,33 +182,52 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
           )}
         </div>
       )}
-      <details className="i-log">
-        <summary>
-          <ChevronDown size={16} />
-          {steps.length} {t("recherches", "lookups")} ·{" "}
-          {
-            new Set(
-              steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
-            ).size
-          }{" "}
-          {t("lignes sources", "source rows")}
-        </summary>
-        {steps.map((step) => (
-          <details key={step.n}>
-            <summary>
-              <code>{step.n}</code>
-              <span>
-                {mapping[step.system]?.[1]} · {step.why}
-              </span>
-              <ChevronDown size={15} />
-            </summary>
-            <p>{step.found}</p>
-            {step.rows.map((row, i) => (
-              <SourceRow row={row} key={row.rowId + i} />
-            ))}
-          </details>
+    </section>
+  );
+}
+
+export function Steps({ steps }: Pick<TraceProps, "steps">) {
+  const { t } = useProduct();
+  const mapping = systems(t);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const rail = list.current;
+    if (rail && !rail.querySelector("details[open]"))
+      rail.scrollTop = rail.scrollHeight;
+  }, [steps.length]);
+  if (!steps.length) return null;
+  return (
+    <section className="i-log" aria-label="Investigation steps">
+      <h2>Churro’s steps</h2>
+      <small>
+        {steps.length} lookups ·{" "}
+        {
+          new Set(
+            steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
+          ).size
+        }{" "}
+        source rows
+      </small>
+      <ol ref={list}>
+        {steps.map((step, index) => (
+          <li key={step.n}>
+            <details>
+              <summary>
+                <code>{String(index + 1).padStart(2, "0")}</code>
+                <span>
+                  <strong>{mapping[step.system]?.[1] ?? step.system}</strong>
+                  {step.why}
+                </span>
+                <ChevronDown size={15} />
+              </summary>
+              <p>{step.found}</p>
+              {step.rows.map((row, i) => (
+                <SourceRow row={row} key={row.rowId + i} />
+              ))}
+            </details>
+          </li>
         ))}
-      </details>
+      </ol>
     </section>
   );
 }
@@ -220,6 +239,9 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
   const seen = new Set(rows.map((r) => r.rowId));
   const charges = mail.invoices.filter((r) => seen.has(r.id));
   if (!charges.length) return null;
+  const prior = charges.find((r) => r.id === mail.priorReply.matchedRef);
+  const complaint = rows.find((r) => r.rowId === mail.priorReply.thread);
+  const reply = rows.find((r) => r.rowId === mail.priorReply.id);
   const sum = (paid: boolean) =>
     charges
       .filter((r) => !!r.paid === paid)
@@ -234,18 +256,28 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
               charges.length +
               t(" trouvées.", " found.")}
         </h2>
-        <small>{t("TTC", "Incl. VAT")}</small>
+        <small>
+          <span style={{ whiteSpace: "nowrap" }}>incl. VAT</span>
+        </small>
       </div>
       <div className="i-sheets">
         {charges.map((row, i) => {
-          const question =
-            !!result?.question &&
-            !result.question.answered &&
-            row.sheet === "LY25-4997" &&
-            seen.has(row.sheet);
+          const verdict = result?.invoiceVerdicts?.find(
+            (v) =>
+              v.invoiceId === row.id &&
+              v.rowIds.includes(row.id) &&
+              v.rowIds.every((id) => seen.has(id)),
+          );
+          const question = verdict
+            ? verdict.verdict === "ask_human"
+            : !!result?.question &&
+              !result.question.answered &&
+              row.sheet === "LY25-4997" &&
+              seen.has(row.sheet);
           return (
             <details
               key={row.id}
+              data-verdict={verdict?.verdict}
               data-warning={question}
               style={{ animationDelay: `${i * 140}ms` }}
             >
@@ -255,18 +287,32 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
                   <ArrowUpRight size={14} />
                 </span>
                 <strong>{eur(row.gross)}</strong>
-                <span>
-                  {question
-                    ? t("À trancher", "Needs review")
-                    : row.paid
-                      ? t("Réglée", "Paid")
-                      : t("Impayée", "Unpaid")}
-                </span>
+                <span>{row.paid ? "Paid" : "Unpaid"}</span>
+                {result && (
+                  <b className="i-verdict">
+                    {verdict
+                      ? {
+                          proven_wrong: "Overcharged",
+                          not_proven: "Not proven",
+                          ask_human: "Needs review",
+                          correct: "Correct",
+                        }[verdict.verdict]
+                      : question
+                        ? "Needs review"
+                        : "No verdict"}
+                  </b>
+                )}
               </summary>
+              {verdict && (
+                <small className="i-reason">
+                  {verdict.reason}
+                  <code>{verdict.rowIds.join(" · ")}</code>
+                </small>
+              )}
               <small>
                 {date(row.date, true)} · {row.sheet}
               </small>
-              {question && (
+              {question && !verdict && (
                 <small>
                   {t("« Problème d’utilisation »", "“Usage problem”")}
                 </small>
@@ -277,12 +323,33 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
                   : t("Échéance ", "Due ") + date(row.due, true)}
               </small>
               <small>
-                {eur(row.net)} {t("HT", "before tax")}
+                {eur(row.net)} {t("HT", "excl. VAT")}
               </small>
             </details>
           );
         })}
       </div>
+      {prior?.paid && complaint?.date && reply?.date && (
+        <section className="i-again">
+          <h3>Why “again”? · May 2025</h3>
+          <blockquote>“We will get back to you.”</blockquote>
+          <ol>
+            <li>
+              <time>{date(complaint.date, true)}</time>Customer disputed the
+              charge<code>{complaint.rowId}</code>
+            </li>
+            <li>
+              <time>{date(prior.paid, true)}</time>Invoice paid
+              <code>{prior.id}</code>
+            </li>
+            <li>
+              <time>{date(reply.date, true)}</time>Accounting promised a reply
+              <code>{reply.rowId}</code>
+            </li>
+          </ol>
+          <p>No later reply found in the exported thread.</p>
+        </section>
+      )}
       {charges.length > 1 && (
         <div className="i-totals">
           <span>

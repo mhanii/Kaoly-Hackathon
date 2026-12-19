@@ -128,17 +128,17 @@ function Proof({
             {item?.groupId === "billing" ? (
               <>
                 {source(rows[0], t)} · {eur(p.amountHt! + item.amount!)}{" "}
-                {t("HT", "before tax")} · {rows[3].quote}
+                {t("HT", "excl. VAT")} · {rows[3].quote}
               </>
             ) : item?.groupId === "reminders" ? (
               <>
                 {eur(item.amount!)}{" "}
-                {t("TTC · 0 relance", "incl. tax · 0 reminders")}
+                {t("TTC · 0 relance", "incl. VAT · 0 reminders")}
               </>
             ) : item?.groupId === "renewals" ? (
               <>
                 {rows[0].quote.split(" · ")[0]} · {eur(item.amount!)}{" "}
-                {t("HT / an", "per year before tax")}
+                {t("HT / an", "per year excl. VAT")}
               </>
             ) : (
               <>“{rows[0]?.quote}”</>
@@ -147,6 +147,7 @@ function Proof({
         )}
       </summary>
       <div>
+        <small>Translated from the source</small>
         {rows.map((e, i) => (
           <div className="c-source" key={i}>
             <strong>
@@ -182,14 +183,14 @@ function explanation(
         "Premium couvre le déplacement, la main-d’œuvre et les pièces.",
         "Premium covers travel, labour and parts.",
       );
-    if (plan === "Confort")
+    if (plan === "Comfort" || plan === "Confort")
       return t(
         "Confort couvre le déplacement et la main-d’œuvre. Vérifier les pièces.",
-        "Confort covers travel and labour. Check the parts charge.",
+        "Comfort covers travel and labour. Check the parts charge.",
       );
     return t(
       "Essentiel couvre le déplacement et la main-d’œuvre au retour.",
-      "Essentiel covers travel and labour on return visits.",
+      "Essential covers travel and labour on return visits.",
     );
   }
   if (item?.groupId === "renewals")
@@ -353,7 +354,7 @@ function DecisionSlip({
                 <strong>{eur(p.amountHt!)}</strong>
               </div>
               <small>
-                {t("Écart estimé HT : ", "Estimated difference before tax: ")}
+                {t("Écart estimé HT : ", "Estimated difference excl. VAT: ")}
                 {eur(item.amount!)} ·{" "}
                 {t("Aucun avoir émis", "No credit issued")}
               </small>
@@ -370,7 +371,7 @@ function DecisionSlip({
                 : p.why}
             </p>
           )}
-          {p.message && <blockquote lang="fr">{p.message}</blockquote>}
+          {p.message && <blockquote lang="en">{p.message}</blockquote>}
           {p.lines?.map((line, i) => (
             <div className="p-between c-price" key={i}>
               <span>
@@ -382,7 +383,7 @@ function DecisionSlip({
           ))}
           {!item && p.amountHt !== undefined && (
             <strong>
-              {eur(p.amountHt)} {t("HT", "before tax")}
+              {eur(p.amountHt)} {t("HT", "excl. VAT")}
             </strong>
           )}
         </div>
@@ -399,7 +400,7 @@ function DecisionSlip({
                 · {owner(entry?.actor ?? p.owner.name)}
               </strong>
               <small>
-                {entry && time(entry.at)} ·{" "}
+                {entry && time(entry.at)} · {p.rule.id} · {p.evidence.map(e=>e.rowId).join(" · ")} ·{" "}
                 {cancel
                   ? approved
                     ? t(

@@ -9,7 +9,7 @@ export async function GET(
   const error = check();
   if (error) return error;
   const file = getInvoice((await params).id);
-  if (!file) return fail("Projet introuvable ou expiré.", 404);
+  if (!file) return fail("Draft not found or expired.", 404);
   const { invoicePdf } = await import("@/lib/invoice-pdf");
   const pdf = await invoicePdf(file.proposal, file.at);
   return new Response(new Uint8Array(pdf), {

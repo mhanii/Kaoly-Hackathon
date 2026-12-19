@@ -180,7 +180,7 @@ export function minimise<T extends Record<string, unknown>>(rows: T[], columns: 
 
 export function view(real: string, run: Run): PrivacyView {
   const m = mask(real, run);
-  return { seen: m.text, shown: unmask(m.text, run), masked: m.masked, kinds: m.kinds, note: "Pseudonymisation et minimisation des données : des étapes qui soutiennent le RGPD. Jeu de données synthétique." };
+  return { seen: m.text, shown: unmask(m.text, run), masked: m.masked, kinds: m.kinds, note: "Names are masked before the AI reads. Synthetic dataset." };
 }
 
 export class PrivacyUnavailable extends Error { constructor() { super("privacy list missing: model calls refused"); this.name = "PrivacyUnavailable"; } }

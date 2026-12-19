@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import MeClient from "./MeClient";
-export const metadata = { title: "Vous êtes le client", robots: { index: false } };
+export const metadata = { title: "You’re the customer", robots: { index: false } };
 async function Room({ params }: { params: Promise<{ room: string }> }) {
   const { room } = await params;
   return <MeClient room={room} />;

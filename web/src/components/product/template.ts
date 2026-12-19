@@ -6,7 +6,7 @@ export function replyTemplate(p: Proposal) {
   const message = p.message ?? "";
   if (message.includes("{{") || p.kind !== "customer_message") return message;
   const invoice = p.evidence.find((e) => e.file.startsWith("factures"))?.rowId;
-  const greeting = message.replace(/^Bonjour,/, "Bonjour {{customer.name}},");
+  const greeting = message.replace(/^Hello,/, "Hello {{customer.name}},");
   return invoice
     ? greeting.replaceAll(invoice, "{{invoice.number}}")
     : greeting;

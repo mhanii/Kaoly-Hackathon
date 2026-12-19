@@ -1,3 +1,4 @@
+import {term} from "../source-english.ts";
 // Deterministic "fixed checklist, no AI" analyzer and independent test baseline.
 // NEVER used inside the AI model path (per AGENT_DESIGN.md).
 import { fill, type VariableName } from "../privacy/index.ts";
@@ -233,7 +234,7 @@ export function analyzeCaseDeterministic(
       verdictStatus = "ask_human";
       verdict = "ask_human";
       storyParts.push(
-        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${siretLink.idfStatus}", while Lyon EBP (${siretLink.lyonClient}) marks Actif="${siretLink.lyonActive}".`,
+        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${term(siretLink.idfStatus)}", while Lyon EBP (${siretLink.lyonClient}) marks active="${term(siretLink.lyonActive)}".`,
       );
       claims.push(claim("c-siret-mismatch", storyParts[storyParts.length - 1], [siretRowId], returnedRows));
       const qid = `${caseId}:siret:${siretLink.siretHash}`;

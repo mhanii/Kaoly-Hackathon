@@ -65,10 +65,10 @@ export function useRoom(room: string, onIncoming?: (m: Msg) => void) {
     try {
       const r = await fetch(`/api/channel/rooms/${room}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
       const j = await r.json() as { message?: Msg; error?: string };
-      if (!r.ok) return { ok: false, error: j.error ?? "Envoi impossible." };
+      if (!r.ok) return { ok: false, error: j.error ?? "Message not sent." };
       if (j.message) take([j.message]);
       return { ok: true };
-    } catch { return { ok: false, error: "Pas de réseau. Votre message n'est pas parti, réessayez." }; }
+    } catch { return { ok: false, error: "Offline. Message not sent. Try again." }; }
   }, [room, take]);
 
   return { messages, status, send };

@@ -67,21 +67,21 @@ export function isDuplicateNote(threadId: string, text: string): boolean {
   return !!n && (snapshot().events[threadId] ?? []).some((e) => e.kind === "note" && normalise(e.detail ?? "") === n);
 }
 
-export function addNote(threadId: string, result: NoteResult, actor = "Technicien"): { duplicate: boolean } {
+export function addNote(threadId: string, result: NoteResult, actor = "Technician"): { duplicate: boolean } {
   const s = snapshot();
   const at = nowIso();
   if (result.transcript && isDuplicateNote(threadId, result.transcript)) {
-    set({ ...s, journal: [...s.journal, { id: rid("A"), at, threadId, actor, action: "duplicate_blocked", summary: "Même note envoyée deux fois : la deuxième est ignorée.", ruleId: "R-DOUBLON" }] });
+    set({ ...s, journal: [...s.journal, { id: rid("A"), at, threadId, actor, action: "duplicate_blocked", summary: "Duplicate note ignored.", ruleId: "R-DOUBLON" }] });
     return { duplicate: true };
   }
-  const reader = result.readBy === "ai" ? `l'IA (${result.model ?? "modèle"})` : "les règles (IA indisponible)";
-  const event: ThreadEvent = { id: rid("note"), at, kind: "note", title: "Note du technicien", detail: result.transcript, actor };
+  const reader = result.readBy === "ai" ? `AI (${result.model ?? "model"})` : "rules (AI unavailable)";
+  const event: ThreadEvent = { id: rid("note"), at, kind: "note", title: "Field note", detail: result.transcript, actor };
   const have = new Set((s.proposals[threadId] ?? []).map((p) => p.id));
   const fresh = result.proposals.filter((p) => !have.has(p.id));
   const journal: AuditEntry[] = [
     ...s.journal,
-    { id: rid("A"), at, threadId, actor, action: "read", summary: `Note lue par ${reader} en ${(result.ms / 1000).toFixed(1).replace(".", ",")} s.`, ...(result.model ? { model: result.model } : {}) },
-    ...fresh.map((p): AuditEntry => ({ id: rid("A"), at, threadId, actor: "Règles", action: "proposed", summary: p.title, ruleId: p.rule.id, proposalId: p.id })),
+    { id: rid("A"), at, threadId, actor, action: "read", summary: `Note read by ${reader} in ${(result.ms / 1000).toFixed(1)} s.`, ...(result.model ? { model: result.model } : {}) },
+    ...fresh.map((p): AuditEntry => ({ id: rid("A"), at, threadId, actor: "Rules", action: "proposed", summary: p.title, ruleId: p.rule.id, proposalId: p.id })),
   ];
   set({
     ...s,
@@ -106,13 +106,13 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
       body: JSON.stringify({ proposal, decision, actor, ...destination, seen: Object.keys(s.decided) }),
     });
     const body = await res.json();
-    if (!res.ok) throw new Error(body?.error ?? "Décision impossible pour le moment.");
+    if (!res.ok) throw new Error(body?.error ?? "Cannot record this decision right now.");
     const { document: released, invoice: attachment, ...audit } = body;
     invoice = attachment;
     entry = audit as AuditEntry;
     document = released;
   } catch (e) {
-    throw e instanceof Error ? e : new Error("Décision impossible pour le moment.");
+    throw e instanceof Error ? e : new Error("Cannot record this decision right now.");
   }
   const cur = snapshot();
   const next: SessionState = { ...cur, journal: [...cur.journal, entry] };
@@ -120,9 +120,9 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
     next.decided = { ...cur.decided, [proposal.id]: decision };
     const ev: ThreadEvent = {
       id: rid("decision"), at: entry.at, kind: "decision", actor,
-      title: `${decision === "approve" ? "Approuvé" : "Refusé"} : ${proposal.title}`,
+      title: `${decision === "approve" ? "Approved" : "Rejected"} : ${proposal.title}`,
       ...(proposal.amountHt !== undefined ? { amountHt: proposal.amountHt } : {}),
-      ...(proposal.message && decision === "approve" ? { detail: `Message prêt (rien n'est envoyé) : ${proposal.message}` } : {}),
+      ...(proposal.message && decision === "approve" ? { detail: `Draft message : ${proposal.message}` } : {}),
     };
     next.events = { ...cur.events, [proposal.threadId]: [...(cur.events[proposal.threadId] ?? []), ev] };
     if (decision === "approve" && proposal.kind === "cancel_visit" && !cur.removedJobs.includes(proposal.threadId)) {
@@ -153,7 +153,7 @@ export function recordBrain(entry:AuditEntry) {
 
 export async function reset() {
   const res=await fetch("/api/brain",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reset"})});
-  if(!res.ok) throw new Error("Impossible de réinitialiser les règles.");
+  if(!res.ok) throw new Error("Could not reset the rules.");
   set(EMPTY);
   notifyBrain();
 }

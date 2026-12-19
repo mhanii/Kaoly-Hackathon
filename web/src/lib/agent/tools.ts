@@ -1,3 +1,4 @@
+import { term } from "../source-english.ts";
 // Read-only investigation tools over the Brévane data slice and company rules.
 // Enforces strict per-case clientRef scoping so prompt injections cannot exfiltrate other clients.
 import { z } from "zod";
@@ -412,8 +413,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_planifiees",
           branch: p.agence,
           date: p.date_prevue,
-          label: `${enDate(p.date_prevue)} ${p.creneau_prevu} · ${p.type === "revisite" ? "return visit" : p.type === "depannage" ? "repair call" : p.type} (${p.priorite}, ${p.statut === "planifiee" ? "scheduled" : p.statut}) · tech ${p.technicien}${tech ? ` (${tech.name})` : ""}`,
-          quote: p.notes_dispatch ? translateSourceText(p.notes_dispatch) : undefined,
+          label: `${enDate(p.date_prevue)} ${p.creneau_prevu} · ${term(p.type)} (${p.priorite}, ${term(p.statut)}) · tech ${p.technicien}${tech ? ` (${tech.name})` : ""}`,
+          quote: p.notes_dispatch ?? undefined,
           fields: {
             clientRef: p.client_ref,
             equipmentId: p.equipement_id,
@@ -421,7 +422,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             originVisit: p.intervention_origine,
             techId: p.technicien,
             slot: p.creneau_prevu,
-            status: p.statut,
+            status: p.statut && term(p.statut),
           },
         };
       });
@@ -445,12 +446,12 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "interventions_idf",
         branch: "Gennevilliers",
         date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
-        label: `${v.type === "revisite" ? "return visit" : "repair call"} · ${v.result === "resolu" ? "resolved" : v.result === "piece_a_commander" ? "part to order" : (v.result ?? v.status ?? "unknown")} · ${v.siteMin ?? "?"} min · tech ${v.tech ?? "?"}`,
-        quote: translateSourceText(v.report),
+        label: `${term(v.type)} · ${term(v.result ?? v.status ?? "unknown")} · ${v.siteMin ?? "?"} min · tech ${v.tech ?? "?"}`,
+        quote: v.report,
         fields: {
           clientRef: v.clientRef,
           equipmentId: v.equipmentId,
-          result: v.result,
+          result: v.result && term(v.result),
           siteMin: v.siteMin,
           contractId: v.contractId,
           originId: v.originId,
@@ -477,16 +478,16 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "interventions_lyon",
         branch: "Vénissieux",
         date: j.visitDate,
-        label: `${j.type ?? "?"} · ${j.result === "resolu" ? "resolved" : (j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${enDate(j.typedAt)}`,
-        quote: translateSourceText(j.observations),
+        label: `${term(j.type ?? "?")} · ${term(j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${j.typedAt || "?"}`,
+        quote: j.observations,
         fields: {
           clientRef: j.clientRef,
           material: j.material,
-          type: j.type,
+          type: j.type && term(j.type),
           techInitials: j.techInitials,
           siteMin: j.siteMin,
           typedAt: j.typedAt,
-          result: j.result,
+          result: j.result && term(j.result),
           partsUsed: j.partsUsed.map((p) => `${p.ref}x${p.qty}`).join(",") || null,
         },
       }));
@@ -509,12 +510,12 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_idf",
           branch: "Gennevilliers" as const,
           date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
-          label: `${v.type === "revisite" ? "return visit" : "repair call"} · ${v.result === "resolu" ? "resolved" : v.result === "piece_a_commander" ? "part to order" : (v.result ?? v.status ?? "?")} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
-          quote: translateSourceText(v.report),
+          label: `${term(v.type)} · ${term(v.result ?? v.status ?? "?")} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
+          quote: v.report,
           fields: {
             clientRef: v.clientRef,
             equipmentId: v.equipmentId,
-            type: v.type,
+            type: v.type && term(v.type),
             siteMin: v.siteMin,
             partsUsed: v.partsUsed.map((p) => `${p.ref}x${p.qty}`).join(",") || null,
           },
@@ -524,12 +525,12 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_lyon",
           branch: "Vénissieux" as const,
           date: j.visitDate,
-          label: `${j.type ?? "?"} · ${j.result === "resolu" ? "resolved" : (j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
-          quote: translateSourceText(j.observations),
+          label: `${term(j.type ?? "?")} · ${term(j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
+          quote: j.observations,
           fields: {
             clientRef: j.clientRef,
             material: j.material,
-            type: j.type,
+            type: j.type && term(j.type),
             techInitials: j.techInitials,
             siteMin: j.siteMin,
             partsUsed: j.partsUsed.map((p) => `${p.ref}x${p.qty}`).join(",") || null,
@@ -571,7 +572,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         quote: inv.visitId ? `Linked visit ${inv.visitId}` : "Annual contract invoice",
         fields: {
           clientRef: inv.clientRef,
-          nature: inv.nature,
+          nature: inv.nature && term(inv.nature),
           visitId: inv.visitId,
           contractId: inv.contractId,
           totalHt: inv.totalHt,
@@ -608,7 +609,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           fields: {
             clientRef: c.client_ref,
             plan: c.formule,
-            status: c.statut,
+            status: c.statut && term(c.statut),
             active: c.statut === "actif",
             dateStart: c.date_debut,
             dateEnd: c.date_fin,
@@ -730,7 +731,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "stock_vehicules",
           branch: "Shared",
           label: `Van stock for ${args.technicianId}: ${vanQty} unit(s) of ${ref}`,
-          quote: `quantite=${vanQty}`,
+          quote: `quantity=${vanQty}`,
           fields: { technicianId: args.technicianId, partRef: ref, vanQty },
         });
       }
@@ -806,13 +807,13 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: targetId,
             file: "clients_idf_sellsy+clients_lyon_ebp",
             branch: "Shared",
-            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${link.idfStatus}) <-> Lyon ${link.lyonClient} (active=${link.lyonActive === "Oui" ? "Yes" : link.lyonActive})`,
-            quote: `${link.name}: Paris=${link.idfStatus}, Lyon=${link.lyonActive}`,
+            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${term(link.idfStatus)}) <-> Lyon ${link.lyonClient} (Active=${term(link.lyonActive)})`,
+            quote: `${link.name}: Paris=${term(link.idfStatus)}, Lyon=${term(link.lyonActive)}`,
             fields: {
               idfClient: link.idfClient,
               lyonClient: link.lyonClient,
-              idfStatus: link.idfStatus,
-              lyonActive: link.lyonActive,
+              idfStatus: term(link.idfStatus),
+              lyonActive: term(link.lyonActive),
             },
           });
         }

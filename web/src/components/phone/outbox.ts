@@ -63,7 +63,7 @@ export function saveOutbox(items: PendingNote[]): { ok: boolean; error?: string 
     return {
       ok: false,
       error:
-        "Mémoire du téléphone pleine pour garder cet enregistrement audio. Essayez une note écrite plus courte.",
+        "Not enough space for this recording. Try a short written note.",
     };
   }
 }

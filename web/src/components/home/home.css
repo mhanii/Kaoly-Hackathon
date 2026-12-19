@@ -168,9 +168,6 @@
   font-size: clamp(78px, min(8.7vw, 15svh), 166px);
   margin-left: -0.055em;
 }
-.foyer:lang(fr) h1 {
-  font-size: clamp(62px, min(7.25vw, 13svh), 136px);
-}
 .foyer-copy p {
   margin: clamp(24px, 4svh, 42px) 0 30px;
   max-width: 22em;
@@ -767,9 +764,6 @@ a.ticket-source:hover span {
   .foyer-stage h1 {
     font-size: 8.6vw;
   }
-  .foyer:lang(fr) h1 {
-    font-size: 7.2vw;
-  }
   .foyer-copy p {
     max-width: 39vw;
   }
@@ -802,6 +796,11 @@ a.ticket-source:hover span {
     min-height: 68px;
   }
   .foyer-header nav {
+    margin-left: auto;
+    margin-right: clamp(12px, 5vw, 32px);
+    font-size: 14px;
+  }
+  .foyer-header nav a:not(:first-child) {
     display: none;
   }
   .foyer-utilities {
@@ -831,9 +830,6 @@ a.ticket-source:hover span {
   }
   .foyer-stage h1 {
     font-size: clamp(50px, min(15.2vw, 8svh), 85px);
-  }
-  .foyer:lang(fr) h1 {
-    font-size: clamp(44px, min(13.1vw, 7.2svh), 76px);
   }
   .foyer-copy p {
     max-width: 22em;
@@ -1043,9 +1039,6 @@ a.ticket-source:hover span {
   }
   .foyer-stage h1 {
     font-size: min(8.6vw, 13svh);
-  }
-  .foyer:lang(fr) h1 {
-    font-size: min(7.2vw, 12svh);
   }
   .foyer-copy p {
     font-size: 15px;

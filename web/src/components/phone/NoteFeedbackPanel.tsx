@@ -289,7 +289,7 @@ export function NoteFeedbackPanel({
                     <Badge tone={kind.tone}>{kind.label}</Badge>
                     {typeof prop.amountHt === "number" && (
                       <span className="font-mono text-xs font-semibold text-[var(--ink)]">
-                        {formatEur(prop.amountHt, lang)} HT
+                        {formatEur(prop.amountHt, lang)} excl. VAT
                       </span>
                     )}
                   </div>
