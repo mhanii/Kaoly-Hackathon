@@ -16,9 +16,17 @@ import {
   Filter,
   Agent,
 } from "./common";
+import "./BrainQueue.css";
+import "./Queue.css";
 type Row = Pick<QueueCase, "id" | "client" | "agency" | "date" | "amount"> & {
   owner: string;
   pid: string;
+  source?: string;
+  reference?: string;
+  contractAmount?: number;
+  fitted?: string;
+  billed?: string;
+  started?: string;
 };
 type Group = { id: QueueId; amount: number | null; cases: Row[] };
 export default function Queue({
@@ -28,7 +36,7 @@ export default function Queue({
   groups: Group[];
   settings: Settings;
 }) {
-  const { t, name, owner, date, eur, agent } = useProduct();
+  const { name, owner, date, eur, agent } = useProduct();
   const { decided } = useSession();
   useRuleRefresh();
   const [search, setSearch] = useState("");
@@ -39,11 +47,11 @@ export default function Queue({
   const current = groups.find((g) => g.id === selected) ?? groups[0];
   const { id, cases } = current;
   const shortNames = {
-    dispatch: t("Retours", "Visits"),
-    quotes: t("Devis", "Quotes"),
-    billing: t("Factures", "Billing"),
-    renewals: t("Contrats", "Renewals"),
-    reminders: t("Impayés", "Overdue"),
+    dispatch: "Visits",
+    quotes: "Quotes",
+    billing: "Billing",
+    renewals: "Renewals",
+    reminders: "Overdue",
   };
   const query = normalize(search);
   const rows = cases.filter(
@@ -54,6 +62,8 @@ export default function Queue({
           [
             c.client,
             c.id,
+            c.reference,
+            c.source,
             c.owner,
             owner(c.owner),
             branch(c.agency),
@@ -62,68 +72,47 @@ export default function Queue({
         ).includes(query)),
   );
   const caption = {
-    dispatch: t(
-      "Réparation signalée comme terminée. Confirmer avant d’annuler.",
-      "Repair appears complete. Confirm before cancelling.",
-    ),
-    quotes: t(
-      "Remplacement recommandé sans devis lié. À chiffrer.",
-      "Replacement recommended. No linked quote or price.",
-    ),
-    billing: t(
-      "Écart estimé HT entre facture et contrat. À vérifier avant tout avoir.",
-      "Estimated excess before tax. Check the contract before issuing credit.",
-    ),
-    renewals: t(
-      "Fin estimée dans les " +
-        settings.renewalDays +
-        " jours. Aucun courriel de renouvellement trouvé.",
+    dispatch: "Repair appears complete. Confirm before cancelling.",
+    quotes: "Replacement recommended. No linked quote or price.",
+    billing: "Check each invoice against its contract before issuing credit.",
+    renewals:
       "Estimated expiry within " +
-        settings.renewalDays +
-        " days. No renewal email found.",
-    ),
-    reminders: t(
-      "Soldes TTC échus sans relance enregistrée.",
-      "Past due, including tax. Zero reminders recorded.",
-    ),
+      settings.renewalDays +
+      " days. No renewal email found.",
+    reminders: "Past due, incl. VAT. Zero reminders recorded.",
   }[id];
   const done = cases.filter((c) => decided[c.pid]).length;
+  const amount =
+    current.amount !== null && id !== "dispatch" ? current.amount : null;
+  const amountLabel = {
+    dispatch: "flagged return visits",
+    quotes: "reports without quotes",
+    billing: "estimated excess excl. VAT",
+    renewals: "annual fees excl. VAT",
+    reminders: "outstanding balance",
+  }[id];
   return (
-    <main className="product">
+    <main className="product q-desk">
       <header className="p-between p-heading">
-        <h1>{t("À décider", "Decision queue")}</h1>
+        <h1>Decision queue</h1>
         <Filter
           value={search}
           set={setSearch}
-          label={t(
-            "Client, équipe ou référence",
-            "Customer, team or reference",
-          )}
+          label="Customer, team or reference"
         />
       </header>
       <div className="q-layout">
-        <nav
-          className="q-rail"
-          aria-label={t("Types de dossiers", "Case groups")}
-        >
+        <nav className="q-fleet" aria-label="Case groups">
           {groups.map((g) => {
             const count = g.cases.filter((c) => !decided[c.pid]).length;
-            const unit = {
-              dispatch: t("À confirmer", "Confirm first"),
-              quotes: t("À chiffrer", "Unpriced"),
-              billing: t("d’écart HT", "excess est."),
-              renewals: t("par an HT", "annual"),
-              reminders: t("dus TTC", "due"),
-            }[g.id];
             return (
               <Link
                 key={g.id}
                 href={"/queue?group=" + g.id}
                 prefetch={false}
-                aria-label={
-                  name(g.id) + " · " + count + t(" en attente", " pending")
-                }
+                aria-label={name(g.id) + " · " + count + " pending"}
                 aria-current={id === g.id ? "page" : undefined}
+                data-group={g.id}
                 scroll={false}
                 onNavigate={(event) => {
                   // All five groups are already in the snapshot. Keep the URL shareable without re-signing it.
@@ -135,84 +124,92 @@ export default function Queue({
                   setHistory(false);
                 }}
               >
-                <AgentMark agent={g.id} size={40} />{" "}
+                <AgentMark agent={g.id} size={78} />
+                <b>{count}</b>
                 <span className="q-short">{shortNames[g.id]}</span>
-                <span>
-                  <strong>{name(g.id)}</strong>
-                  <small>
-                    {g.amount == null || g.id === "dispatch"
-                      ? null
-                      : eur(g.amount, true)}{" "}
-                    {unit}
-                  </small>
-                </span>
-                <b aria-label={count + t(" en attente", " pending")}>{count}</b>
+                <span className="q-name">{name(g.id)}</span>
+                <small>
+                  {g.amount == null
+                    ? "Unpriced"
+                    : g.id === "dispatch"
+                      ? "On hold"
+                      : eur(g.amount, true) +
+                        (g.id === "billing"
+                          ? " est."
+                          : g.id === "renewals"
+                            ? " / year"
+                            : " due")}
+                </small>
               </Link>
             );
           })}
         </nav>
-        <section className="q-list fil-card">
-          <header>
-            <div className="p-between">
-              <h2>{name(id)}</h2>
-              <Agent id={id} />
+        <section className="q-list" aria-label={name(id)}>
+          <header className="q-summary">
+            <div>
+              <h2>
+                <span>{amount !== null ? eur(amount) : cases.length}</span>{" "}
+                {amountLabel}
+              </h2>
+              <p>{caption}</p>
             </div>
-            <p>
-              {current.amount !== null && id !== "dispatch" && (
-                <strong className="q-short">
-                  {eur(current.amount, true)} ·{" "}
-                </strong>
+            <div className="q-tools">
+              <Agent id={id} />
+              {id === "billing" && (
+                <Link href="/case/M033418" className="p-link">
+                  Investigate the “Again” email <ArrowRight size={16} />
+                </Link>
               )}
-              {caption}
-            </p>
-            {id === "billing" && (
-              <Link href="/case/M033418" className="p-link">
-                {t(
-                  "Enquêter sur le courriel « Encore »",
-                  "Investigate the “Encore” email",
-                )}{" "}
-                <ArrowRight size={16} />
-              </Link>
-            )}
+            </div>
           </header>
-          {(history || done > 0) && (
-            <button
-              className="p-link q-mode"
-              onClick={() => setHistory(!history)}
-            >
-              {history
-                ? t("En attente", "Show pending")
-                : t("Voir les décisions", "Show decisions") +
-                  " (" +
-                  done +
-                  ")"}{" "}
-              <ArrowRight size={16} />
-            </button>
+          {(query || history || done > 0) && (
+            <div className="p-between q-results">
+              <p role="status">
+                {rows.length} {history ? "decided" : "pending"}{" "}
+                {rows.length === 1 ? "case" : "cases"}
+                {query && " matching your search"}
+              </p>
+              {(history || done > 0) && (
+                <button
+                  className="p-link q-mode"
+                  onClick={() => {
+                    setHistory(!history);
+                    setLimit(25);
+                  }}
+                >
+                  {history
+                    ? "Show pending"
+                    : "Show decisions" + " (" + done + ")"}{" "}
+                  <ArrowRight size={16} />
+                </button>
+              )}
+            </div>
           )}
           <div className="q-line q-titles">
-            <span>{t("Client", "Customer")}</span>
-            <span>{t("Décideur", "Decision by")}</span>
+            <span>Customer</span>
+            <span>Source record</span>
+            <span>Decision by</span>
             <span>
               {
                 {
-                  dispatch: t("Retour", "Visit"),
-                  quotes: t("Rapport", "Report"),
-                  billing: t("Facture", "Invoice"),
-                  renewals: t("Fin estimée", "Est. end"),
-                  reminders: t("Échéance", "Due date"),
+                  dispatch: "Visit",
+                  quotes: "Report",
+                  billing: "Invoice",
+                  renewals: "Est. end",
+                  reminders: "Due date",
                 }[id]
               }
             </span>
             <span>
-              {
-                {
-                  billing: t("Écart HT", "Est. excess"),
-                  renewals: t("Annuel HT", "Annual fee"),
-                  reminders: t("Solde TTC", "Balance"),
-                  quotes: t("Tarif", "Pricing"),
-                  dispatch: t("Statut", "Status"),
-                }[id]
-              }
+              {history
+                ? "Decision"
+                : {
+                    billing: "Est. excess",
+                    renewals: "Annual fee",
+                    reminders: "Balance",
+                    quotes: "Pricing",
+                    dispatch: "Status",
+                  }[id]}
             </span>
           </div>
           {rows.slice(0, limit).map((c) => (
@@ -228,50 +225,63 @@ export default function Queue({
                   {branch(c.agency)} · {agent(id)}
                 </small>
               </span>
+              <span className="q-record">
+                <span>{c.reference ?? c.id}</span>
+                <small>{c.source}</small>
+              </span>
               <span>{owner(c.owner)}</span>
               <span>{date(c.date, true)}</span>
               <span>
                 {history ? (
                   <>
                     {decided[c.pid] === "approve" && <Check size={15} />}
-                    {decided[c.pid] === "approve"
-                      ? t("Approuvé", "Approved")
-                      : t("Refusé", "Refused")}
+                    {decided[c.pid] === "approve" ? "Approved" : "Refused"}
                   </>
                 ) : c.amount != null ? (
                   eur(c.amount)
                 ) : id === "dispatch" ? (
                   <span className="p-block">
                     <LockKeyhole size={14} />
-                    {t("Bloqué", "On hold")}
+                    On hold
                   </span>
                 ) : (
-                  t("À chiffrer", "Unpriced")
+                  "Unpriced"
                 )}
               </span>
               <ChevronRight size={16} />
+              {c.source && (
+                <span className="q-evidence">
+                  {c.source} / {c.reference ?? c.id}
+                  {c.fitted && ` · Part fitted ${date(c.fitted, true)}`}
+                  {c.billed && ` · Billed ${date(c.billed, true)}`}
+                  {c.started && ` · Term started ${date(c.started, true)}`}
+                  {id === "billing" &&
+                    c.contractAmount != null &&
+                    c.amount != null &&
+                    ` · Billed ${eur(c.contractAmount + c.amount)} · Contract ${eur(c.contractAmount)} excl. VAT`}
+                  {id === "quotes" && " · Replacement recommended"}
+                  {id === "reminders" && " · No reminders recorded"}
+                </span>
+              )}
             </Link>
           ))}
           {!rows.length && (
             <div className="p-empty">
               {search ? (
                 <button className="p-link" onClick={() => setSearch("")}>
-                  {t(
-                    "Aucun résultat. Effacer la recherche",
-                    "No matches. Clear search",
-                  )}
+                  No matches. Clear search
                 </button>
               ) : history ? (
-                t("Aucune décision.", "No decisions yet.")
+                "No decisions yet."
               ) : (
-                t("Aucun dossier en attente.", "Nothing waiting for review.")
+                "Nothing waiting for review."
               )}
             </div>
           )}
           {limit < rows.length && (
             <div className="p-empty">
               <Button variant="secondary" onClick={() => setLimit(limit + 25)}>
-                {t("Voir plus", "Show more")} · {limit} / {rows.length}
+                Show more · {limit} / {rows.length}
               </Button>
             </div>
           )}
