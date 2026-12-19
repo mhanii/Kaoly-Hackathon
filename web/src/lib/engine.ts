@@ -51,7 +51,7 @@ export class EngineError extends Error {
   constructor(message: string, status = 400) { super(message); this.status = status; }
 }
 
-export async function readNote(input: { threadId: string } & ReadInput): Promise<NoteResult> {
+export async function readNote(input: { threadId: string } & ReadInput, settings=defaults): Promise<NoteResult> {
   const t0 = Date.now();
   const job = JOBS.get(input.threadId);
   const ctx = THREADS[input.threadId]?.ctx;
@@ -61,7 +61,13 @@ export async function readNote(input: { threadId: string } & ReadInput): Promise
   const facts = checkFacts(r.facts, CATALOGUE);
   const noteHash = sha(`${input.threadId}|${normaliseNote(r.transcript)}`, 12);
   const ev: Evidence = { file: "note du technicien", rowId: `note-${noteHash}`, date: new Date().toISOString().slice(0, 10), quote: r.transcript.slice(0, 240) };
-  const proposals = proposalsFromFacts(job, ctx, facts, CATALOGUE, ev).map((d) => finish(input.threadId, d, { facts, kind: d.kind, title: d.title }));
+  const proposals = proposalsFromFacts(job, ctx, facts, CATALOGUE, ev).map((d) => {
+    if (d.kind==="draft_invoice" || d.kind==="block_invoice" && d.amountHt!==undefined) {
+      const lyon=job.agency==="Vénissieux";
+      d.owner=invoiceOwner(settings,d.amountHt??0,lyon && d.kind==="block_invoice",lyon?"Lyon":"Paris");
+    }
+    return finish(input.threadId,d,{facts,kind:d.kind,title:d.title});
+  });
   return { transcript: r.transcript, readBy: r.readBy, ...(r.model ? { model: r.model } : {}), ms: Date.now() - t0, facts, proposals };
 }
 
@@ -74,13 +80,22 @@ const g = globalThis as unknown as { __lefilDecided?: Map<string, number> };
 const recent = (g.__lefilDecided ??= new Map());
 const REPLAY_WINDOW_MS = 10_000;
 
-export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[] }): AuditEntry {
+export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[] }, settings=defaults): AuditEntry {
   const { proposal: p, decision, actor, seen } = input;
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
   if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId))) {
     return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
+  }
+  if (queueIds.has(p.threadId)) {
+    const expected=queueDraft(p.threadId,settings);
+    if (!expected || p.signature!==finish(p.threadId,expected,{rule:expected.rule.id}).signature)
+      return {id:id("stale"),...base,action:"invalid_blocked",summary:"La règle a changé. Actualisez le dossier."};
+  } else if (p.kind==="draft_invoice" || (p.kind==="block_invoice" && p.amountHt!==undefined)) {
+    const lyon=JOBS.get(p.threadId)!.agency==="Vénissieux";
+    if (invoiceOwner(settings,p.amountHt??0,lyon && p.kind==="block_invoice",lyon?"Lyon":"Paris").name!==p.owner.name)
+      return {id:id("stale"),...base,action:"invalid_blocked",summary:"Le responsable a changé. Relisez la note."};
   }
   const now = Date.now();
   for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
@@ -98,8 +113,8 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
 
 export { RULES };
 
-import { groups, queueIds } from "./queue";
-import { defaults } from "./settings";
+import { groups, queueIds, queueDraft } from "./queue";
+import { defaults, invoiceOwner } from "./settings";
 export function getQueue(settings=defaults) {
   const dispatch = getPlan().jobs.flatMap(job=>{
     if(!job.checks.some(c=>c.kind==="already_done")) return [];
