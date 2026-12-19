@@ -8,9 +8,12 @@ import { readNoteText, type ReadInput } from "./reader";
 import { proposalId, sha, signProposal, verifyProposal, canonical } from "./sign";
 
 type Plan = { jobs: PlanJob[]; summary: { total: number; flagged: number; byKind: Record<string, number> } };
-const PLAN = planData as unknown as Plan;
-const THREADS = threadsData as unknown as Record<string, { events: ThreadEvent[]; ctx: ThreadCtx }>;
-export const CATALOGUE = catalogueData as unknown as CataloguePart[];
+import { eventEnglish, jobEnglish, part, term } from "./source-english";
+const sourcePlan = planData as unknown as Plan;
+const PLAN = {...sourcePlan,jobs:sourcePlan.jobs.map(jobEnglish)};
+const sourceThreads = threadsData as unknown as Record<string, { events: ThreadEvent[]; ctx: ThreadCtx }>;
+const THREADS = Object.fromEntries(Object.entries(sourceThreads).map(([id, {events,ctx}])=>[id,{events:events.map(eventEnglish),ctx:{...ctx,contract:ctx.contract && {...ctx.contract,status:term(ctx.contract.status)},equipment:ctx.equipment && {...ctx.equipment,type:term(ctx.equipment.type)}}}]));
+export const CATALOGUE = (catalogueData as unknown as CataloguePart[]).map(p=>({...p,label:part(p.label)}));
 const JOBS = new Map(PLAN.jobs.map((j) => [j.id, j]));
 
 /** Problems first (blocking, then warnings), then by day and slot. */
@@ -60,7 +63,7 @@ export async function readNote(input: { threadId: string } & ReadInput, settings
   const r = await readNoteText(input, job, CATALOGUE);
   const facts = checkFacts(r.facts, CATALOGUE);
   const noteHash = sha(`${input.threadId}|${normaliseNote(r.transcript)}`, 12);
-  const ev: Evidence = { file: "note du technicien", rowId: `note-${noteHash}`, date: new Date().toISOString().slice(0, 10), quote: r.transcript.slice(0, 240) };
+  const ev: Evidence = { file: "Technician note", rowId: `note-${noteHash}`, date: new Date().toISOString().slice(0, 10), quote: r.transcript.slice(0, 240) };
   const proposals = proposalsFromFacts(job, ctx, facts, CATALOGUE, ev).map((d) => {
     if (d.kind==="draft_invoice" || d.kind==="block_invoice" && d.amountHt!==undefined) {
       const lyon=job.agency==="Vénissieux";
@@ -83,7 +86,7 @@ const REPLAY_WINDOW_MS = 10_000;
 export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[] }, settings=defaults): AuditEntry {
   const { proposal: p, decision, actor, seen } = input;
   const at = new Date().toISOString();
-  const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
+  const base = { at, threadId: String(p?.threadId ?? "unknown"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
   const isFreeText = p?.threadId === "FREE-TEXT" || String(p?.threadId ?? "").startsWith("PHONE-");
   if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId) && !isFreeText)) {

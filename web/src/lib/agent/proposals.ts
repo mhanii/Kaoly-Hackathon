@@ -1,3 +1,4 @@
+import {term} from "../source-english.ts";
 // Deterministic "fixed checklist, no AI" analyzer and independent test baseline.
 // NEVER used inside the AI model path (per AGENT_DESIGN.md).
 import { fill, type VariableName } from "../privacy/index.ts";
@@ -206,7 +207,7 @@ export function analyzeCaseDeterministic(
       verdictStatus = "ask_human";
       verdict = "ask_human";
       storyParts.push(
-        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${siretLink.idfStatus}", while Lyon EBP (${siretLink.lyonClient}) marks Actif="${siretLink.lyonActive}".`,
+        `SIRET conflict (${siretLink.siretTag}): Paris Sellsy (${siretLink.idfClient}) marks "${term(siretLink.idfStatus)}", while Lyon EBP (${siretLink.lyonClient}) marks active="${term(siretLink.lyonActive)}".`,
       );
       claims.push(claim("c-siret-mismatch", storyParts[storyParts.length - 1], [siretRowId], returnedRows));
       const qid = `${caseId}:siret:${siretLink.siretHash}`;
@@ -270,7 +271,7 @@ export function analyzeCaseDeterministic(
     const allComputed = checkMulti ? serviceInvs.map(computeExpected) : [primary];
     const unpaidOver = allComputed.filter((x) => !x.inv.paidDate && x.delta > 0.01);
     const paidOver = allComputed.filter((x) => x.inv.paidDate && x.delta > 0.01);
-    const misuseItem = allComputed.find((x) => /utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
+    const misuseItem = allComputed.find((x) => /usage problem|utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
 
     if (checkMulti && unpaidOver.length > 1) {
       const unpaidHt = Math.round(unpaidOver.reduce((s, x) => s + x.delta, 0) * 100) / 100;

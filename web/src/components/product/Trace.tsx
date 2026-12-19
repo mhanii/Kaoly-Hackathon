@@ -220,6 +220,9 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
   const seen = new Set(rows.map((r) => r.rowId));
   const charges = mail.invoices.filter((r) => seen.has(r.id));
   if (!charges.length) return null;
+  const prior = charges.find((r) => r.id === mail.priorReply.matchedRef);
+  const complaint = rows.find((r) => r.rowId === mail.priorReply.thread);
+  const reply = rows.find((r) => r.rowId === mail.priorReply.id);
   const sum = (paid: boolean) =>
     charges
       .filter((r) => !!r.paid === paid)
@@ -234,7 +237,9 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
               charges.length +
               t(" trouvées.", " found.")}
         </h2>
-        <small><span style={{whiteSpace:"nowrap"}}>incl. VAT</span></small>
+        <small>
+          <span style={{ whiteSpace: "nowrap" }}>incl. VAT</span>
+        </small>
       </div>
       <div className="i-sheets">
         {charges.map((row, i) => {
@@ -283,6 +288,26 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
           );
         })}
       </div>
+      {prior?.paid && complaint?.date && reply?.date && (
+        <section className="i-again">
+          <h3>Why “again”?</h3>
+          <ol>
+            <li>
+              <time>{date(complaint.date, true)}</time>Customer disputed the
+              charge<code>{complaint.rowId}</code>
+            </li>
+            <li>
+              <time>{date(prior.paid, true)}</time>Invoice paid
+              <code>{prior.id}</code>
+            </li>
+            <li>
+              <time>{date(reply.date, true)}</time>“We’ll get back to you”
+              <code>{reply.rowId}</code>
+            </li>
+          </ol>
+          <p>No later reply found in the exported thread.</p>
+        </section>
+      )}
       {charges.length > 1 && (
         <div className="i-totals">
           <span>

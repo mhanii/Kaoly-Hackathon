@@ -67,6 +67,8 @@ test("a covered disputed charge opens its source history, asks once and requires
       "LY-F2025-01279",
       "LY-F2025-03662",
       "LY25-4997",
+      "M018670",
+      "M018671",
     ])
       assert.ok(ids.has(id));
     for (const claim of review.claims)
