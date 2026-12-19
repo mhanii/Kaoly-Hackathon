@@ -9,13 +9,13 @@ const Body = z.object({ text: z.string().max(2000) }).strict();
 export async function POST(req: Request, { params }: Ctx) {
   const { room } = await params;
   const r = getRoom(room);
-  if (!r) return fail("Cette conversation a expiré.", 404);
+  if (!r) return fail("This conversation has expired.", 404);
   let raw: unknown;
-  try { raw = await readJson(req, 4096); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 4096); } catch { return fail("Cannot read this request."); }
   const p = Body.safeParse(raw);
-  if (!p.success) return fail("Requête invalide.");
+  if (!p.success) return fail("Invalid request.");
   const text = cleanText(p.data.text);
-  if (!text) return fail("Message vide ou trop long (500 caractères au maximum).");
+  if (!text) return fail("Enter a message of up to 500 characters.");
   const res = post(r, "customer", text);
   return res.ok ? ok({ message: res.message }) : fail(res.error, res.status);
 }
@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: Ctx) {
 export async function GET(req: Request, { params }: Ctx) {
   const { room } = await params;
   const r = getRoom(room);
-  if (!r) return fail("Cette conversation a expiré.", 404);
+  if (!r) return fail("This conversation has expired.", 404);
   const after = Math.max(0, Number(new URL(req.url).searchParams.get("after") ?? 0) || 0);
   return ok({ messages: since(r, after), last: r.seq, expiresAt: r.expiresAt });
 }

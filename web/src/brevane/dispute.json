@@ -1,8 +1,17 @@
 {
   "id": "M033418",
   "date": "2026-12-01T09:29:00",
-  "subject": "Facture LY-F2026-03811 — erreur",
-  "body": "Encore une facture de déplacement alors qu'on a un contrat. Merci de corriger.",
+  "subject": "Invoice LY-F2026-03811 — incorrect charge",
+  "body": "Again. Another travel charge when we have a contract. Please correct it.",
+  "priorReply": {
+    "id": "M018671",
+    "thread": "M018670",
+    "date": "2025-06-05T18:31:00",
+    "mailbox": "Accounting",
+    "matchedRef": "LY-F2025-01279",
+    "subject": "RE: Invoice LY-F2025-01279 — incorrect charge",
+    "body": "Hello,\nWe’re looking into this with the Lyon branch and will get back to you.\nAccounting"
+  },
   "invoices": [
     {
       "id": "LY-F2026-03811",

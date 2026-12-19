@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Build web/src/brevane/investigate.json from data/brevane.db.
 
-Includes 95 planned return visits + 30 additional cases (contested invoices,
-dual-SIRET Paris+Lyon mismatches, other flagged planned jobs, and clean controls)
-so a judge can pick any of 125 cases.
+Includes:
+- All 421 'Facture LY-F... erreur' customer dispute emails (entry points Mxxxxxx)
+- All 95 planned return visits (PLAN-2026-xxxx)
+- Dual-SIRET Paris+Lyon mismatches, clean control invoices/planned jobs, and other flagged planned jobs
 
-Zero raw emails or phone numbers are included in the output slice.
+Zero raw emails or phone numbers are stored in the output JSON.
 Run: python3 web/scripts/build-investigate.py
 """
 import hashlib
@@ -24,6 +25,8 @@ OUT = os.path.join(WEB, "src", "brevane", "investigate.json")
 
 PHONE_RE = re.compile(r"(\+33|0)[1-9](?:[ .-]?\d{2}){4}")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+INV_IN_SUBJ_RE = re.compile(r"(LY-F\d{4}-\d+|FA\d{4}-\d+)")
+REF_RE = re.compile(r"\b([A-Z]{2,12}-(?:[A-Z]{2,10}-)?\d{2,8})\b")
 
 
 def clean(val):
@@ -81,7 +84,15 @@ for sp in siret_pairs:
     linked_clients[sp["idf_client"]].add(sp["lyon_client"])
     linked_clients[sp["lyon_client"]].add(sp["idf_client"])
 
-# 2. Select 125 cases: 95 planned returns + 30 diverse cases
+# Lookup invoice owners so all 421 dispute emails link cleanly to clientRef
+inv_client_ly = {r["numero"]: r for r in q("SELECT [N° pièce] AS numero, [Code client] AS client_ref, Date_iso, [Total HT] AS ht FROM factures_lyon_ebp")}
+inv_client_idf = {r["numero"]: r for r in q("SELECT numero, client_ref, date_facture, montant_ht FROM factures_idf_sage")}
+client_name_map = {}
+for r in q("SELECT id_client, raison_sociale FROM clients_idf_sellsy"):
+    client_name_map[r["id_client"]] = r["raison_sociale"]
+for r in q("SELECT Code, Nom FROM clients_lyon_ebp"):
+    client_name_map[r["Code"]] = r["Nom"]
+
 all_plans = q("SELECT * FROM interventions_planifiees ORDER BY date_prevue, creneau_prevu, planif_id")
 plan_by_id = {p["planif_id"]: p for p in all_plans}
 
@@ -91,6 +102,7 @@ client_refs = set()
 target_invoice_ids = set()
 target_visit_ids = set()
 target_tech_slots = set()
+dispute_email_ids = set()
 
 
 def add_client(ref):
@@ -101,7 +113,7 @@ def add_client(ref):
         client_refs.add(other)
 
 
-# 2a. 95 planned returns
+# 2a. All 95 planned return visits
 for p in all_plans:
     if p["type"] == "revisite":
         cid = p["planif_id"]
@@ -114,41 +126,87 @@ for p in all_plans:
             "id": cid,
             "category": "planned_return",
             "clientRef": p["client_ref"],
-            "clientName": p["client_nom"] or p["client_ref"],
+            "clientName": p["client_nom"] or client_name_map.get(p["client_ref"], p["client_ref"]),
             "agency": p["agence"],
             "date": p["date_prevue"],
             "title": f"Return visit {p['piece_attendue'] or ''} ({p['statut'].replace('_', ' ')})".strip(),
             "priority": p["priorite"],
         })
 
-# 2b. 8 contested Lyon invoices (real dispute emails in Nov/Dec 2026)
-contested_inv_ids = [
-    "LY-F2026-03811", "LY-F2026-03801", "LY-F2026-04030", "LY-F2026-04055",
-    "LY-F2026-03908", "LY-F2026-04076", "LY-F2026-03831", "LY-F2026-04018",
-]
-for inv_id in contested_inv_ids:
-    rows = q("SELECT * FROM factures_lyon_ebp WHERE [N° pièce] = ?", inv_id)
-    if not rows:
+# 2b. All 421 'Facture LY-F... erreur' customer dispute emails
+dispute_rows = q("""
+    SELECT id, thread, boite, date, objet, corps
+    FROM courriels
+    WHERE objet LIKE 'Facture LY-F%erreur'
+    ORDER BY date DESC, id DESC
+""")
+for r in dispute_rows:
+    m = INV_IN_SUBJ_RE.search(r["objet"] or "")
+    inv_id = m.group(1) if m else None
+    inv_row = inv_client_ly.get(inv_id) if inv_id else None
+    if not inv_row:
         continue
-    r = rows[0]
-    cli = q("SELECT Nom FROM clients_lyon_ebp WHERE Code = ?", r["Code client"])
-    cname = cli[0]["Nom"] if cli else r["Code client"]
-    seen_case_ids.add(inv_id)
+    cref = inv_row["client_ref"]
+    cname = client_name_map.get(cref, cref)
+    eid = r["id"]
+    dispute_email_ids.add(eid)
     target_invoice_ids.add(inv_id)
-    add_client(r["Code client"])
-    if r["Réf. bon"]:
-        target_visit_ids.add(r["Réf. bon"])
-    cases.append({
-        "id": inv_id,
-        "category": "contested_invoice",
-        "clientRef": r["Code client"],
-        "clientName": cname,
-        "agency": "Vénissieux",
-        "date": (r["Date_iso"] or "")[:10],
-        "title": f"Disputed Lyon invoice {inv_id} ({round(float(r['Total HT']), 2)} € HT)",
-    })
+    add_client(cref)
+    if eid not in seen_case_ids:
+        seen_case_ids.add(eid)
+        cases.append({
+            "id": eid,
+            "category": "email_dispute",
+            "clientRef": cref,
+            "clientName": cname,
+            "agency": "Vénissieux",
+            "date": (r["date"] or "")[:10],
+            "title": clean(r["objet"]) or f"Disputed invoice {inv_id}",
+            "invoiceId": inv_id,
+        })
 
-# 2c. 8 dual-SIRET accounts (Paris + Lyon records for same SIRET)
+# Also ensure direct invoice lookup IDs used in eval & clean controls exist in cases
+direct_invoices = [
+    "LY-F2026-03811", "LY-F2026-04055", "LY-F2026-04030", "LY-F2026-03554",
+    "LY-F2026-03546", "LY-F2026-03908", "LY-F2026-03756", "FA2026-012585",
+]
+for inv_id in direct_invoices:
+    if inv_id in seen_case_ids:
+        continue
+    if inv_id in inv_client_ly:
+        r = inv_client_ly[inv_id]
+        cref = r["client_ref"]
+        seen_case_ids.add(inv_id)
+        target_invoice_ids.add(inv_id)
+        add_client(cref)
+        cases.append({
+            "id": inv_id,
+            "category": "clean_control" if inv_id == "LY-F2026-03756" else "contested_invoice",
+            "clientRef": cref,
+            "clientName": client_name_map.get(cref, cref),
+            "agency": "Vénissieux",
+            "date": (r["Date_iso"] or "")[:10],
+            "title": f"Lyon invoice {inv_id} ({round(float(r['ht']), 2)} € HT)",
+            "invoiceId": inv_id,
+        })
+    elif inv_id in inv_client_idf:
+        r = inv_client_idf[inv_id]
+        cref = r["client_ref"]
+        seen_case_ids.add(inv_id)
+        target_invoice_ids.add(inv_id)
+        add_client(cref)
+        cases.append({
+            "id": inv_id,
+            "category": "clean_control" if inv_id == "FA2026-012585" else "contested_invoice",
+            "clientRef": cref,
+            "clientName": client_name_map.get(cref, cref),
+            "agency": "Gennevilliers",
+            "date": (r["date_facture"] or "")[:10],
+            "title": f"Paris invoice {inv_id} ({round(float(r['montant_ht']), 2)} € HT)",
+            "invoiceId": inv_id,
+        })
+
+# 2c. Dual-SIRET accounts
 dual_picks = [
     ("PLAN-2026-0184", "411LY2306", "Vénissieux", "2026-12-05", "P1"),
     ("CLI-30067", "CLI-30067", "Gennevilliers", "2026-12-01", None),
@@ -182,12 +240,16 @@ for cid, cref, agency, dstr, prio in dual_picks:
         item["priority"] = prio
     cases.append(item)
 
-# 2d. 8 other flagged planned jobs (double-booked or expired contract)
-other_plan_ids = [
-    "PLAN-2026-0147", "PLAN-2026-0148", "PLAN-2026-0149", "PLAN-2026-0151",
-    "PLAN-2026-0154", "PLAN-2026-0159", "PLAN-2026-0125", "PLAN-2026-0130",
-]
-for pid in other_plan_ids:
+# 2d. Other flagged + clean control planned jobs
+for pid, cat in [
+    ("PLAN-2026-0147", "other_planned"), ("PLAN-2026-0148", "other_planned"),
+    ("PLAN-2026-0149", "other_planned"), ("PLAN-2026-0151", "other_planned"),
+    ("PLAN-2026-0154", "other_planned"), ("PLAN-2026-0159", "other_planned"),
+    ("PLAN-2026-0125", "other_planned"), ("PLAN-2026-0130", "other_planned"),
+    ("PLAN-2026-0145", "clean_control"), ("PLAN-2026-0150", "clean_control"),
+    ("PLAN-2026-0152", "clean_control"), ("PLAN-2026-0157", "clean_control"),
+    ("PLAN-2026-0180", "clean_control"), ("PLAN-2026-0190", "clean_control"),
+]:
     p = plan_by_id.get(pid)
     if not p or pid in seen_case_ids:
         continue
@@ -196,7 +258,7 @@ for pid in other_plan_ids:
     target_tech_slots.add((p["technicien"], p["date_prevue"], p["creneau_prevu"]))
     cases.append({
         "id": pid,
-        "category": "other_planned",
+        "category": cat,
         "clientRef": p["client_ref"],
         "clientName": p["client_nom"] or p["client_ref"],
         "agency": p["agence"],
@@ -205,34 +267,10 @@ for pid in other_plan_ids:
         "priority": p["priorite"],
     })
 
-# 2e. 6 clean control planned jobs (verified clean in brevane.db)
-clean_plan_ids = [
-    "PLAN-2026-0145", "PLAN-2026-0150", "PLAN-2026-0152",
-    "PLAN-2026-0157", "PLAN-2026-0180", "PLAN-2026-0190",
-]
-for pid in clean_plan_ids:
-    p = plan_by_id.get(pid)
-    if not p or pid in seen_case_ids:
-        continue
-    seen_case_ids.add(pid)
-    add_client(p["client_ref"])
-    target_tech_slots.add((p["technicien"], p["date_prevue"], p["creneau_prevu"]))
-    cases.append({
-        "id": pid,
-        "category": "clean_control",
-        "clientRef": p["client_ref"],
-        "clientName": p["client_nom"] or p["client_ref"],
-        "agency": p["agence"],
-        "date": p["date_prevue"],
-        "title": f"Scheduled {p['type']} ({p['creneau_prevu']})",
-        "priority": p["priorite"],
-    })
-
-# 3. Extract matching slice records
+# 3. Extract matching slice records (history since 2025-01-01 for all sliced clients)
 clients_list = sorted(client_refs)
 placeholders = ",".join("?" * len(clients_list))
 
-# Plans: all plans for sliced clients OR matching a sliced tech slot
 plans_out = []
 for p in all_plans:
     if (
@@ -257,70 +295,60 @@ for p in all_plans:
             "notes_dispatch": clean(p["notes_dispatch"]),
         })
 
-# Parts used lookup
 parts_used = defaultdict(list)
-part_refs = {p["piece_attendue"] for p in plans_out if p["piece_attendue"]}
 
-# Paris visits (since 2026-09-01 or target_visit_ids)
 visits_raw = q(
     f"""SELECT intervention_id, date_demande, canal, client_ref, equipement_id, type, priorite,
                symptome_client, technicien, debut_intervention, trajet_min, duree_sur_site_min,
                statut, resultat, code_panne, compte_rendu, rapport, contrat_id, intervention_origine
         FROM interventions_idf
-        WHERE (client_ref IN ({placeholders}) AND debut_intervention >= '2026-09-01')
+        WHERE (client_ref IN ({placeholders}) AND debut_intervention >= '2025-01-01')
            OR intervention_id IN ({",".join("?" * len(target_visit_ids)) or "''"})""",
     *(clients_list + sorted(target_visit_ids)),
 )
 
-# Lyon job sheets (since 2026-09-01 or target_visit_ids)
 ly_raw = q(
     f"""SELECT [N° bon] AS bon, [Date demande_iso] AS req, Canal, [Code client] AS client_ref,
                Client, Matériel, Type, Prio, [Panne signalée] AS symptom, Tech,
                [Date interv_iso] AS interv_date, Durée, Etat, Résultat, Observations, [Saisi le_iso] AS saisi_le
         FROM interventions_lyon
-        WHERE ([Code client] IN ({placeholders}) AND [Date interv_iso] >= '2026-09-01')
+        WHERE ([Code client] IN ({placeholders}) AND [Date interv_iso] >= '2025-01-01')
            OR [N° bon] IN ({",".join("?" * len(target_visit_ids)) or "''"})""",
     *(clients_list + sorted(target_visit_ids)),
 )
 
 all_v_ids = [r["intervention_id"] for r in visits_raw] + [r["bon"] for r in ly_raw]
 if all_v_ids:
-    v_ph = ",".join("?" * len(all_v_ids))
-    for pr in q(f"SELECT intervention_id, ref_piece, quantite, origine FROM pieces_utilisees WHERE intervention_id IN ({v_ph})", *all_v_ids):
-        parts_used[pr["intervention_id"]].append({
-            "ref": pr["ref_piece"],
-            "qty": int(pr["quantite"] or 1),
-            "origine": pr["origine"],
-        })
-        if pr["ref_piece"]:
-            part_refs.add(pr["ref_piece"])
+    for i in range(0, len(all_v_ids), 500):
+        chunk = all_v_ids[i:i + 500]
+        v_ph = ",".join("?" * len(chunk))
+        for pr in q(f"SELECT intervention_id, ref_piece, quantite, origine FROM pieces_utilisees WHERE intervention_id IN ({v_ph})", *chunk):
+            parts_used[pr["intervention_id"]].append({
+                "ref": pr["ref_piece"],
+                "qty": int(pr["quantite"] or 1),
+                "origine": pr["origine"],
+            })
 
-REF_RE = re.compile(r"\b([A-Z]{2,12}-(?:[A-Z]{2,10}-)?\d{2,8})\b")
+visits_out = [{
+    "id": r["intervention_id"],
+    "clientRef": r["client_ref"],
+    "equipmentId": r["equipement_id"],
+    "type": r["type"],
+    "priority": r["priorite"],
+    "requestedAt": r["date_demande"],
+    "startedAt": r["debut_intervention"],
+    "tech": r["technicien"],
+    "travelMin": r["trajet_min"],
+    "siteMin": r["duree_sur_site_min"],
+    "status": r["statut"],
+    "result": r["resultat"],
+    "report": clean(r["compte_rendu"]) or "",
+    "reportSource": r["rapport"],
+    "contractId": r["contrat_id"],
+    "originId": r["intervention_origine"],
+    "partsUsed": parts_used.get(r["intervention_id"], []),
+} for r in visits_raw]
 
-visits_out = []
-for r in visits_raw:
-    cr = clean(r["compte_rendu"]) or ""
-    for m in REF_RE.findall(cr):
-        part_refs.add(m)
-    visits_out.append({
-        "id": r["intervention_id"],
-        "clientRef": r["client_ref"],
-        "equipmentId": r["equipement_id"],
-        "type": r["type"],
-        "priority": r["priorite"],
-        "requestedAt": r["date_demande"],
-        "startedAt": r["debut_intervention"],
-        "tech": r["technicien"],
-        "travelMin": r["trajet_min"],
-        "siteMin": r["duree_sur_site_min"],
-        "status": r["statut"],
-        "result": r["resultat"],
-        "report": cr,
-        "reportSource": r["rapport"],
-        "contractId": r["contrat_id"],
-        "originId": r["intervention_origine"],
-        "partsUsed": parts_used.get(r["intervention_id"], []),
-    })
 
 def parse_ly_min(d):
     if not d:
@@ -332,47 +360,41 @@ def parse_ly_min(d):
         return int(d)
     return None
 
-job_sheets_out = []
-for r in ly_raw:
-    obs = clean(r["Observations"]) or ""
-    for m in REF_RE.findall(obs):
-        part_refs.add(m)
-    job_sheets_out.append({
-        "id": r["bon"],
-        "clientRef": r["client_ref"],
-        "material": clean(r["Matériel"]),
-        "type": r["Type"],
-        "priority": r["Prio"],
-        "requestedAt": r["req"],
-        "visitDate": (r["interv_date"] or "")[:10],
-        "typedAt": (r["saisi_le"] or "")[:10],
-        "techInitials": r["Tech"],
-        "durationRaw": r["Durée"],
-        "siteMin": parse_ly_min(r["Durée"]),
-        "status": r["Etat"],
-        "result": r["Résultat"],
-        "observations": obs,
-        "partsUsed": parts_used.get(r["bon"], []),
-    })
 
-# Invoices (IDF + Lyon since 2026-09-01 or target_invoice_ids / linked visits)
+job_sheets_out = [{
+    "id": r["bon"],
+    "clientRef": r["client_ref"],
+    "material": clean(r["Matériel"]),
+    "type": r["Type"],
+    "priority": r["Prio"],
+    "requestedAt": r["req"],
+    "visitDate": (r["interv_date"] or "")[:10],
+    "typedAt": (r["saisi_le"] or "")[:10],
+    "techInitials": r["Tech"],
+    "durationRaw": r["Durée"],
+    "siteMin": parse_ly_min(r["Durée"]),
+    "status": r["Etat"],
+    "result": r["Résultat"],
+    "observations": clean(r["Observations"]) or "",
+    "partsUsed": parts_used.get(r["bon"], []),
+} for r in ly_raw]
+
 idf_inv = q(
     f"""SELECT numero, date_facture, client_ref, nature, intervention_id, contrat_id,
                montant_ht, montant_ttc, date_echeance, date_reglement, nb_relances
         FROM factures_idf_sage
-        WHERE (client_ref IN ({placeholders}) AND date_facture >= '2026-09-01')
-           OR intervention_id IN ({",".join("?" * len(all_v_ids)) or "''"})""",
-    *(clients_list + all_v_ids),
+        WHERE (client_ref IN ({placeholders}) AND date_facture >= '2025-01-01')
+           OR numero IN ({",".join("?" * len(target_invoice_ids)) or "''"})""",
+    *(clients_list + sorted(target_invoice_ids)),
 )
 ly_inv = q(
     f"""SELECT [N° pièce] AS numero, Date_iso AS date_facture, [Code client] AS client_ref,
                Nature AS nature, [Réf. bon] AS bon, [Total HT] AS ht, [Total TTC] AS ttc,
                [Echéance_iso] AS echeance, [Réglée le_iso] AS reglee, Relances
         FROM factures_lyon_ebp
-        WHERE ([Code client] IN ({placeholders}) AND Date_iso >= '2026-09-01')
-           OR [N° pièce] IN ({",".join("?" * len(target_invoice_ids)) or "''"})
-           OR [Réf. bon] IN ({",".join("?" * len(all_v_ids)) or "''"})""",
-    *(clients_list + sorted(target_invoice_ids) + all_v_ids),
+        WHERE ([Code client] IN ({placeholders}) AND Date_iso >= '2025-01-01')
+           OR [N° pièce] IN ({",".join("?" * len(target_invoice_ids)) or "''"})""",
+    *(clients_list + sorted(target_invoice_ids)),
 )
 
 invoices_out = []
@@ -409,7 +431,6 @@ for r in ly_inv:
         "reminders": int(r["Relances"]) if str(r["Relances"] or "").isdigit() else None,
     })
 
-# Contracts + Equipment
 contracts_out = q(f"SELECT * FROM contrats_maintenance WHERE client_ref IN ({placeholders})", *clients_list)
 equipment_raw = q(
     f"""SELECT equipement_id, client_ref, agence, type, marque, modele, date_mise_en_service,
@@ -422,16 +443,15 @@ equipment_out = [{
     "date_mise_en_service": iso_day(r["date_mise_en_service"]),
 } for r in equipment_raw]
 
-# Calls since 2026-11-01 (masked: no phone numbers)
 calls_raw = q(
-    f"""SELECT rowid, date_heure, file, client_ref, attente_s, decroche, duree_s, agent, motif, note
+    f"""SELECT date_heure, file, client_ref, attente_s, decroche, duree_s, agent, motif, note
         FROM appels_aircall
         WHERE client_ref IN ({placeholders}) AND date_heure >= '2026-11-01'
         ORDER BY date_heure DESC""",
     *clients_list,
 )
 calls_out = [{
-    "id": f"CALL-{r['rowid']}",
+    "id": r["date_heure"],  # Matches appels_aircall.date_heure in brevane.db
     "at": r["date_heure"],
     "queue": r["file"],
     "clientRef": r["client_ref"],
@@ -443,23 +463,39 @@ calls_out = [{
     "note": clean(r["note"]),
 } for r in calls_raw]
 
-# Emails (since 2026-10-01 matching sliced invoice IDs, client refs, or exact client names, masked!)
-email_terms = sorted(target_invoice_ids | set(clients_list))
+# Emails: all 421 dispute emails + recent client-matched emails since 2026-10-01
+emails_out = []
+seen_emails = set()
+for r in dispute_rows:
+    if r["id"] not in dispute_email_ids:
+        continue
+    m = INV_IN_SUBJ_RE.search(r["objet"] or "")
+    inv_id = m.group(1) if m else ""
+    seen_emails.add(r["id"])
+    emails_out.append({
+        "id": r["id"],
+        "thread": r["thread"],
+        "mailbox": r["boite"].split("@")[0] if r["boite"] else None,
+        "date": r["date"],
+        "subject": clean(r["objet"]),
+        "body": clean(r["corps"])[:600],
+        "matchedRef": inv_id,
+    })
+
 name_patterns = [
     (c["clientRef"], re.compile(r"(?<!\w)" + re.escape(c["clientName"]) + r"(?!\s+(?:Bis|II|Nord|Sud|Gare|Centre)\b)(?!\w)"))
     for c in cases
-    if len(c["clientName"]) >= 8
+    if c["category"] != "email_dispute" and len(c["clientName"]) >= 8
 ]
-emails_out = []
-seen_emails = set()
+email_terms = sorted(target_invoice_ids | set(clients_list))
 for r in q("SELECT id, thread, boite, date, objet, corps FROM courriels WHERE date >= '2026-10-01'"):
+    if r["id"] in seen_emails:
+        continue
     hay = f"{r['objet'] or ''} {r['corps'] or ''}"
     matched_ref = next((t for t in email_terms if t in hay), None)
     if not matched_ref:
         matched_ref = next((ref for ref, pat in name_patterns if pat.search(hay)), None)
     if not matched_ref:
-        continue
-    if r["id"] in seen_emails:
         continue
     seen_emails.add(r["id"])
     emails_out.append({
@@ -472,7 +508,6 @@ for r in q("SELECT id, thread, boite, date, objet, corps FROM courriels WHERE da
         "matchedRef": matched_ref,
     })
 
-# Stock + vans for referenced parts & sliced plans
 catalogue_all = q("SELECT * FROM catalogue_pieces")
 prices_out = [{
     "ref": r["ref"],
@@ -510,13 +545,34 @@ staff_out = [{
 } for r in q("SELECT matricule, prenom, nom, initiales, poste, site, niveau_technique FROM salaries")]
 
 clients_meta = {}
-for r in q(f"SELECT id_client, raison_sociale, ville, statut FROM clients_idf_sellsy WHERE id_client IN ({placeholders})", *clients_list):
-    clients_meta[r["id_client"]] = {"name": r["raison_sociale"], "city": r["ville"], "active": r["statut"] == "actif", "status": r["statut"], "source": "clients_idf_sellsy"}
-for r in q(f"SELECT Code, Nom, Ville, Actif FROM clients_lyon_ebp WHERE Code IN ({placeholders})", *clients_list):
-    clients_meta[r["Code"]] = {"name": r["Nom"], "city": r["Ville"], "active": r["Actif"] == "Oui", "status": r["Actif"], "source": "clients_lyon_ebp"}
+for r in q(f"SELECT id_client, raison_sociale, adresse, code_postal, ville, contact_principal, statut FROM clients_idf_sellsy WHERE id_client IN ({placeholders})", *clients_list):
+    clients_meta[r["id_client"]] = {
+        "name": r["raison_sociale"],
+        "address": ", ".join(x for x in [r["adresse"], " ".join(x for x in [r["code_postal"], r["ville"]] if x)] if x),
+        "city": r["ville"],
+        "contact": r["contact_principal"] or "Direction",
+        "active": r["statut"] == "actif",
+        "status": r["statut"],
+        "source": "clients_idf_sellsy",
+    }
+for r in q(f"SELECT Code, Nom, [Adresse 1] AS adr, CP, Ville, Actif FROM clients_lyon_ebp WHERE Code IN ({placeholders})", *clients_list):
+    clients_meta[r["Code"]] = {
+        "name": r["Nom"],
+        "address": ", ".join(x for x in [r["adr"], " ".join(x for x in [r["CP"], r["Ville"]] if x)] if x),
+        "city": r["Ville"],
+        "contact": "Direction",
+        "active": r["Actif"] == "Oui",
+        "status": r["Actif"],
+        "source": "clients_lyon_ebp",
+    }
 
 payload = {
-    "meta": {"cutoff": "2026-12-01", "caseCount": len(cases), "returnsCount": sum(1 for c in cases if c["category"] == "planned_return")},
+    "meta": {
+        "cutoff": "2026-12-01",
+        "caseCount": len(cases),
+        "returnsCount": sum(1 for c in cases if c["category"] == "planned_return"),
+        "disputesCount": sum(1 for c in cases if c["category"] == "email_dispute"),
+    },
     "cases": cases,
     "plans": plans_out,
     "visits": visits_out,
@@ -547,12 +603,9 @@ print(json.dumps({
     "out": OUT,
     "bytes": len(blob),
     "cases": len(cases),
-    "plans": len(plans_out),
-    "visits": len(visits_out),
+    "disputes": payload["meta"]["disputesCount"],
+    "returns": payload["meta"]["returnsCount"],
     "jobSheets": len(job_sheets_out),
     "invoices": len(invoices_out),
-    "contracts": len(contracts_out),
-    "equipment": len(equipment_out),
-    "calls": len(calls_out),
     "emails": len(emails_out),
 }, indent=2))

@@ -50,10 +50,10 @@ export function post(r: Room, from: "customer" | "agent", text: string, proposal
   const now = Date.now();
   if (from === "customer") {
     r.stamps = r.stamps.filter((t) => now - t < 60_000);
-    if (r.stamps.length >= 8) return { ok: false, error: "Trop de messages, patientez une minute.", status: 429 };
+    if (r.stamps.length >= 8) return { ok: false, error: "Too many messages. Try again in a minute.", status: 429 };
     r.stamps.push(now);
   }
-  if (r.messages.length >= MAX_MESSAGES) return { ok: false, error: "Cette conversation est pleine.", status: 429 };
+  if (r.messages.length >= MAX_MESSAGES) return { ok: false, error: "This conversation is full.", status: 429 };
   const m: ChannelMessage = { seq: ++r.seq, from, text, at: now, untrusted: from === "customer", ...(proposalId ? { proposalId } : {}), ...(from === "agent" && invoice ? { invoice } : {}) };
   r.messages.push(m);
   for (const s of r.subs) { try { s(m); } catch { /* subscriber gone */ } }

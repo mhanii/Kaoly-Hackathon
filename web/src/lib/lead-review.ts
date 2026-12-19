@@ -1,18 +1,16 @@
 import mail from "../brevane/dispute.json" with { type: "json" };
 import type {
-  AgentToolRow,
   InvestigateResultEvent,
   InvestigateStepEvent,
   Proposal,
 } from "./types.ts";
 import { proposalId, signProposal } from "./sign.ts";
 
-// The normal tool slice starts in September. This is a separate deterministic
-// reconciliation against the source export, not an extra model turn.
+// Keep the checklist concise. Never edit or supplement a model result.
 const focus = mail.invoices[0];
 const note = mail.sheets.find((s) => s.observation);
 const ct = mail.coverage;
-export const questionId = `${focus.id}:coverage:${note?.id}`;
+export const questionId = `${mail.id}:misuse:${note?.id}`;
 const options = {
   en: ["Apply Premium cover", "Refer this invoice to finance"],
   fr: [
@@ -26,17 +24,18 @@ export function coverageChoice(answer: string) {
 export function reviewHistory(
   result: InvestigateResultEvent,
   steps: InvestigateStepEvent[],
-  lang: "en" | "fr",
-  emit: (e: InvestigateStepEvent) => void,
+  _lang: "en" | "fr",
   choice = -1,
 ) {
   const ids = new Set(steps.flatMap((s) => s.rows.map((r) => r.rowId)));
   const correction = result.proposals.find(
-    (p) => p.kind === "block_invoice" && p.amountHt === 0,
+    (p) => p.kind === "block_invoice" && p.amountHt !== undefined,
   );
   const reply = result.proposals.find((p) => p.kind === "customer_message");
   if (
-    result.caseId !== focus.id ||
+    result.mode !== "checklist" ||
+    result.verdict !== "overcharged_multi" ||
+    result.caseId !== mail.id ||
     !ids.has(focus.id) ||
     !ids.has(ct.id) ||
     !correction ||
@@ -46,13 +45,12 @@ export function reviewHistory(
     ct.status !== "actif" ||
     ct.covered !== ct.machines ||
     mail.sheets.some((s) => s.date < ct.start || s.status !== "TERMINEE") ||
-    mail.invoices.every((i) => ids.has(i.id)) ||
-    result.stepsCount + 2 > result.budget.maxSteps
+    !mail.invoices.every((i) => ids.has(i.id) && ids.has(i.sheet))
   )
     return result;
 
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
-  const money = new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {
+  const t = (_fr: string, en: string) => en;
+  const money = new Intl.NumberFormat("en-GB", {
     style: "currency",
     currency: "EUR",
   }).format;
@@ -60,61 +58,9 @@ export function reviewHistory(
     mail.invoices
       .filter((i) => !!i.paid === paid)
       .reduce((n, i) => n + Math.round(i.gross * 100), 0) / 100;
-  const started = Date.now();
-  const invoices: AgentToolRow[] = mail.invoices.map((i) => ({
-    rowId: i.id,
-    branch: "Vénissieux",
-    file: "factures_lyon_ebp",
-    date: i.date,
-    label: `${money(i.gross)} · ${i.paid ? t("Réglée", "Paid") : t("Impayée", "Unpaid")}`,
-    quote: `${i.sheet} · ${money(i.net)} HT · ${money(i.gross)} TTC`,
-    fields: i,
-  }));
-  const why = t(
-    "Contrôle comptable · « Encore » : remonter les factures du même compte depuis mai 2025.",
-    "Accounting check · “Again”: look up service charges on the same account since May 2025.",
-  );
-  emit({
-    n: result.stepsCount + 1,
-    tool: "get_invoices",
-    system: "finance",
-    branch: "Vénissieux",
-    why,
-    rows: invoices,
-    found: t(
-      `${invoices.length} factures de service.`,
-      `${invoices.length} service invoices.`,
-    ),
-    ms: Date.now() - started,
-  });
-  const sheets: AgentToolRow[] = mail.sheets.map((s) => ({
-    rowId: s.id,
-    branch: "Vénissieux",
-    file: "interventions_lyon",
-    date: s.date,
-    label: s.observation ?? `${s.kind} · ${s.status}`,
-    fields: s,
-  }));
-  emit({
-    n: result.stepsCount + 2,
-    tool: "get_job_sheets",
-    system: "lyon_sheets",
-    branch: "Vénissieux",
-    why: t(
-      "Contrôle comptable · Rapprocher chaque facture de son bon d’intervention.",
-      "Accounting check · Match each service charge to its job sheet.",
-    ),
-    rows: sheets,
-    found: `${note.id} · ${note.observation}`,
-    ms: Date.now() - started,
-  });
-  const evidence = [...invoices, ...sheets].map((r) => ({
-    file: r.file,
-    rowId: r.rowId,
-    date: r.date,
-    quote: r.quote ?? r.label,
-  }));
-
+  const evidence =
+    result.claims.find((c) => c.id === "c-multi-overcharge")?.evidence ??
+    correction.evidence;
   const headline = t(
     `Le contrat Premium couvre les ${ct.machines} machines, mais quatre interventions ont été facturées.`,
     `Premium covers all ${ct.machines} machines, yet four visits were billed.`,
@@ -133,8 +79,8 @@ export function reviewHistory(
       `${note.id} · Le contrat ne précise aucune exclusion pour ce motif. Sans votre avis, aucun remboursement.`,
       `${note.id} · The terms list no such exclusion. No refund without a human review.`,
     ),
-    options: options[lang],
-    ...(choice >= 0 ? { answered: options[lang][choice] } : {}),
+    options: options.en,
+    ...(choice >= 0 ? { answered: options.en[choice] } : {}),
   };
   const signed = (base: Proposal, edits: Partial<Proposal>, key: string) => {
     const draft = {
@@ -154,12 +100,12 @@ export function reviewHistory(
             correction,
             {
               title: t(
-                "Préparer la facture rectificative",
-                "Prepare the corrected invoice",
+                "Préparer un avoir sur les deux impayés",
+                "Prepare a credit for both unpaid invoices",
               ),
               why: t(
-                `${focus.id} · Déplacement, main-d’œuvre et pièces couverts par ${ct.id}.`,
-                `${focus.id} · ${ct.id} covers travel, labour and parts.`,
+                `Déplacement, main-d’œuvre et pièces couverts par ${ct.id}.`,
+                `${ct.id} covers travel, labour and parts.`,
               ),
             },
             "correction",
@@ -171,7 +117,7 @@ export function reviewHistory(
                 "Suspendre les relances et vérifier les remboursements",
                 "Pause reminders and review the paid invoices",
               ),
-              why: story + " " + options[lang][choice] + ` · ${note.id}.`,
+              why: story + " " + options.en[choice] + ` · ${note.id}.`,
               lines: undefined,
               amountHt: undefined,
               evidence,
@@ -191,10 +137,10 @@ export function reviewHistory(
               title: t("Répondre au client", "Reply to the customer"),
               why: t(
                 "Réponse en français. Les champs seront remplis après validation.",
-                "French reply. Details are filled in after approval.",
+                "Details are filled in after approval.",
               ),
               message:
-                "Bonjour {{customer.name}},\n\nVous aviez raison : votre contrat {{contract.plan}} couvre le déplacement. Nous préparons la correction de la facture {{invoice.number}} et vérifions les autres interventions déjà facturées. Veuillez nous excuser pour cette erreur.\n\nService comptabilité · {{company.name}}",
+                "Hello {{customer.name}},\n\nYou were right. Your {{contract.plan}} contract covers travel. We’re correcting invoice {{invoice.number}} and reviewing the other visits you were billed for. We’re sorry for the mistake.\n\nAccounting · {{company.name}}",
             },
             "reply",
           ),
@@ -202,21 +148,29 @@ export function reviewHistory(
   return {
     ...result,
     contradiction: true,
+    // This checklist path requires all four invoices, job sheets and the full-fleet contract above.
+    invoiceVerdicts:
+      result.invoiceVerdicts ??
+      mail.invoices.map((i) => ({
+        invoiceId: i.id,
+        verdict:
+          i.sheet === note.id && choice !== 0
+            ? ("ask_human" as const)
+            : ("proven_wrong" as const),
+        reason:
+          i.sheet === note.id
+            ? choice === 0
+              ? "The reviewer confirmed that Premium applies to this visit."
+              : "The sheet mentions a usage problem. The contract lists no such exclusion. Review the charge before a refund."
+            : "Premium covers the visit, including travel, labour and parts.",
+        rowIds: [i.id, i.sheet, ct.id],
+      })),
     headline,
     story,
     proposals,
     question,
-    stepsCount: result.stepsCount + 2,
-    modeLabel:
-      result.modeLabel + t(" · rapprochement comptable", " · accounting check"),
-    claims: [
-      {
-        id: "ledger",
-        text: story,
-        rowIds: evidence.map((e) => e.rowId),
-        evidence,
-      },
-      ...result.claims,
-    ],
+    status: choice < 0 ? ("ask_human" as const) : ("complete" as const),
+    verdictStatus: choice < 0 ? ("ask_human" as const) : ("proven" as const),
+    draftTemplates: [],
   };
 }

@@ -51,9 +51,9 @@ function summary(e: AuditEntry, t: T) {
     "R-REMIND": t("Relance de paiement", "Payment reminder"),
   };
   if (e.ruleId === "R-RETOUR-FAIT")
-    return /Annuler/.test(e.summary)
+    return /Cancel/i.test(e.summary)
       ? t("Annulation du retour", "Cancel return visit")
-      : /Prévenir/.test(e.summary)
+      : /Customer message|Notify|Reply/i.test(e.summary)
         ? t("Confirmation client", "Customer confirmation")
         : t("Blocage de facture", "Invoice hold");
   return labels[e.ruleId ?? ""] ?? e.summary;
@@ -201,7 +201,7 @@ export default function AuditLog({
                       ? t("Cerveau de l’entreprise", "Company brain")
                       : (clients[e.threadId] ?? e.threadId)}
                   </strong>
-                  <small>{summary(e, t)}</small>
+                  <small>{summary(e, t)}{e.ruleId && ` · ${e.ruleId}`}</small>
                 </span>
                 <span>{owner(e.actor)}</span>
                 <span>

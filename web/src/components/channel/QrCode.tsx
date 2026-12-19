@@ -11,7 +11,7 @@ export function QrCode({ value, size = 220 }: { value: string; size?: number }) 
     return { n: n + 8, d };
   }, [value]);
   return (
-    <svg role="img" aria-label="QR code vers la page du client" viewBox={`0 0 ${svg.n} ${svg.n}`} width={size} height={size} shapeRendering="crispEdges" style={{ background: "#fff", borderRadius: 12 }}>
+    <svg role="img" aria-label="QR code for the customer chat" viewBox={`0 0 ${svg.n} ${svg.n}`} width={size} height={size} shapeRendering="crispEdges" style={{ background: "#fff", borderRadius: 12 }}>
       <path d={svg.d} fill="#111" />
     </svg>
   );

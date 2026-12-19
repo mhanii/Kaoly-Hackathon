@@ -14,7 +14,7 @@ export function useHostRoom(onCustomerMessage?: (m: Msg) => void, enabled = true
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setRoom(j);
-    } catch (e) { setError(e instanceof Error ? e.message : "Création impossible."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start the conversation."); }
   }, []);
   useEffect(() => {
     if (!enabled) return;
@@ -26,7 +26,7 @@ export function useHostRoom(onCustomerMessage?: (m: Msg) => void, enabled = true
     if (!room) return { ok: false, error: "Pas de conversation." };
     const r = await fetch(`/api/channel/rooms/${room.room}/reply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hostKey: room.hostKey, delivery }) });
     const j = await r.json();
-    return r.ok ? { ok: true as const } : { ok: false as const, error: (j.error as string) ?? "Envoi impossible." };
+    return r.ok ? { ok: true as const } : { ok: false as const, error: (j.error as string) ?? "Message not sent." };
   }, [room]);
   return { room, error, create, messages: room ? live.messages : [], status: room ? live.status : "connecting", reply };
 }

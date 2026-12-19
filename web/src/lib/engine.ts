@@ -8,9 +8,12 @@ import { readNoteText, type ReadInput } from "./reader";
 import { proposalId, sha, signProposal, verifyProposal, canonical } from "./sign";
 
 type Plan = { jobs: PlanJob[]; summary: { total: number; flagged: number; byKind: Record<string, number> } };
-const PLAN = planData as unknown as Plan;
-const THREADS = threadsData as unknown as Record<string, { events: ThreadEvent[]; ctx: ThreadCtx }>;
-export const CATALOGUE = catalogueData as unknown as CataloguePart[];
+import { eventEnglish, jobEnglish, part, term } from "./source-english";
+const sourcePlan = planData as unknown as Plan;
+const PLAN = {...sourcePlan,jobs:sourcePlan.jobs.map(jobEnglish)};
+const sourceThreads = threadsData as unknown as Record<string, { events: ThreadEvent[]; ctx: ThreadCtx }>;
+const THREADS = Object.fromEntries(Object.entries(sourceThreads).map(([id, {events,ctx}])=>[id,{events:events.map(eventEnglish),ctx:{...ctx,contract:ctx.contract && {...ctx.contract,status:term(ctx.contract.status)},equipment:ctx.equipment && {...ctx.equipment,type:term(ctx.equipment.type)}}}]));
+export const CATALOGUE = (catalogueData as unknown as CataloguePart[]).map(p=>({...p,label:part(p.label)}));
 const JOBS = new Map(PLAN.jobs.map((j) => [j.id, j]));
 
 /** Problems first (blocking, then warnings), then by day and slot. */
@@ -55,12 +58,12 @@ export async function readNote(input: { threadId: string } & ReadInput, settings
   const t0 = Date.now();
   const job = JOBS.get(input.threadId);
   const ctx = THREADS[input.threadId]?.ctx;
-  if (!job || !ctx) throw new EngineError("Cette intervention n'existe pas.", 404);
-  if (!input.text?.trim() && !input.audio) throw new EngineError("La note est vide : parlez, tapez ou choisissez un exemple.");
+  if (!job || !ctx) throw new EngineError("Job not found.", 404);
+  if (!input.text?.trim() && !input.audio) throw new EngineError("Record a note, type one or choose an example.");
   const r = await readNoteText(input, job, CATALOGUE);
   const facts = checkFacts(r.facts, CATALOGUE);
   const noteHash = sha(`${input.threadId}|${normaliseNote(r.transcript)}`, 12);
-  const ev: Evidence = { file: "note du technicien", rowId: `note-${noteHash}`, date: new Date().toISOString().slice(0, 10), quote: r.transcript.slice(0, 240) };
+  const ev: Evidence = { file: "Technician note", rowId: `note-${noteHash}`, date: new Date().toISOString().slice(0, 10), quote: r.transcript.slice(0, 240) };
   const proposals = proposalsFromFacts(job, ctx, facts, CATALOGUE, ev).map((d) => {
     if (d.kind==="draft_invoice" || d.kind==="block_invoice" && d.amountHt!==undefined) {
       const lyon=job.agency==="Vénissieux";
@@ -80,36 +83,39 @@ const g = globalThis as unknown as { __lefilDecided?: Map<string, number> };
 const recent = (g.__lefilDecided ??= new Map());
 const REPLAY_WINDOW_MS = 10_000;
 
-export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[] }, settings=defaults): AuditEntry {
-  const { proposal: p, decision, actor, seen } = input;
+export function decide(input: { proposal: Proposal; decision: "approve" | "reject"; actor: string; seen: string[]; skipGlobalReplay?: boolean }, settings=defaults): AuditEntry {
+  const { proposal: p, decision, actor, seen, skipGlobalReplay } = input;
   const at = new Date().toISOString();
-  const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
+  const base = { at, threadId: String(p?.threadId ?? "unknown"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
-  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId))) {
-    return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
+  const isFreeText = p?.threadId === "FREE-TEXT" || String(p?.threadId ?? "").startsWith("PHONE-");
+  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId) && !CASE_IDS.has(p.threadId) && !isFreeText)) {
+    return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Unknown or modified proposal. Nothing changed." };
   }
   const qExpected = queueIds.has(p.threadId) ? queueDraft(p.threadId, settings) : null;
   if (queueIds.has(p.threadId) && p.id === proposalId(p.threadId, p.kind, { rule: p.rule.id })) {
     if (!qExpected || p.signature !== finish(p.threadId, qExpected, { rule: qExpected.rule.id }).signature)
-      return { id: id("stale"), ...base, action: "invalid_blocked", summary: "La règle a changé. Actualisez le dossier." };
+      return { id: id("stale"), ...base, action: "invalid_blocked", summary: "The rule changed. Refresh this case." };
   } else if (p.kind === "draft_invoice" || (p.kind === "block_invoice" && p.amountHt !== undefined)) {
     const agency = JOBS.get(p.threadId)?.agency ?? CASE_BY_ID.get(p.threadId)?.agency;
     if (agency) {
       const lyon = agency === "Vénissieux";
       if (invoiceOwner(settings, p.amountHt ?? 0, lyon && p.kind === "block_invoice", lyon ? "Lyon" : "Paris").name !== p.owner.name)
-        return { id: id("stale"), ...base, action: "invalid_blocked", summary: "Le responsable a changé. Relisez la note." };
+        return { id: id("stale"), ...base, action: "invalid_blocked", summary: "The reviewer changed. Read the note again." };
     }
   }
-  const now = Date.now();
-  for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
-  if (seen.includes(p.id) || recent.has(p.id)) {
-    return { id: id("dup"), ...base, action: "duplicate_blocked", summary: `Déjà décidé : « ${p.title} ». La deuxième décision est refusée.` };
+  if (!skipGlobalReplay) {
+    const now = Date.now();
+    for (const [k, t] of recent) if (now - t > REPLAY_WINDOW_MS) recent.delete(k);
   }
-  recent.set(p.id, now);
+  if (seen.includes(p.id) || (!skipGlobalReplay && recent.has(p.id))) {
+    return { id: id("dup"), ...base, action: "duplicate_blocked", summary: `Already reviewed: ${p.title}. Duplicate decision blocked.` };
+  }
+  if (!skipGlobalReplay) recent.set(p.id, Date.now());
   const approved = decision === "approve";
   return {
     id: id(decision), ...base, action: approved ? "approved" : "rejected",
-    summary: `${approved ? "Approuvé" : "Refusé"} : ${p.title}${p.message && approved ? " (message prêt, rien n'est envoyé)" : ""}`,
+    summary: `${approved ? "Approved" : "Rejected"} : ${p.title}${p.message && approved ? " (draft prepared)" : ""}`,
     inputHash: sha(canonical(p), 12),
   };
 }

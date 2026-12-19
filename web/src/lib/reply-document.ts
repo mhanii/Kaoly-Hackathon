@@ -1,10 +1,54 @@
 import { CASE_BY_ID, DATA } from "./agent/data";
 import { fill, type FillSegment } from "./privacy/fill";
 import { replyTemplate } from "@/components/product/template";
-import { signProposal } from "./sign";
-import type { Proposal } from "./types";
+import { signProposal, verifyProposal } from "./sign";
+import type {
+  DraftTemplateBundle,
+  InvestigateResultEvent,
+  Proposal,
+} from "./types";
 
-export type ApprovedDocument = { segments: FillSegment[]; release: Proposal; delivery?: string };
+export type ApprovedDocument = {
+  segments: FillSegment[];
+  release: Proposal;
+  delivery?: string;
+};
+
+// Gate verifies a fully resolved draft, but the review UI gets only the
+// template. Keep the verified values on the server until a human approves it.
+const shared = globalThis as typeof globalThis & {
+  __replyValues?: Map<
+    string,
+    { until: number; values: DraftTemplateBundle["values"] }
+  >;
+};
+const values = (shared.__replyValues ??= new Map());
+export function stageReplies(result: InvestigateResultEvent) {
+  const now = Date.now();
+  for (const [key, item] of values) if (item.until <= now) values.delete(key);
+  const proposals = result.proposals.map((p) => {
+    const draft = result.draftTemplates.find((d) => d.proposalId === p.id);
+    if (!draft || p.kind !== "customer_message" || !verifyProposal(p)) return p;
+    const checked = fill(draft.template, draft.values);
+    if (!checked.ok || checked.text !== p.message)
+      throw Error("Unverified template");
+    const copy = { ...draft.values };
+    if (copy["contact.name"] === "Direction") delete copy["contact.name"];
+    // No named recipient in this export. For a rule-written greeting, omit
+    // the salutation variable. Never silently change a model-written draft.
+    const template =
+      result.mode === "checklist" && !copy["contact.name"]
+        ? draft.template.replace(/^Hello \{\{contact.name\}\},/, "Hello,")
+        : draft.template;
+    const { signature, ...original } = p;
+    if (!signature) throw Error("Missing signature");
+    const staged = signProposal({ ...original, message: template });
+    if (values.size >= 500) values.delete(values.keys().next().value!);
+    values.set(staged.signature, { until: now + 7200000, values: copy });
+    return staged;
+  });
+  return { ...result, proposals, draftTemplates: [] };
+}
 
 /** The privacy library escapes HTML. React and room messages use text nodes,
  * so restore exactly one escape layer, without interpreting HTML. */
@@ -25,6 +69,12 @@ function plainText(text: string) {
 }
 
 export function resolveReply(p: Proposal) {
+  const staged = values.get(p.signature);
+  if (staged)
+    return fill(
+      p.message ?? "",
+      staged.until > Date.now() ? staged.values : {},
+    );
   const source = CASE_BY_ID.get(p.threadId);
   const ids = new Set([p.threadId, ...p.evidence.map((e) => e.rowId)]);
   const bill =
@@ -41,7 +91,7 @@ export function resolveReply(p: Proposal) {
     "invoice.amount":
       bill?.totalTtc == null
         ? undefined
-        : new Intl.NumberFormat("fr-FR", {
+        : new Intl.NumberFormat("en-GB", {
             style: "currency",
             currency: "EUR",
           }).format(bill.totalTtc),

@@ -117,6 +117,124 @@
 .b-rules button:focus-visible strong {
   color: var(--accent);
 }
+.b-autonomy {
+  padding: 0 clamp(14px, 3vw, 28px);
+  margin-top: 18px;
+  font-size: 14px;
+}
+.b-autonomy summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+}
+.b-autonomy > details > summary {
+  min-height: 68px;
+}
+.b-autonomy > details > summary strong {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.b-autonomy summary span {
+  color: var(--secondary);
+}
+.b-controls {
+  display: grid;
+  grid-template-columns: minmax(155px, 32%) minmax(0, 1fr);
+  gap: 32px;
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+}
+.b-controls label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+  margin-bottom: 12px;
+}
+.b-controls input,
+.b-controls select {
+  font-size: 16px;
+  font-weight: 450;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.b-controls select {
+  background: white;
+}
+.b-grants button {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 12px;
+}
+.b-grants button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.b-autonomy p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.b-autonomy p[role="alert"],
+.b-autonomy .b-stop {
+  color: var(--blocked);
+}
+.b-autonomy .b-stop {
+  padding-block: 16px;
+}
+.b-safe {
+  display: flex;
+  gap: 8px;
+}
+.b-safe svg {
+  flex: none;
+  margin-top: 2px;
+}
+.b-outcome,
+.b-hold {
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 12px;
+  margin-block: 16px;
+}
+.b-outcome > strong {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.b-outcome details > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 144px;
+  overflow: auto;
+  font-size: 13px;
+}
+.b-outcome details a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 660px) {
+  .b-controls {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .b-grants {
+    display: flex;
+    overflow-x: auto;
+  }
+  .b-grants button {
+    min-width: 135px;
+  }
+  .b-autonomy > details > summary strong {
+    font-size: 16px;
+  }
+  .b-autonomy summary span {
+    font-size: 12px;
+  }
+}
 .b-composer {
   max-width: 970px;
   margin: auto;

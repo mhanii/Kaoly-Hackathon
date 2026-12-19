@@ -59,15 +59,36 @@ svg.lucide {
   flex: none;
 }
 .fil-head {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  --ink: #fbfaf6;
+  --secondary: #c5c3bb;
+  --accent: #ff914f;
+  background: #090908;
+  border-bottom: 1px solid #353430;
+}
+.fil-head .b-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  max-height: none;
+  margin: 0 -8px;
+  inset: auto;
+  transform: none;
+  z-index: 0;
+  pointer-events: none;
+}
+.fil-head .b-core canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  mask-image: radial-gradient(ellipse, #000 53%, transparent 70%);
 }
 .fil-head > div,
 .fil-head nav,
 .fil-head a,
 .fil-btn,
-.fil-badge,
-.fil-language {
+.fil-badge {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -109,25 +130,6 @@ svg.lucide {
 }
 .fil-head nav a[aria-current] svg {
   color: var(--accent);
-}
-.fil-language {
-  min-height: 44px;
-  font-size: 13px;
-  gap: 5px;
-  letter-spacing: -0.02em;
-}
-.fil-language svg {
-  margin-right: 4px;
-}
-.fil-language span {
-  opacity: 0.65;
-}
-.fil-language span[data-active="true"],
-.fil-language:hover span {
-  opacity: 1;
-}
-.fil-language span[data-active="true"] {
-  font-weight: 650;
 }
 .fil-btn,
 .fil-badge {
@@ -207,6 +209,11 @@ svg.lucide {
   .fil-head nav a {
     font-size: 13px;
     gap: 5px;
+  }
+  .fil-head .b-core {
+    width: 36px;
+    height: 36px;
+    margin: 0 -5px;
   }
 }
 @media (max-width: 375px) {

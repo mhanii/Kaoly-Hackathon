@@ -139,7 +139,7 @@ export type SlicePrice = {
 
 export type SliceStock = {
   Gennevilliers: number;
-  "Vénissieux": number;
+  Vénissieux: number;
   threshold: number;
 };
 
@@ -164,14 +164,21 @@ export type SliceSiretLink = {
 
 export type SliceClientMeta = {
   name: string;
+  address?: string;
   city: string | null;
+  contact?: string;
   active: boolean;
   status: string;
   source: "clients_idf_sellsy" | "clients_lyon_ebp";
 };
 
 export type InvestigateDataset = {
-  meta: { cutoff: string; caseCount: number; returnsCount: number };
+  meta: {
+    cutoff: string;
+    caseCount: number;
+    returnsCount: number;
+    disputesCount: number;
+  };
   cases: InvestigateCaseSummary[];
   plans: SlicePlan[];
   visits: SliceVisit[];
@@ -189,10 +196,65 @@ export type InvestigateDataset = {
   clients: Record<string, SliceClientMeta>;
 };
 
-export const DATA = rawData as unknown as InvestigateDataset;
+import mail from "../../brevane/dispute.json" with { type: "json" };
+import {
+  dispatch,
+  email,
+  material,
+  part,
+  report,
+  term,
+  title,
+} from "../source-english.ts";
+const source = rawData as unknown as InvestigateDataset;
+const messages = source.emails.map((e) => ({
+  ...e,
+  subject: e.subject && title(e.subject),
+  mailbox: e.mailbox && term(e.mailbox),
+  body: email(e.body),
+}));
+// The export slice originally contained only the initial complaint on this thread.
+if (!messages.some((e) => e.id === mail.priorReply.id))
+  messages.push(mail.priorReply);
+export const DATA: InvestigateDataset = {
+  ...source,
+  cases: source.cases.map((c) => ({ ...c, title: title(c.title) })),
+  emails: messages,
+  plans: source.plans.map((p) => ({
+    ...p,
+    notes_dispatch: p.notes_dispatch && dispatch(p.notes_dispatch),
+  })),
+  visits: source.visits.map((v) => ({ ...v, report: report(v.report) })),
+  jobSheets: source.jobSheets.map((j) => ({
+    ...j,
+    material: j.material && material(j.material),
+    observations: report(j.observations),
+  })),
+  prices: source.prices.map((p) => ({ ...p, label: part(p.label) })),
+  staff: source.staff.map((s) => ({ ...s, role: term(s.role) })),
+  calls: source.calls.map((c) => ({
+    ...c,
+    reason: c.reason && term(c.reason),
+    queue: c.queue && term(c.queue),
+    note: c.note && term(c.note),
+  })),
+  equipment: source.equipment.map((e) => ({
+    ...e,
+    type: term(e.type),
+    localisation: e.localisation && term(e.localisation),
+  })),
+  clients: Object.fromEntries(
+    Object.entries(source.clients).map(([id, c]) => [
+      id,
+      { ...c, status: term(c.status) },
+    ]),
+  ),
+};
 export const CASE_IDS = new Set(DATA.cases.map((c) => c.id));
 export const PLAN_BY_ID = new Map(DATA.plans.map((p) => [p.planif_id, p]));
 export const CASE_BY_ID = new Map(DATA.cases.map((c) => [c.id, c]));
+export const EMAIL_BY_ID = new Map(DATA.emails.map((e) => [e.id, e]));
+export const INVOICE_BY_ID = new Map(DATA.invoices.map((i) => [i.id, i]));
 export const PRICE_BY_REF = new Map(DATA.prices.map((p) => [p.ref, p]));
 export const STAFF_BY_ID = new Map(DATA.staff.map((s) => [s.id, s]));
 
