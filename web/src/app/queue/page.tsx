@@ -18,6 +18,15 @@ async function Content() {
       amount,
       owner: proposal.owner.name,
       pid: proposal.id,
+      // Keep signed proposals and full case histories on the server.
+      source: proposal.evidence[0]?.file,
+      ...(g.id === "dispatch" && {
+        reference: proposal.evidence[0]?.rowId,
+        fitted: proposal.evidence[1]?.date,
+        billed: proposal.evidence[2]?.date,
+      }),
+      ...(g.id === "billing" && { contractAmount: proposal.amountHt }),
+      ...(g.id === "renewals" && { started: proposal.evidence[0]?.date }),
     })),
   }));
   return <Queue groups={groups} settings={brain.settings} />;
