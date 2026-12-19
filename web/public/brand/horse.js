@@ -263,6 +263,22 @@
       ctx.fillRect(x0 + Math.round(x * unit), y0 + Math.round(y * unit), size, size);
     }
   }
+  function skid(ctx, ms, x0, y0, side) {
+    const unit = side / N;
+    for (let i = 0; i < 24; i++) {
+      // Front hooves dig in first, back hooves catch the weight later.
+      const front = i % 2 === 0;
+      const t = clamp((ms - (front ? 70 : 235) - (i % 4) * 16) / 475);
+      if (!t || t === 1) continue;
+      const reach = 5 + ((i * 7) % 12);
+      const distance = reach * (2 * t - t * t);
+      const x = front ? 37 + distance : 18 - distance;
+      const y = 47 - (4 + (i % 9)) * 4 * t * (1 - t) + 3 * t;
+      const size = Math.round(unit * (i % 3 ? 1.25 : 2) * (1 - t));
+      ctx.fillStyle = colors[2 + (i % 4)];
+      ctx.fillRect(x0 + Math.round(x * unit), y0 + Math.round(y * unit), size, size);
+    }
+  }
   function draw(canvas, state = "idle", ms = 0) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -295,6 +311,7 @@
     const rim = Math.round((side / size) * 0.3);
     if (state === "thinking" && side >= 56) ground(ctx, ms, x0, y0, side);
     if (state === "approved" && side >= 56) burst(ctx, ms, x0, y0, side);
+    if (state === "blocked" && side >= 56) skid(ctx, ms, x0, y0, side);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
       const col = i % size, row = Math.floor(i / size);

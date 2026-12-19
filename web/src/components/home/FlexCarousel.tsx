@@ -753,7 +753,6 @@ const FlexCarousel = ({
       introState.running = introState.kind !== 'none';
       introState.done = !introState.running;
       introState.t = 0;
-      if (introState.done)
       if (introState.kind === 'spin') {
         const distance = m.loop * 1.6 + width;
         pos = goal + distance;

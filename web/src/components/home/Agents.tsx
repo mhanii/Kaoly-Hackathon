@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useInView } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
@@ -107,13 +108,13 @@ export function Agents() {
             tilt={55}
           />
         ) : (
-          <div
+          <Image
             className="agent-static"
-            role="img"
-            aria-label={current.title}
-            style={{
-              backgroundImage: near ? "url(" + current.src + ")" : undefined,
-            }}
+            alt={current.title}
+            src={current.src}
+            width={dispatch.width}
+            height={dispatch.height}
+            unoptimized
           />
         )}
       </div>
