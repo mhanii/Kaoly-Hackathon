@@ -157,3 +157,44 @@ test("a note with no part named produces no order and no invoice", () => {
   const props = proposalsFromFacts(lyon, threads[lyon.id].ctx, facts, catalogue, ev);
   assert.equal(props.filter((p) => p.kind === "order_part" || p.kind === "draft_invoice" || p.kind === "block_invoice").length, 0);
 });
+
+const recommendations = [
+  "Compresseur changé, ça refroidit. Par contre l armoire à côté est très vieille, il faut prévoir un remplacement.",
+  "L’armoire est ancienne, prévoir un remplacement.",
+  "La vitrine est en fin de vie.",
+  "Elle est fatiguee.",
+  "Machine à changer bientôt.",
+  "Faudrait la remplacer.",
+  "Proposer un devis pour la vitrine.",
+  "L'armoire est vieille.",
+  "Cette hotte est fatiguée.",
+  "L appareil est vetuste.",
+  "Il faudrait changer cette armoire.",
+  "Réparé mais le frigo est trop vieux.",
+  "Machine a changer bientot.",
+  "Il faut le remplacer.",
+  "Je conseille de remplacer le meuble.",
+];
+const noAdvice = [
+  "Pas besoin de la remplacer.",
+  "Je l ai remplacée.",
+  "Je l’ai remplacée, OK.",
+  "La machine n'est pas vieille.",
+  "Inutile de changer cette armoire.",
+  "La cliente refuse le devis.",
+  "Faudrait la remplacer ?",
+  "Compresseur à remplacer.",
+  "J'ai changé la sonde.",
+  "À surveiller, on verra.",
+];
+for (const text of [...recommendations, ...noAdvice]) {
+  test(text, () => {
+    const j = job("PLAN-2026-0008");
+    const facts = readRules(text,j,catalogue);
+    const props = proposalsFromFacts(j,threads[j.id].ctx,facts,catalogue,ev);
+    assert.equal(!!facts.replacementAdvised,recommendations.includes(text));
+    assert.equal(props.some(p=>p.kind==="draft_quote"), recommendations.includes(text));
+    assert(!props.some(p=>p.kind==="draft_invoice"));
+    if (text === recommendations[0]) assert(props.some(p=>p.kind==="block_invoice" && p.title.includes("FA2026-013806")));
+  });
+}

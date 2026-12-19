@@ -22,3 +22,14 @@ test("signature survives JSON round trip and catches tampering", () => {
   assert.equal(verifyProposal({ ...p, signature: "00" }), false);
   assert.equal(verifyProposal({ ...p, signature: "not hex" }), false);
 });
+
+test("production refuses signing and verification without a secret", () => {
+  const p = signProposal(base);
+  assert.equal(verifyProposal({ ...p, signature: p.signature + "zz" }), false);
+  const old = process.env;
+  try {
+    process.env = { ...old, NODE_ENV: "production", SIGNING_SECRET: "" };
+    assert.throws(() => signProposal(base));
+    assert.equal(verifyProposal(p), false);
+  } finally { process.env = old; }
+});
