@@ -1,6 +1,6 @@
 # Bottlenecks found at Brévane
 
-**Version 3, 19 Dec 2026, 10:50.** Cross-checked by four independent analyses: money, customers, operations and root cause.
+**Version 3, 19 Dec 2026, 10:45.** Cross-checked by four independent analyses: money, customers, operations and root cause.
 Ideas for what to build: [`solution_ideas.md`](solution_ideas.md).
 
 Source: the Brévane data room, 1 Dec 2024 to 30 Nov 2026. "Last year" means December 2025 to November 2026.
