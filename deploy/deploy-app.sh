@@ -48,6 +48,7 @@ docker run -d \
   --network "$PROXY_NETWORK" \
   --env-file "$HOME/kaoly/.env" \
   -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+  -v "$HOME/kaoly/pitch:/app/public/pitch:ro" \
   -e PRIVACY_KNOWN=/run/private/known.json \
   --label "traefik.enable=true" \
   --label "traefik.docker.network=${PROXY_NETWORK}" \
@@ -96,6 +97,17 @@ if [[ ! -s "$KNOWN_LOCAL" ]]; then
 fi
 [[ -s "$KNOWN_LOCAL" ]] || { echo "web/.private/known.json missing: names would go unmasked. Run web/scripts/build-privacy.py (needs data/brevane.db)." >&2; exit 1; }
 ssh -o BatchMode=yes "$SERVER" 'umask 077; mkdir -p "$HOME/kaoly"; chmod 700 "$HOME/kaoly"; cat > "$HOME/kaoly/known.json.new" && chmod 644 "$HOME/kaoly/known.json.new" && mv "$HOME/kaoly/known.json.new" "$HOME/kaoly/known.json"' < "$KNOWN_LOCAL"
+
+# 1c. Pitch media (clips and an email of real people, shown with their agreement): git-ignored, sent privately,
+#     mounted read-only. Only these names are ever sent; without them the page simply leaves them out.
+PITCH_LOCAL="$REPO_ROOT/web/public/pitch"
+ssh -o BatchMode=yes "$SERVER" 'mkdir -p "$HOME/kaoly/pitch" && chmod 755 "$HOME/kaoly/pitch"'
+PITCH_FILES=()
+for f in call-1.mp4 call-2.mp4 email.png captions.json; do [[ -s "$PITCH_LOCAL/$f" ]] && PITCH_FILES+=("$f"); done
+if (( ${#PITCH_FILES[@]} )); then
+  tar -C "$PITCH_LOCAL" --mode=644 -cf - "${PITCH_FILES[@]}" | ssh -o BatchMode=yes "$SERVER" 'tar -C "$HOME/kaoly/pitch" -xf -'
+  echo "Pitch media sent: ${PITCH_FILES[*]}"
+fi
 
 # 2. Ensure ~/kaoly/.env (mode 600, SIGNING_SECRET never printed), build, healthcheck staging, then swap
 ssh -o BatchMode=yes "$SERVER" bash -s -- "$REMOTE_TMP" "$IMAGE_TAG" "$APP_HOST" "$PROXY_NETWORK" "$CONTAINER_NAME" "$STAGING_NAME" <<'REMOTE_DEPLOY'
@@ -155,6 +167,7 @@ docker run -d \
   --network "$PROXY_NETWORK" \
   --env-file "$ENV_FILE" \
   -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+  -v "$HOME/kaoly/pitch:/app/public/pitch:ro" \
   -e PRIVACY_KNOWN=/run/private/known.json \
   --label "traefik.enable=false" \
   "$IMAGE_TAG" >/dev/null
@@ -202,6 +215,7 @@ start_live() {
     --network "$PROXY_NETWORK" \
     --env-file "$ENV_FILE" \
     -v "$HOME/kaoly/known.json:/run/private/known.json:ro" \
+    -v "$HOME/kaoly/pitch:/app/public/pitch:ro" \
     -e PRIVACY_KNOWN=/run/private/known.json \
     --label "traefik.enable=true" \
     --label "traefik.docker.network=${PROXY_NETWORK}" \
