@@ -99,17 +99,18 @@ function BillingCase({
       </div>
       <div className="ticket-body">
         <div className="ticket-sources">
-          <div className="ticket-source">
+          <Link className="ticket-source" href={`${href}?investigate=0`}>
             <PixelIcon name="source" size={19} />
             <div>
               <span>
                 {t("Facture EBP", "EBP invoice")} · <code>{invoice.rowId}</code>
+                <ArrowUpRight size={15} />
               </span>
               <strong>
                 {eur(due + (item.amount ?? 0))} {t("HT", "excl. VAT")}
               </strong>
             </div>
-          </div>
+          </Link>
           <div className="ticket-source">
             <PixelIcon name="rule" size={19} />
             <div>
@@ -321,9 +322,9 @@ export function NoProof() {
             "Live case temporarily unavailable.",
           )}
         </p>
-        <Link href="/planning" className="fil-btn primary">
-          {t("Voir le planning", "View schedule")} <ArrowRight size={16} />
-        </Link>
+        <a href="/walkthrough.html" className="fil-btn primary">
+          {t("Visite guidée", "Walkthrough")} <ArrowRight size={16} />
+        </a>
       </div>
     </div>
   );
