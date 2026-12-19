@@ -1,23 +1,27 @@
-# Pitch & Offer — LOCKED (Pablo, 2026-12-19 11:50 CET)
+# Pitch & Offer — `churro.ai` (Pablo, 2026-12-19 12:00 CET)
 
-## 1. What we are (one sentence)
-**CRM for Humans + Controlled AI Agents** — *"Controlled AI agents on top of your CRM, fixing the bottlenecks your own data proves — for companies with separate teams or branches."*
+## 1. Brand & Apple-Style Analogy (`churro.ai`)
+- **Why `churro.ai`?** Think of a steel churro press: **messy raw dough goes in → pushed through a rigid steel die → comes out clean, structured, identical every single time.**
+- Disconnected CRM exports go in → **rigid deterministic code rules shape every AI agent output** → clean, human-approved revenue comes out. Zero free-roaming AI mess.
 
-## 2. Opening the Pitch: What we are NOT
-- **We are NOT** an operations consultancy.
-- **We are NOT** a new CRM design or ERP replacement.
-- **We are NOT** a free-roaming AI chatbot.
-- **We ARE one hyper-specific thing:** controlled AI agents sitting on top of the CRM you already use, connecting separate branches/teams so money stops dying between them.
+## 2. BuilderBase "Describe your project in very brief" (ready to paste)
+> `churro.ai` puts controlled AI agents on top of disconnected multi-branch CRMs. Every action runs through a strict 5-step pipeline — raw source row (PII-masked), deterministic typed rules, narrow read/draft agents, HMAC-verified 1-click human approval, and an immutable audit log — fixing proven revenue leaks (unquoted notes, duplicate dispatches, contract overcharges, silent churn, unreminded invoices) live on Brévane's Paris + Lyon data.
 
-## 3. The Offer & Takeaway Filter (100% backed by the live demo)
-1. **€1 Discovery Call + Live Data Check (Lead Magnet):** *"Yes, you're biting on our €1 lead magnet — book the discovery call, we run our check on your exports."*
-2. **Strict Fit Filter (Takeaway):** *"We only let you in if you fit our exact profile (multi-branch / separate teams with proven CRM leaks). If you're not the fit, we don't take you — because our priority is delivering for and upselling the clients we ALREADY closed today."*
-3. **€7,000 Setup + 100% Refund Guarantee (under Brévane's €10k court cap, 0 hiring, 0 firing):** *"If you qualify, it's €7k. If we don't fix the agreed bottlenecks in 30 days (verified in your own logs), you get 100% of your €7k back. No-brainer."*
-- **Why the demo backs the guarantee:** every bottleneck shown in the live demo has:
-  - Exact row provenance across the 2 branches (Paris + Lyon).
-  - Deterministic code rules blocking errors before money/customers are touched (`328/612` Lyon contract overcharges blocked, `Pizzeria Fratelli` duplicate dispatch blocked, `0/340` text-note quotes drafted, `€668k` unreminded invoices + `44%` expiring contracts queued).
-  - 1-click human approval + immutable audit log.
+## 3. Concrete 5-Step Technical Pipeline (Zero Buzzwords — `Spec v2`)
+1. **Ingest & PII Mask:** Reads multi-branch exports (Paris + Lyon); masks phones/emails before any LLM call; treats free text strictly as data, never instructions.
+2. **Scoped Micro-Agents (Read & Draft Only):** 6 narrow workflows (`Dispatch Guard`, `Quote Drafter`, `Billing Guard`, `Renewal Agent`, `Reminder Agent`, `Brain Keeper`) extract structured JSON schemas (`Gemini Flash` with deterministic regex fallback). **Hard boundary:** no agent can send, cancel, bill, or edit rules alone.
+3. **Deterministic Policy Engine:** Code rules verify contract coverage, 2026 rate cards, 60-day warranties, stock, and duplicate visits (`Pizzeria Fratelli` fitted 26 Nov, invoiced 30 Nov `€718.11`, duplicate 1 Dec blocked; `328/612` Lyon overcharges blocked; `0/340` free-text `"quote?"` notes turned into drafts).
+4. **Versioned Company Brain (`/brain`):** Managers propose rule changes in plain English -> model fills a typed schema (text never becomes code) -> engine runs before/after diff across all live cases (*"7 cases shift to CFO"*) before human sign-off + 1-click undo.
+5. **HMAC Human Gate & Audit Log (`/journal`):** Every money/customer action requires 1-click human approval with server `HMAC` signature + idempotency check (double-submits blocked and logged).
 
-## 4. Demo & Visual Craft
-- **Literally use Paper Shaders Mesh Gradient** (`https://shaders.paper.design/mesh-gradient` · `@paper-design/shaders-react` `<MeshGradient />`) paired with clean `#FAFAFA` / `#FFFFFF` / `#0A0A0A` surfaces (`ui/DESIGN.md`, zero purple AI slop).
-- **Radical simplicity:** minimum words, combined single-flow view, understood in 2 seconds.
+## 4. 60-Second Floor Pitch + Demo for Judges (English)
+- **0:00 — What we are NOT + The Analogy (12s):**
+  *"We're `churro.ai`. We're NOT an operations consultancy, NOT a new CRM, and NOT a chatbot. Like a steel churro press, messy CRM data from separate branches goes in, rigid code rules shape what AI agents can draft, and clean approved revenue comes out."*
+- **0:12 — Live Concrete Proof on Brévane (25s):**
+  *"Look at our live queue on Brévane's Paris and Lyon exports (`kaoly.mhanii.com`):
+  1) `Dispatch Guard` catches Pizzeria Fratelli — compressor fitted Nov 26, invoiced yesterday for €718, and Paris still scheduled a van tomorrow.
+  2) `Quote Drafter` catches the 340 free-text `'quote?'` notes where literally zero became quotes.
+  3) `Billing Guard` deterministically blocks Lyon overcharging a contract client (328 of 612 invoices).
+  And in `/brain`, if a manager changes a rule in plain English, we simulate the exact diff across real cases before applying it — zero free-form prompt execution, HMAC-signed human approval."*
+- **0:37 — The No-Brainer Offer (23s):**
+  *"How we sell it: €1 discovery call + live export check. Yes, it's bait — and if a company isn't our exact multi-branch fit, we don't let them in so we can focus on the clients we closed today. If they qualify: €7k setup (under Brévane's €10k court cap, zero hiring/firing), and if we don't fix the agreed bottlenecks in 30 days verified in their own logs, 100% refund."*
