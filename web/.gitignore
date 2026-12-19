@@ -44,3 +44,5 @@ next-env.d.ts
 
 # Recordings and messages of real people never enter git
 /public/pitch/
+# recordings of real people never enter git
+/public/pitch/*
