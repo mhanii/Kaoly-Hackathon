@@ -73,9 +73,30 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
   #open{top:93%;font-size:15px;padding:.55em 1.25em}
   #offer{width:94px}
 }
+
+/* Transport: one scroll position for wheel, touch, keys and the timed cut. */
+#act{color:var(--accent);font-size:clamp(13px,1.15vw,22px);letter-spacing:-.025em;white-space:nowrap}
+#chapter{position:absolute;top:50%;left:0;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#chapter i{height:clamp(18px,4vh,48px);width:4px;background:#514b43}
+#chapter .now{background:var(--accent);box-shadow:0 0 16px #f75c16}
+#caption{position:absolute;bottom:0;left:0;right:0;text-align:center;font:480 clamp(14px,min(1.6vw,2.5vh),28px)/1.2 Geist,sans-serif;color:#ddd6ce;letter-spacing:-.02em;text-wrap:balance}
+figure{padding-bottom:clamp(38px,6vh,82px)}
+#stage{inset:0 0 auto 0;height:calc(100% - clamp(38px,6vh,82px))}
+#open{top:80%}
+#replay svg,#play svg{width:20px;height:20px}
+#play .pause,#play[aria-pressed=true] .start{display:none}
+#play[aria-pressed=true] .pause{display:block}
+#hint{font-size:14px}
+#glow{background:radial-gradient(ellipse closest-side,#fc792128,#ff450010 54%,transparent 94%)}
+main::after{content:'';z-index:-1;position:absolute;inset:0;background:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(#0005,transparent 65%,#0007)}
+main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de420598 44%,transparent);mask-image:none;pointer-events:none;z-index:-1}
+@media(max-width:960px){#hint{display:none}#act{font-size:12px}}
+@media(max-width:760px){header{flex-wrap:wrap}#act{order:3;width:100%;text-align:center}small{max-width:45%}#caption{font-size:14px;min-height:34px}#chapter i{width:3px}#offer{position:absolute;top:10%;right:0}nav button{min-width:0}footer{position:relative}#count{margin-top:2px}.controls{gap:6px}.controls button{height:44px;width:44px}#open{top:78%}}
+@media(max-height:520px){#act{display:none}#caption{font-size:12px;min-height:22px}#open{top:76%;min-height:34px}.controls{gap:3px}}
 </style>
 <main>
   <div id="glow"></div>
+  <div id="chapter" aria-hidden="true"><i></i><i></i><i></i></div>
   <header>
     <svg xmlns="http://www.w3.org/2000/svg" width="1209.75" height="220" viewBox="0 0 4839 880" role="img" aria-label="churro.ai">
 <title>churro.ai</title>
@@ -89,11 +110,14 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
 </g>
 <path transform="translate(1015 95)" fill="#fbfaf6" d="M267 732Q186 732 126 698Q66 663 33 600Q0 537 0 453Q0 368 33 306Q66 243 126 208Q186 173 267 173Q336 173 390 198Q445 222 479 268Q513 313 521 378L380 385Q372 334 342 308Q312 282 267 282Q207 282 174 327Q142 372 142 453Q142 534 174 579Q207 624 267 624Q312 624 343 597Q373 570 380 514L521 520Q513 585 480 633Q446 680 392 706Q337 732 267 732ZM574 720V10H711V308L694 308Q702 262 725 232Q749 203 784 188Q820 173 862 173Q921 173 961 199Q1002 225 1022 271Q1043 317 1043 376V720H906V409Q906 346 885 315Q865 283 819 283Q769 283 740 316Q711 349 711 413V720ZM1291 732Q1210 732 1163 678Q1115 625 1115 530V185H1252V496Q1252 561 1273 592Q1294 622 1338 622Q1388 622 1415 589Q1443 555 1443 491V185H1579V720H1454L1451 570L1468 575Q1456 652 1411 692Q1366 732 1291 732ZM1654 720V185H1783L1788 336L1777 334Q1790 255 1823 220Q1856 185 1914 185H1963V301H1914Q1872 301 1845 312Q1818 324 1805 349Q1791 374 1791 415V720ZM2015 720V185H2144L2149 336L2138 334Q2151 255 2184 220Q2217 185 2275 185H2324V301H2275Q2233 301 2206 312Q2179 324 2166 349Q2152 374 2152 415V720ZM2597 732Q2517 732 2457 698Q2396 663 2363 600Q2330 537 2330 453Q2330 368 2363 305Q2396 243 2457 208Q2517 173 2597 173Q2677 173 2737 208Q2797 243 2830 305Q2863 368 2863 453Q2863 537 2830 600Q2797 663 2737 698Q2677 732 2597 732ZM2597 624Q2656 624 2689 579Q2721 534 2721 453Q2721 372 2689 327Q2656 282 2597 282Q2537 282 2504 327Q2472 372 2472 453Q2472 534 2504 579Q2537 624 2597 624ZM2880 720V575H3033V720ZM3263 732Q3179 732 3128 694Q3076 655 3076 586Q3076 516 3120 477Q3163 439 3251 421L3426 387Q3426 332 3401 304Q3376 276 3328 276Q3283 276 3258 297Q3232 318 3224 357L3085 350Q3101 264 3164 219Q3227 173 3328 173Q3445 173 3504 230Q3563 288 3563 396V586Q3563 607 3571 615Q3578 623 3593 623H3609V720Q3603 722 3589 723Q3574 725 3560 725Q3527 725 3501 714Q3474 703 3459 677Q3444 650 3444 603L3456 612Q3447 647 3421 675Q3395 702 3354 717Q3314 732 3263 732ZM3293 635Q3334 635 3363 619Q3393 603 3410 574Q3426 545 3426 505V476L3295 504Q3255 512 3236 529Q3218 546 3218 573Q3218 603 3237 619Q3257 635 3293 635ZM3664 720V185H3801V720ZM3662 116V0H3804V116Z"/>
 </svg>
-    <small>Illustration. Example actions, Brévane dataset.</small>
+    <span id="act"></span>
+    <small>Illustration of a real case in synthetic data</small>
   </header>
   <figure>
     <svg id="stage" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
+        <linearGradient id="scan" x2="0" y2="1"><stop stop-color="#ff9b44" stop-opacity="0"/><stop offset="1" stop-color="#ff9b44" stop-opacity=".66"/></linearGradient>
+        <g id="lock" class="pen"><rect x="-17" y="-4" width="34" height="24" rx="5"/><path d="M-10-4v-8a10 10 0 0 1 20 0v8M0 5v6"/></g>
         <g id="envelope" class="pen"><rect x="-30" y="-21" width="60" height="42" rx="5"/><path d="M-29-17L0 4 29-17"/></g>
         <g id="contract" class="pen"><path d="M-20 25v-50H9l12 12v24M9-25v13h12m-31 9H8M-10 5H3m-24 20H1m2-5 6 6 17-18"/></g>
         <g id="sheet" class="pen"><rect x="-22" y="-23" width="44" height="48" rx="3"/><path d="M-21-9H21M-21 3H21M-21 14H21M-7-9v34"/></g>
@@ -105,6 +129,7 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     </svg>
     <canvas id="horse" aria-hidden="true"></canvas>
     <a id="open" hidden href="/">Open the live product</a>
+    <div id="caption"></div>
     <figcaption id="speech" aria-live="polite"></figcaption>
   </figure>
   <footer>
@@ -113,6 +138,8 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     <div class="controls">
       <span id="hint">Scroll or use arrows</span>
       <button id="offer" aria-haspopup="dialog" hidden>Our offer ↗</button>
+      <button id="replay" aria-label="Replay act" title="Replay act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg></button>
+      <button id="play" aria-pressed="false" aria-label="Play walkthrough" title="Play · 90 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path class="start" d="M6 3 21 12 6 21Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
       <button id="prev" aria-label="Previous beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
       <button id="next" aria-label="Next beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
     </div>
@@ -378,7 +405,25 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
   window.Horse={draw,side};
 })();
 const $ = id => document.getElementById(id);
-const chapters = ["The complaint", "Masking", "Again", "The contract", "The disputed invoice", "Four invoices", "What’s at stake", "The missing rule", "A human decision", "The draft", "Approval", "The phone rings"];
+const captions=[
+  "Brévane bought a Lyon branch. The two systems still disagree.",
+  "Personal data is masked before the AI reads it.",
+  "The original stays in your vault.",
+  "One word sends Churro looking for earlier charges.",
+  "The maintenance contract covers travel.",
+  "Lyon billed the customer anyway.",
+  "Three more charges surface in the records.",
+  "Two unpaid. Two already paid.",
+  "The contract is silent on misuse.",
+  "A person decides what to do next.",
+  "Churro drafts. A human decides.",
+  "The approved reply gets its details back.",
+  "The judge receives the reply on their phone."
+];
+const acts=['The email','The investigation','Your rules'];
+const actStarts=[0,3,8];
+let playing=false;
+const chapters = ["The complaint", "Masking", "The vault", "Again", "The contract", "The disputed invoice", "Four invoices", "What’s at stake", "The missing rule", "A human decision", "The draft", "Approval", "The phone rings"];
 const last = chapters.length-1, nav = document.querySelector("nav");
 const stops = chapters.map((name,start) => {
   const button = document.createElement("button");
@@ -404,7 +449,7 @@ const move = (x,y=0,s=1) => `translate(${x}px,${y}px) scale(${s})`;
 
 // Static replay of mask(sender,newRun()) and fill(template,values) in
 // lib/privacy for the synthetic case M033418. No customer lookup or delivery.
-const example = {"sender":"Pâtisserie du Quartier Bis 4","masked":"CLIENT_1","count":1,"reply":[{"text":"Bonjour, nous corrigeons la facture "},{"text":"LY-F2026-03811","variable":"invoice.number"},{"text":"."}]};
+const example = {"sender":"Pâtisserie du Quartier Bis 4","masked":"[CUSTOMER_NAME]","count":1,"reply":[{"text":"Bonjour, nous corrigeons la facture "},{"text":"LY-F2026-03811","variable":"invoice.number"},{"text":"."}]};
 const invoices = [
   ['LY-F2026-03811', 'LY26-4850', '€219.66', 'Due 5 Dec'],
   ['LY-F2026-04205', 'LY26-5553', '€186.00', 'Due 24 Dec'],
@@ -433,7 +478,7 @@ function compose(phone,box){
     if(words) for(let i=Math.ceil(start);i<=end;i++) descriptions[i].add(words);
     let shown;
     paints.push(t=>{
-      const opacity=phase(t+lead,start-.49,start-.14)*(1-phase(t+lead,end+.14,end+.49));
+      const opacity=phase(t+lead,start-.64,start-.12)*(1-phase(t+lead,end+.12,end+.64));
       if(!opacity && shown===false) return;
       shown=opacity>0;
       node.style.opacity=opacity;
@@ -477,11 +522,11 @@ function compose(phone,box){
   // Screen coordinates are in design units. The thread follows the hooves,
   // even as the mail shrinks into the route and the receipts fan out.
   const route=phone?[
-    [185,523,152],[185,523,152],[65,407,133],[181,407,143],
+    [185,590,157],[185,590,157],[185,590,148],[65,407,133],[181,407,143],
     [308,419,105],[81,567,92],[184,500,158],[129,491,192],
     [129,491,174],[185,533,139],[185,533,143],[54,430,94]
   ]:[
-    [948,490,328],[948,490,328],[165,434,276],[464,434,196],
+    [949,492,330],[920,552,226],[898,567,223],[165,434,276],[464,434,196],
     [1032,434,253],[600,558,142],[600,520,240],[336,480,310],
     [336,480,290],[937,483,296],[937,483,306],[324,436,239]
   ];
@@ -489,7 +534,8 @@ function compose(phone,box){
     const i=Math.floor(t);
     // The camera drops below the receipts before pulling back to reveal four.
     return route[i].map((v,j)=>{
-      const end=i===3?.68:i===4&&j>0?.47:.96;
+      if(i===1&&!phone&&j===0)return mix(v,280,phase(t,1,1.34))+618*phase(t,1.34,1.98);
+      const end=i===4?.68:i===5&&j>0?.47:.96;
       return mix(v,route[Math.min(last,i+1)][j],phase(t-i,.04,end));
     });
   }
@@ -500,92 +546,111 @@ function compose(phone,box){
   canvas.style.width=canvas.style.height=side+'px';
   paints.push(t=>{
     const [x,y,s]=interpolate(t);
-    const running=(t>1.32 && t<4.72)||(t>5.17 && t<6.7)||(t>8.2 && t<8.84)||(t>10.34 && t<10.95);
+    const running=(t>1.04&&t<1.89)||(t>2.32 && t<5.72)||(t>6.17 && t<7.7)||(t>9.2 && t<9.84)||(t>11.34 && t<11.95);
     let state=running?'thinking':'idle', ms=t*1180;
-    if(t<1.32)state='listening';
-    if(t>=4.72&&t<5.17){state='found';ms=(t-4.72)*1050}
-    if(t>=6.7&&t<7.64){state='blocked';ms=(t-6.7)*1330}
-    if(t>=7.64&&t<=8.2){state='found';ms=(t-7.64)*900}
-    if(t>=9.56&&t<=10.34){state='approved';ms=(t-9.56)*900}
-    if(t>=10.95)state='listening';
+    if(t<.25 || (t>1.89&&t<2.32))state='listening';
+    if(t>=5.72&&t<6.17){state='found';ms=(t-5.72)*1050}
+    if(t>=7.7&&t<8.64){state='blocked';ms=(t-7.7)*1330}
+    if(t>=8.64&&t<=9.2){state='found';ms=(t-8.64)*900}
+    if(t>=10.56&&t<=11.34){state='approved';ms=(t-10.56)*900}
+    if(t>=11.95)state='listening';
     Horse.draw(canvas,state,ms);
     const left=(box.width-W*scale)/2+(x-s/2)*scale;
     const top=(box.height-H*scale)/2+(y-s*48/56)*scale;
-    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side);
+    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98?' translateX(100%) scaleX(-1)':'');
     $('glow').style.transform=move((x-C)*scale*.68,(y-H*.76)*scale*.68);
-    track.style.opacity=1-phase(t,10.3,11)*.65;
+    track.style.opacity=(1-phase(t,11.3,12)*.65)*(.45+.55*phase(t,2.38,3));
   });
 
-  title(0,p('Another travel|charge.','Another travel charge.'));
-  title(1,p('The name|stays behind.','The name stays behind.'));
-  const mx=p(185,382), my=p(263,323), mw=p(350,690), mh=p(239,340);
-  const saddle=t=>{
-    const [x,y,s]=interpolate(t);
-    return [x-s*.17,y-s*.76];
-  };
+  // Act I. The email has a structured sender but no phone or contact in its body.
+  // Empty fields stay empty: these are schema labels, not invented customer details.
+  title(0,p('One email.','One angry email.'));
+  title(1,p('Mask the sender.','Masked before the AI reads it.'));
+  title(2,p('The name stays here.','Only the masked page crosses.'),p(32,66));
+  const mx=p(185,382), my=p(238,313), mw=p(350,690), mh=p(244,350);
+  const saddle=t=>{const [x,y,s]=interpolate(t);return [x-s*.17,y-s*.76]};
   const mailPos=t=>{
-    const f=phase(t,1.11,1.55), [x,y]=saddle(t);
-    return move(mix(mx,x,f),mix(my,y,f)-Math.sin(f*Math.PI)*p(50,100),1-.84*f)+` rotate(${-8*f}deg)`;
+    const f=phase(t,1.19,1.41), [x,y]=saddle(t);
+    return move(mix(mx,x,f),mix(my,y,f)-Math.sin(f*Math.PI)*p(50,100),1-.86*f)+' rotate('+(-8*f)+'deg)';
   };
-  layer(0,1.18,rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
-    icon('envelope',p(-143,-291),p(-93,-128),p(.44,.68),'#a93b08')+
-    text(p(-118,-254),p(-87,-120),'Lyon · Accounting',p(14,22),'dark left',620)+
-    text(p(154,311),p(-87,-120),p('1 Dec · 09:29','1 Dec 2026 · 09:29'),p(13,21),'right sub')+
+  const paper=rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
+    icon('envelope',p(-143,-291),p(-94,-132),p(.44,.68),'#a93b08')+
+    text(p(-118,-254),p(-88,-124),'Lyon · Accounting',p(14,22),'dark left',620)+
+    text(p(154,311),p(-88,-124),p('1 Dec · 09:29','1 Dec 2026 · 09:29'),p(13,21),'right sub')+
     rect(-mw*.44,p(-70,-91),mw*.88,1,'#d6d1ca')+
     rect(p(-154,-307),p(-14,-12),p(72,124),p(26,42),'#ffbb7e',4)+
     lines(p(-151,-302),p(6,21),p("Encore une facture de|déplacement alors qu'on a un|contrat. Merci de corriger.","Encore une facture de déplacement|alors qu'on a un contrat.|Merci de corriger."),p(22,36),'left dark',560)+
-    text(p(-151,-302),p(98,143),'LY-F2026-03811',p(14,20),'left code sub')+
-    text(p(151,302),p(98,143),'€219.66',p(18,25),'right dark',640),mailPos);
+    text(p(-151,-302),p(99,143),'LY-F2026-03811',p(14,20),'left code sub')+
+    text(p(151,302),p(99,143),'€219.66',p(18,25),'right dark',640);
+  layer(0,1.22,paper,mailPos);
   shutters(0,t=>mailPos(t)+move(0,p(-34,-42)),p(311,534),p(17,28),example.sender,example.masked);
-  // The same masked reference rides from the inbox to the contract register.
-  layer(1.88,2.27,rect(-56,-29,112,58,ivory,5)+rect(-43,-18,29,5,orange)+
-    text(0,12,example.masked,19,'code rust',660),t=>{
-      const [x,y]=saddle(t), f=phase(t,2.38,2.78);
-      return move(x,y+f*p(40,85),p(.52,1)*(1-f*.84))+` rotate(${-8+f*8}deg)`;
+  const beam=layer(0,1,rect(-mw*.48,-17,mw*.96,17,'url(#scan)')+rect(-mw*.48,0,mw*.96,2,orange),
+    t=>move(mx,my+mh*(phase(t,0,.85)-.5)));
+  paints.push(t=>beam.style.opacity=phase(t,0,.07)*(1-phase(t,.76,.85)));
+  sub(0,p('“Another travel charge despite|our contract. Please correct it.”','“Another travel charge despite our contract. Please correct it.”'),p(401,557));
+  if(!phone)layer(1,1,rect(-186,-76,372,152,'#1c1916',18,'#66402b')+icon('lock',0,-34,.75,orange)+label(0,10,'YOUR VAULT')+text(0,47,example.sender,23,'display',570),t=>move(947,253+48*(1-phase(t,.36,.87))));
+  const lock=icon('lock',p(-135,-192),p(-37,-63),p(.61,.87),orange);
+  const vaultX=p(185,281),vaultY=p(158,231), panelW=p(342,486),panelH=p(137,210);
+  const vault=rect(-panelW/2,-panelH/2,panelW,panelH,'#1c1916',17,'#66402b')+
+    lock+
+    label(p(-109,-152),p(-32,-57),'YOUR SIDE   /   VAULT','left accent')+
+    text(0,p(0,-4),example.sender,p(19,29),'display',550)+
+    text(0,p(26,37),example.masked,p(15,22),'code accent',580)+
+    text(0,p(49,78),'[CONTACT]  [PHONE]  ·  not in this email',p(12,16),'muted');
+  layer(2,2,vault,t=>move(vaultX-(1-phase(t,1.28,1.96))*panelW,vaultY));
+  const boundary=phone?'M8 263H362':'M599 144V560';
+  layer(1.89,2,'<path d="'+boundary+'" stroke="#f89950" stroke-width="2" stroke-dasharray="3 8"/>'+rect(p(176,590),p(254,342),18,18,orange,2),()=>'', 'back');
+  const packet=rect(-panelW/2,-panelH/2,panelW,panelH,ivory,16)+
+    label(0,p(-39,-62),'WHAT THE AI SEES','rust')+
+    text(0,p(-2,-4),example.masked,p(20,30),'code rust',640)+
+    lines(0,p(30,42),'Encore une facture de|déplacement…',p(18,24),'dark',530);
+  layer(2,2,packet,t=>move(p(185,905),p(369,231)+(1-phase(t,1.51,2))*60, .76+.24*phase(t,1.51,2)));
+  layer(1.73,3.27,rect(-66,-29,132,58,ivory,5)+rect(-51,-18,29,5,orange)+
+    text(0,12,example.masked,14,'code rust',660),t=>{
+      const [x,y]=saddle(t), f=phase(t,3.38,3.78);
+      return move(x,y+f*p(40,85),p(.52,1)*(1-f*.84))+' rotate('+(-8+f*8)+'deg)';
     });
-  sub(0,p('“Another travel charge despite|our contract. Please correct it.”','“Another travel charge despite our contract. Please correct it.”'));
-  sub(1,`${example.count} name masked before AI review.`);
 
-  title(2,p('Has this happened|before?','Has this happened before?'));
-  layer(2,2,text(C,p(198,231),'“Encore”',p(62,122),'accent display',660)+
+  title(3,p('Has this happened|before?','Has this happened before?'));
+  layer(3,3,text(C,p(198,231),'“Encore”',p(62,122),'accent display',660)+
     path(p('M93 212 Q185 206 277 212','M412 253 Q600 239 788 253'),4)+
     text(C,p(244,300),'“Again.”',p(19,29),'muted'));
-  sub(2,'Churro checks the records.',p(580,620));
+  sub(3,'Churro checks the records.',p(580,620));
   const stations=[['envelope','Inbox'],['contract','Contracts'],['sheet','Job sheets'],['receipt','EBP']];
   stations.forEach(([symbol,name],i)=>{
     const x=p(45+i*93,150+i*300);
     const station=(color,kind)=>icon(symbol,0,0,p(.62,.91),color)+text(0,p(46,66),name,p(15,24),kind,580);
-    const pose=t=>move(x+(1-phase(t,1.38,2))*W*.55,p(471,500)+phase(t,4.11,4.65)*120);
-    const unlit=layer(1.85,4,station('#aaa59e','muted'),pose);
-    const lit=layer(1.85,4,station(orange,'accent'),pose);
+    const pose=t=>move(x+(1-phase(t,2.38,3))*W*.55,p(471,500)+phase(t,5.11,5.65)*120);
+    const unlit=layer(2.85,5,station('#aaa59e','muted'),pose);
+    const lit=layer(2.85,5,station(orange,'accent'),pose);
     paints.push(t=>{
-      if(t<1.35||t>4.6)return;
-      const f=phase(interpolate(Math.max(2,t))[0],x-p(50,100),x);
+      if(t<2.35||t>5.6)return;
+      const f=phase(interpolate(Math.max(3,t))[0],x-p(50,100),x);
       unlit.style.opacity*=1-f;
       lit.style.opacity*=f;
     });
   });
-  title(3,p('Travel is|covered.','Travel is covered.'));
-  layer(3,3,label(C,p(173,150),'CT-LY-1444   /   PREMIUM')+
+  title(4,p('Travel is|covered.','Travel is covered.'));
+  layer(4,4,label(C,p(173,150),'CT-LY-1444   /   PREMIUM')+
     text(C,p(219,208),'Travel · Labour · Parts',p(27,46),'display',580)+
     text(C,p(255,251),'All five machines',p(18,26),'muted'));
-  sub(3,'Active since 1 May 2023.',p(580,620));
-  title(4,p('The disputed|invoice.','The disputed invoice.'));
-  sub(4,'The customer only mentioned this one.',p(580,620));
+  sub(4,'Active since 1 May 2023.',p(580,620));
+  title(5,p('The disputed|invoice.','The disputed invoice.'));
+  sub(5,'The customer only mentioned this one.',p(580,620));
 
   // Keep the original receipt in view as three more peel out from behind it.
-  title(5,p('One invoice|becomes four.','One invoice becomes four.'));
-  sub(5,'Since May 2025 · incl. VAT',p(605,615),p(15,23));
+  title(6,p('One invoice|becomes four.','One invoice becomes four.'));
+  sub(6,'Since May 2025 · incl. VAT',p(605,615),p(15,23));
   const rw=p(167,268), rh=p(165,272);
   for(let i=invoices.length-1;i>=0;i--){
     const [id,job,amount,status]=invoices[i];
     const x=p(96+(i%2)*178,168+i*288), y=p(215+Math.floor(i/2)*180,277);
     const pose=t=>{
-      const f=phase(t,4.1+i*.055,4.84+i*.04), g=phase(t,5.15,5.84);
+      const f=phase(t,5.1+i*.055,5.84+i*.04), g=phase(t,6.15,6.84);
       return move(mix(mix(C,x,f),p(C,i<2?290:910),g),mix(p(238,268),y,f)-g*60,
         (mix(p(1.17,1.12),1,f))*(1-g*.76))+` rotate(${(2*i-3)*f*(1-f)*18}deg)`;
     };
-    layer(i?4.58+i*.05:4.12,5.04,
+    layer(i?5.58+i*.05:5.12,6.04,
       rect(-rw/2,-rh/2,rw,rh,ivory,p(7,12),'#ded7ca')+
       repeat(16,k=>rect(-rw/2+rw/16*k,rh/2-1,rw/32,p(4,7),ivory))+
       text(0,-rh*.31,id,p(14,22),'code dark',570)+
@@ -594,67 +659,67 @@ function compose(phone,box){
       text(0,rh*.235,amount,p(30,48),'number dark',660)+
       text(0,rh*.405,status,p(15,23),i<2?'rust':'sub',590),pose);
   }
-  title(6,p('Pause the|reminders.','Pause the reminders.'));
+  title(7,p('Pause the|reminders.','Pause the reminders.'));
   ['Unpaid','Paid'].forEach((state,i)=>{
     const x=p(C,i?922:278),y=p(169+i*105,218);
-    layer(6,6,label(0,0,state.toUpperCase())+
+    layer(7,7,label(0,0,state.toUpperCase())+
       text(0,p(48,105),i?'€515.30':'€405.66',p(49,96),'number',620)+
       text(0,p(74,155),i?'Review for refund':'Do not collect',p(18,28),'muted'),
-      t=>move(x,y+40*(1-phase(t,5.4,6))));
+      t=>move(x,y+40*(1-phase(t,6.4,7))));
   });
-  sub(6,'Including VAT.',p(553,605));
+  sub(7,'Including VAT.',p(553,605));
 
   // A missing exclusion is a question, not an invitation to invent policy.
-  title(7,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
-  title(8,p('A human sets|the rule.','A human sets the rule.'));
-  const gateX=t=>p(252,533)+W*.55*(1-phase(t,6.28,6.96)-phase(t,8.18,8.77)),gateY=p(491,480);
-  layer(6.83,8.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
+  title(8,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
+  title(9,p('A human sets|the rule.','A human sets the rule.'));
+  const gateX=t=>p(252,533)+W*.55*(1-phase(t,7.28,7.96)-phase(t,9.18,9.77)),gateY=p(491,480);
+  layer(7.83,9.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
     t=>move(gateX(t),gateY,p(.69,1)));
-  layer(6.83,8.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
-    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,7.58,7.98)}deg)`);
+  layer(7.83,9.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
+    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,8.58,8.98)}deg)`);
   const qx=p(C,856),qy=p(180,198);
-  layer(7,8,label(qx,qy,'LY25-4997   /   €289.20')+
+  layer(8,9,label(qx,qy,'LY25-4997   /   €289.20')+
     text(qx,qy+p(42,66),'“problème d’utilisation”',p(29,43),'display',590)+
     text(qx,qy+p(69,106),'“usage issue”',p(17,24),'muted',460));
-  sub(7,'The contract doesn’t say. Churro asks.',p(555,590));
+  sub(8,'The contract doesn’t say. Churro asks.',p(555,590));
   const decision=(wide,words,checked)=>rect(-wide/2,-26,wide,52,checked?orange:ivory,26)+
     (checked?icon('check',-wide/2+28,0,.9,black):'')+text(checked?11:0,8,words,22,'dark',640);
-  layer(7.83,8,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
-  sub(8,'Saved as a company rule.',p(555,590));
+  layer(8.83,9,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
+  sub(9,'Saved as a company rule.',p(555,590));
 
   // Only an approved template gets the invoice reference back. Its field
   // comes from fill() above, not from generated free text.
   const [greeting,field,stop]=example.reply;
-  title(9,p('Ready for|review.','Ready for review.'));
-  title(10,p('A human|approves.','A human approves.'));
+  title(10,p('Ready for|review.','Ready for review.'));
+  title(11,p('A human|approves.','A human approves.'));
   const dx=p(C,376),dy=p(263,326),dw=p(352,680),dh=p(240,342);
   const px=p(209,686),py=p(264,298),pw=p(225,305),ph=p(340,364);
   const replyPos=t=>{
-    const f=phase(t,10.14,10.71);
+    const f=phase(t,11.14,11.71);
     const arc=p(44,125)*Math.sin(f*Math.PI);
-    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,10.14,10.48));
+    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,11.14,11.48));
   };
-  layer(9,10.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
+  layer(10,11.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
     icon('envelope',p(-142,-287),p(-90,-124),p(.45,.69),'#a93b08')+
     label(p(-116,-247),p(-85,-118),'BRÉVANE   /   REPLY','left sub')+
     rect(-dw*.44,p(-68,-91),dw*.88,1,'#d6d1ca')+
     lines(0,p(-38,-34),greeting.text.trim().replace(' la facture',p('|la facture',' la facture')),p(21,32),'dark',570),
     replyPos);
-  shutters(9,t=>replyPos(t)+move(0,p(17,20)),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
+  shutters(10,t=>replyPos(t)+move(0,p(17,20)),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
   const buttonY=p(77,107);
-  layer(9,9,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
-    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,9.1,9.27))));
-  layer(9.75,10,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
-  layer(9,9.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,9,9.27)*24,dy+buttonY+16-phase(t,9,9.27)*15,p(.74,1)));
-  sub(9,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
-  sub(10,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
+  layer(10,10,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
+    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,10.1,10.27))));
+  layer(10.75,11,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
+  layer(10,10.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,10,10.27)*24,dy+buttonY+16-phase(t,10,10.27)*15,p(.74,1)));
+  sub(10,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
+  sub(11,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
 
-  title(11,'The phone rings.');
+  title(12,'The phone rings.');
   const ring=t=>{
-    const f=phase(t,10.33,11);
+    const f=phase(t,11.33,12);
     return move(px,py+45*(1-f),.6+.4*f)+` rotate(${Math.sin(f*23)*7*(1-f)}deg)`;
   };
-  layer(11,11,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
+  layer(12,12,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
     rect(-pw/2+6,-ph/2+6,pw-12,ph-12,'#24211e',31,'#413d36')+
     rect(-39,-ph/2+14,78,17,'#080807',10)+rect(-44,ph/2-19,88,4,'#acaaa5',2)+
     icon('envelope',0,p(-99,-106),p(.74,.91),orange)+
@@ -663,10 +728,10 @@ function compose(phone,box){
     lines(0,p(7,16),greeting.text.trim().replace(', ',',|').replace(' la facture','|la facture')+'|'+field.text+stop.text,p(18,23),'dark',570),ring);
   for(const side of [-1,1])for(let k=0;k<3;k++){
     const r=p(14,28)+k*p(9,17);
-    layer(10.84+k*.13,11.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
-      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,10.55,11)*.28));
+    layer(11.84+k*.13,12.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
+      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,11.55,12)*.28));
   }
-  sub(11,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(467,515),p(17,23));
+  sub(12,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(467,515),p(17,23));
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 let unit, frame, destination, position=0, current=-1;
@@ -682,6 +747,10 @@ function paint(){
   $("hint").hidden=!$("offer").hidden;
   if(current===beat) return;
   current=beat;
+  const actIndex=actStarts.findLastIndex(n=>beat>=n);
+  $('act').textContent='0'+(actIndex+1)+'   /   '+acts[actIndex];
+  Array.from($('chapter').children).forEach((el,i)=>el.classList.toggle('now',i===actIndex));
+  $('caption').textContent=captions[beat];
   stops.forEach((button,j)=>{
     if(j===beat) button.setAttribute("aria-current","step");
     else button.removeAttribute("aria-current");
@@ -691,16 +760,17 @@ function paint(){
   $("hint").textContent=beat===0?"Scroll or use arrows":chapters[beat];
   $("prev").disabled=beat===0;
   $("next").disabled=beat===last;
-  $("speech").textContent=Array.from(descriptions[beat]).join(". ");
+  $("speech").textContent=[captions[beat],...descriptions[beat]].join(". ");
 }
 function interrupt(){
+  if(playing)setPlayback(false);
   cancelAnimationFrame(frame);
   destination=undefined;
 }
 function go(beat){
   interrupt();
   const from=position, to=Math.max(0,Math.min(last,beat)), then=performance.now();
-  const scrambles=[1,10].includes(Math.ceil(Math.max(from,to)));
+  const scrambles=[1,11].includes(Math.ceil(Math.max(from,to)));
   const ms=reduced.matches||Math.abs(from-to)>1.1?0:scrambles?2000:1100;
   destination=to;
   function glide(now){
@@ -726,6 +796,31 @@ function resize(){
   current=-1;
   paint();
 }
+function setPlayback(on){
+  playing=on;
+  $('play').setAttribute('aria-pressed',String(on));
+  $('play').setAttribute('aria-label',on?'Pause walkthrough':'Play walkthrough');
+  $('play').title=on?'Pause':'Play · 90 seconds';
+}
+function autoplay(start){
+  interrupt();
+  setPlayback(true);
+  const stepMs=90000/chapters.length;
+  const from=start>=last?0:start;
+  const origin=performance.now();
+  function roll(now){
+    if(!playing)return;
+    const clock=from+(now-origin)/stepMs;
+    const beat=Math.floor(clock), f=clock-beat;
+    const travel=reduced.matches?0:phase(f,.42,.99);
+    scrollTo(0,Math.min(last,beat+travel)*unit);
+    if(clock<chapters.length)frame=requestAnimationFrame(roll);
+    else setPlayback(false);
+  }
+  frame=requestAnimationFrame(roll);
+}
+$('play').onclick=()=>playing?interrupt():autoplay(Math.round(position));
+$('replay').onclick=()=>autoplay(actStarts.findLast(n=>current>=n));
 $("offer").onclick=()=>document.querySelector("dialog").showModal();
 $("prev").onclick=()=>step(-1);
 $("next").onclick=()=>step(1);
@@ -737,12 +832,15 @@ addEventListener("keydown",e=>{
   e.preventDefault();
   if(dir) step(dir); else go(e.key==="Home"?0:last);
 });
-for(const event of ["touchstart","wheel","pointerdown"]) addEventListener(event,interrupt,{passive:true});
+for(const event of ["touchstart","wheel","pointerdown"]) addEventListener(event,e=>{
+  if(!e.target.closest('#play')) interrupt();
+},{passive:true});
 addEventListener("scroll",paint,{passive:true});
 addEventListener("resize",resize);
 reduced.addEventListener("change",resize);
 history.scrollRestoration="manual";
 resize();
+if(new URLSearchParams(location.search).has("autoplay")) autoplay(0);
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 
