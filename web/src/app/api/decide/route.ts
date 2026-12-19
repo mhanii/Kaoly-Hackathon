@@ -1,6 +1,9 @@
 import { currentBrain } from "@/lib/policy";
 import { z } from "zod";
 import { decide } from "@/lib/engine";
+import { CASE_IDS } from "@/lib/agent/data";
+import { verifyProposal } from "@/lib/sign";
+import { releaseReply, resolveReply } from "@/lib/reply-document";
 import { guard, fail, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
@@ -30,5 +33,12 @@ export async function POST(req: Request) {
   try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
-  return ok(decide(p.data,currentBrain(req).settings));
+  const draft = p.data.proposal;
+  const document = p.data.decision === "approve" && draft.kind === "customer_message"
+    && draft.message && CASE_IDS.has(draft.threadId) && verifyProposal(draft)
+    ? resolveReply(draft) : null;
+  if (document && !document.ok) return fail(document.message,422);
+  const entry = decide(p.data,currentBrain(req).settings);
+  return ok(entry.action === "approved" && document?.ok
+    ? { ...entry, document: releaseReply(draft,document) } : entry);
 }

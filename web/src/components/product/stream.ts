@@ -5,7 +5,11 @@ export async function readInvestigation(
   response: Response,
   receive: (event: InvestigateStreamEvent) => void,
 ) {
-  if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("text/event-stream")) {
+  if (
+    !response.ok ||
+    !response.body ||
+    !response.headers.get("content-type")?.includes("text/event-stream")
+  ) {
     throw new Error("Unavailable");
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -19,12 +23,31 @@ export async function readInvestigation(
       buffer = blocks.pop()!;
       for (const block of blocks) {
         const lines = block.split(/\r?\n/);
-        const event = lines.find((l) => l.startsWith("event:"))?.slice(6).trim();
-        if (event !== "start" && event !== "step" && event !== "result" && event !== "error") continue;
-        const data = JSON.parse(lines.filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("\n"));
-        if (event === "step" && !Array.isArray(data?.rows)) throw new Error("Invalid step");
-        if (event === "result" && (!Array.isArray(data?.claims) || !Array.isArray(data?.proposals))) throw new Error("Invalid result");
-        receive({event, data});
+        const event = lines
+          .find((l) => l.startsWith("event:"))
+          ?.slice(6)
+          .trim();
+        if (
+          event !== "start" &&
+          event !== "step" &&
+          event !== "result" &&
+          event !== "error"
+        )
+          continue;
+        const data = JSON.parse(
+          lines
+            .filter((l) => l.startsWith("data:"))
+            .map((l) => l.slice(5))
+            .join("\n"),
+        );
+        if (event === "step" && !Array.isArray(data?.rows))
+          throw new Error("Invalid step");
+        if (
+          event === "result" &&
+          (!Array.isArray(data?.claims) || !Array.isArray(data?.proposals))
+        )
+          throw new Error("Invalid result");
+        receive({ event, data });
         if (event === "result" || event === "error") return;
       }
       if (done) throw new Error("Interrupted");

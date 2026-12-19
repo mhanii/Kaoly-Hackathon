@@ -9,6 +9,11 @@
   margin-top: 10px;
   color: var(--muted);
 }
+.c-case .c-investigate {
+  width: fit-content;
+  margin: -22px 0 12px;
+  color: var(--accent);
+}
 .c-slip {
   position: relative;
   border-radius: 20px;
@@ -83,6 +88,7 @@
   background: var(--ink);
 }
 .c-timeline > span:nth-last-child(2)::before {
+  height: 3px;
   background: repeating-linear-gradient(
     90deg,
     var(--blocked) 0 4px,
@@ -94,12 +100,20 @@
 }
 .c-timeline > span:last-child::after {
   background: var(--blocked);
+  box-shadow: 0 0 0 5px #ffe5df;
 }
 .c-timeline > span:last-child strong {
   color: var(--blocked);
 }
 .c-timeline strong {
-  font-size: 14px;
+  font-size: clamp(15px, 1.3vw, 18px);
+  letter-spacing: -0.03em;
+}
+.c-slip:not([data-done]) .c-timeline > span:last-child strong {
+  background: #fff0ec;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border-radius: 5px;
 }
 .c-rule {
   padding: 18px var(--pad);
@@ -236,6 +250,7 @@
 }
 .c-slip[data-done="approve"] .c-timeline > span:last-child:after {
   background: var(--approved);
+  box-shadow: 0 0 0 5px #daf6e6;
 }
 .c-slip[data-done="approve"] .c-timeline > span:nth-last-child(2):before {
   background: var(--approved);
@@ -329,6 +344,8 @@
     left: 4px;
   }
   .c-timeline > span:nth-last-child(2)::before {
+    height: 100%;
+    width: 2px;
     background: repeating-linear-gradient(
       var(--blocked) 0 4px,
       transparent 4px 9px

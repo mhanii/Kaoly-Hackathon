@@ -2,6 +2,7 @@
 // Browser session: what happened during the demo. localStorage + BroadcastChannel keep two tabs in step.
 import { useCallback, useSyncExternalStore } from "react";
 import type { AuditEntry, NoteResult, Proposal, ThreadEvent } from "./types";
+import type { ApprovedDocument } from "./reply-document";
 
 export type Decision = "approve" | "reject";
 export type SessionState = {
@@ -92,9 +93,10 @@ export function addNote(threadId: string, result: NoteResult, actor = "Technicie
   return { duplicate: false };
 }
 
-export async function decide(proposal: Proposal, decision: Decision, actor: string): Promise<AuditEntry> {
+export async function decide(proposal: Proposal, decision: Decision, actor: string): Promise<AuditEntry & { document?: ApprovedDocument }> {
   const s = snapshot();
   let entry: AuditEntry;
+  let document: ApprovedDocument | undefined;
   try {
     const res = await fetch("/api/decide", {
       method: "POST",
@@ -103,7 +105,9 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
     });
     const body = await res.json();
     if (!res.ok) throw new Error(body?.error ?? "Décision impossible pour le moment.");
-    entry = body as AuditEntry;
+    const { document: released, ...audit } = body;
+    entry = audit as AuditEntry;
+    document = released;
   } catch (e) {
     throw e instanceof Error ? e : new Error("Décision impossible pour le moment.");
   }
@@ -123,7 +127,7 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
     }
   }
   set(next);
-  return entry;
+  return document ? {...entry,document} : entry;
 }
 
 function notifyBrain() {
