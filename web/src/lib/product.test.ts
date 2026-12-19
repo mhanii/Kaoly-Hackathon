@@ -60,6 +60,8 @@ test("a covered disputed charge opens its source history, asks once and requires
     assert.equal(review.mode, "checklist");
     assert.ok(review.question);
     assert.equal(review.proposals.length, 0);
+    assert.equal(review.invoiceVerdicts?.length,4);
+    assert.equal(review.invoiceVerdicts?.find(v=>v.rowIds.includes("LY25-4997"))?.verdict,"ask_human");
     const ids = new Set(steps.flatMap((s) => s.rows.map((r) => r.rowId)));
     for (const id of [
       "LY-F2026-03811",

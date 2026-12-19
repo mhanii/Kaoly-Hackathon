@@ -148,6 +148,13 @@ export function reviewHistory(
   return {
     ...result,
     contradiction: true,
+    // This checklist path requires all four invoices, job sheets and the full-fleet contract above.
+    invoiceVerdicts: result.invoiceVerdicts ?? mail.invoices.map(i=>({
+      invoiceId:i.id,
+      verdict:i.sheet===note.id && choice!==0 ? "ask_human" as const : "proven_wrong" as const,
+      reason:i.sheet===note.id ? (choice===0 ? "The reviewer confirmed that Premium applies to this visit." : "The sheet mentions a usage problem. The contract lists no such exclusion. Review the charge before a refund.") : "Premium covers the visit, including travel, labour and parts.",
+      rowIds:[i.id,i.sheet,ct.id],
+    })),
     headline,
     story,
     proposals,

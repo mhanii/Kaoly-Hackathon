@@ -528,6 +528,12 @@
   letter-spacing: -0.045em;
   margin: 12px 0 4px;
 }
+.i-sheets .i-verdict { display:block; color: var(--muted); font-size:13px; margin-top:10px; }
+.i-sheets [data-verdict="proven_wrong"] .i-verdict {color:var(--lit);}
+.i-sheets [data-verdict="correct"] .i-verdict {color:var(--approved);}
+.i-sheets [data-warning="true"] .i-verdict {color:var(--blocked);}
+.i-sheets .i-reason {color:var(--ink);}
+.i-reason code {display:block; margin-top:8px; font-size:11px;}
 .i-sheets details > small {
   padding: 0 12px 10px;
 }

@@ -243,7 +243,8 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
       </div>
       <div className="i-sheets">
         {charges.map((row, i) => {
-          const question =
+          const verdict = result?.invoiceVerdicts?.find(v=> v.invoiceId===row.id && v.rowIds.includes(row.id) && v.rowIds.every(id=>seen.has(id)));
+          const question = verdict ? verdict.verdict === "ask_human" :
             !!result?.question &&
             !result.question.answered &&
             row.sheet === "LY25-4997" &&
@@ -251,6 +252,7 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
           return (
             <details
               key={row.id}
+              data-verdict={verdict?.verdict}
               data-warning={question}
               style={{ animationDelay: `${i * 140}ms` }}
             >
@@ -260,18 +262,14 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
                   <ArrowUpRight size={14} />
                 </span>
                 <strong>{eur(row.gross)}</strong>
-                <span>
-                  {question
-                    ? t("À trancher", "Needs review")
-                    : row.paid
-                      ? t("Réglée", "Paid")
-                      : t("Impayée", "Unpaid")}
-                </span>
+                <span>{row.paid?"Paid":"Unpaid"}</span>
+                {result && <b className="i-verdict">{verdict ? ({proven_wrong:"Overcharged",not_proven:"Not proven",ask_human:"Needs review",correct:"Correct"})[verdict.verdict] : question?"Needs review":"No verdict"}</b>}
               </summary>
+              {verdict && <small className="i-reason">{verdict.reason}<code>{verdict.rowIds.join(" · ")}</code></small>}
               <small>
                 {date(row.date, true)} · {row.sheet}
               </small>
-              {question && (
+              {question && !verdict && (
                 <small>
                   {t("« Problème d’utilisation »", "“Usage problem”")}
                 </small>
