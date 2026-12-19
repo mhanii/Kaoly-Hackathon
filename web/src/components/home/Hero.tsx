@@ -1,7 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { useScroll, motion, useTransform } from "motion/react";
+import { useRef, useState, type PointerEvent } from "react";
+import {
+  useScroll,
+  motion,
+  useTransform,
+  useReducedMotion,
+  useSpring,
+} from "motion/react";
 import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import { Horse } from "@/components/brand/Horse";
 import { LanguageSwitch, useLang, Wordmark } from "@/components/ui";
@@ -20,6 +26,49 @@ function QueueLink() {
 export function Hero() {
   const { t } = useLang();
   const [paused, setPaused] = useState(false);
+  const reduced = useReducedMotion();
+  const [stride, setStride] = useState<"run" | "brake" | "look" | "rest">(
+    "run",
+  );
+  const [near, setNear] = useState(false);
+  const [left, setLeft] = useState(true);
+  const horse = useRef<HTMLButtonElement>(null);
+  const lean = useSpring(0, { stiffness: 155, damping: 17 });
+  const nod = useSpring(0, { stiffness: 135, damping: 14 });
+  const moving = !reduced && !paused;
+  const pose = reduced
+    ? "idle"
+    : stride === "run"
+      ? "thinking"
+      : stride === "brake"
+        ? "blocked"
+        : stride === "look"
+          ? "listening"
+          : near
+            ? "found"
+            : "idle";
+  function watch(event: PointerEvent) {
+    if (
+      !moving ||
+      event.pointerType !== "mouse" ||
+      stride !== "rest" ||
+      !horse.current
+    )
+      return;
+    const r = horse.current.getBoundingClientRect();
+    const x = (event.clientX - r.left) / r.width;
+    const y = (event.clientY - r.top) / r.height;
+    // Dead zone at the shoulders keeps Churro from flickering between poses.
+    if (x < 0.36 || x > 0.64) setLeft(x < 0.5);
+    setNear(x > 0.05 && x < 0.95 && y > 0.05 && y < 0.85);
+    lean.set(Math.min(0.5, Math.max(-0.5, x - 0.5)) * 6);
+    nod.set(Math.min(0.6, Math.max(-0.35, y - 0.3)) * (left ? -6 : 6));
+  }
+  function resetPose() {
+    setNear(false);
+    lean.set(0);
+    nod.set(0);
+  }
 
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -29,7 +78,12 @@ export function Hero() {
   const travel = useTransform(scrollYProgress, [0, 1], ["0%", "16%"]);
   const lift = useTransform(scrollYProgress, [0, 1], ["0%", "-12%"]);
   return (
-    <section className="foyer-hero" ref={section}>
+    <section
+      className="foyer-hero"
+      ref={section}
+      onPointerMove={watch}
+      onPointerLeave={resetPose}
+    >
       <Scene paused={paused}>
         <header className="foyer-header foyer-width">
           <Link className="foyer-logo" href="/">
@@ -52,27 +106,48 @@ export function Hero() {
             </h1>
             <p>
               {t(
-                "Vos agents repèrent les impayés et les visites en double dans votre CRM.",
-                "Keep your CRM. Agents flag overdue invoices and repeat visits across branches.",
+                "Un client conteste une facture. Churro en retrouve quatre à vérifier dans votre CRM.",
+                "A customer disputes one invoice. Churro finds four to check in your CRM.",
               )}
             </p>
             <QueueLink />
           </motion.div>
-          <motion.div className="foyer-stallion" style={{ y: travel }}>
-            <Horse
-              size="100%"
-              paused={paused}
-              label={t(
-                "Le cheval orange de churro.ai",
-                "The orange horse of churro.ai",
-              )}
-            />
-          </motion.div>
+          <motion.button
+            className="foyer-stallion"
+            ref={horse}
+            style={{ y: travel }}
+            aria-disabled={paused}
+            aria-label={t(
+              "Rejouer le galop de Churro",
+              "Replay Churro’s gallop",
+            )}
+            onAnimationEnd={(e) => {
+              if (e.animationName === "gallop-in") setStride("brake");
+              if (e.animationName === "brake") setStride("look");
+              if (e.animationName === "greet") setStride("rest");
+            }}
+            onClick={() => {
+              if (!moving) return;
+              resetPose();
+              setLeft(true);
+              setStride("run");
+            }}
+          >
+            <motion.span style={{ skewX: lean, rotate: nod }} data-left={left}>
+              <Horse
+                size="100%"
+                className={`stride-${stride}`}
+                paused={paused}
+                state={pose}
+                style={{ animationPlayState: paused ? "paused" : "running" }}
+              />
+            </motion.span>
+          </motion.button>
         </div>
         <div className="foyer-bottom foyer-width">
           <a href="#proof">
             <ArrowDown size={18} />
-            {t("Voir un dossier Brévane", "See a Brévane case")}
+            {t("Suivre l’e-mail", "Follow the email")}
           </a>
 
           <button
