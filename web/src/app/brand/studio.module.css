@@ -61,6 +61,9 @@
   padding-left: clamp(24px, 5vw, 72px);
 }
 .caption h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 18px;
   font-weight: 540;
   letter-spacing: -0.03em;
@@ -189,7 +192,10 @@
   color: #100d0b;
 }
 .files {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
+}
+.files figure[data-dark="true"] {
+  background: #0d0c0b;
 }
 .files figure {
   aspect-ratio: 1.65;
