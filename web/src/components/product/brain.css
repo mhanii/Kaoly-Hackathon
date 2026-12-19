@@ -157,18 +157,29 @@
 .b-route {
   padding-top: 8px;
 }
-.b-flow {
-  text-align: center;
+.b-impact > .b-routes:first-child {
+  border-top: 1px solid var(--line);
 }
 .b-flow {
+  text-align: center;
   display: grid;
   grid-template-columns: 1fr minmax(100px, 44%) 1fr;
   gap: 20px;
   align-items: center;
 }
+.b-flow del,
 .b-flow strong {
   font-size: clamp(16px, 1.5vw, 20px);
   letter-spacing: -0.03em;
+}
+.b-flow del {
+  color: var(--muted);
+}
+.b-flow del ~ strong {
+  color: var(--accent);
+}
+.b-composer[data-state="applied"] .b-flow del ~ strong {
+  color: var(--approved);
 }
 .b-flow svg {
   width: 100%;
@@ -180,6 +191,7 @@
 }
 .b-composer[data-state="applied"] .b-flow rect {
   fill: var(--approved);
+  transform: translateX(44px);
   animation-name: settle;
 }
 .b-label {
@@ -243,11 +255,11 @@
     transform: translateX(0);
     fill: var(--orange);
   }
-  60% {
-    transform: translateX(45px);
+  75% {
+    transform: translateX(52px);
   }
   100% {
-    transform: none;
+    transform: translateX(44px);
   }
 }
 @keyframes arrive {
@@ -299,11 +311,13 @@
     font-weight: 570;
   }
   .b-flow {
-    grid-template-columns: 1fr 32% 1fr;
+    grid-template-columns: 1fr minmax(0, 42%) 1fr;
     gap: 6px;
   }
+  .b-flow del,
   .b-flow strong {
     font-size: 14px;
+    overflow-wrap: anywhere;
   }
   .b-flow svg {
     min-height: 64px;

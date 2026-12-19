@@ -66,6 +66,8 @@ function Transfers({
   applied: boolean;
 }) {
   const { t, owner, eur, date } = useProduct();
+  const { label, value } = useLabels();
+  const changesOwner = preview.change.key === "lyonDisputes";
   const [expanded, setExpanded] = useState<string | null>(null);
   const routes = new Map<string, Preview["affected"]>();
   for (const row of preview.affected) {
@@ -96,7 +98,11 @@ function Transfers({
         return (
           <div key={key} className="b-route">
             <span className="b-flow">
-              <strong>{owner(from)}</strong>
+              {changesOwner ? (
+                <del>{value("lyonDisputes", preview.before.lyonDisputes)}</del>
+              ) : (
+                <strong>{owner(from)}</strong>
+              )}
               <svg viewBox="0 0 300 90" aria-hidden="true">
                 <path
                   d="M0 45H290M280 35l10 10-10 10"
@@ -106,7 +112,7 @@ function Transfers({
                 />
                 {rows.map((row, i) => {
                   const step = Math.min(22, 82 / height, 192 / cols);
-                  const x = 150 + ((i % cols) - cols / 2) * step;
+                  const x = 128 + ((i % cols) - cols / 2) * step;
                   const y = 45 + (Math.floor(i / cols) - height / 2) * step;
                   return (
                     <rect
@@ -125,10 +131,15 @@ function Transfers({
                   );
                 })}
               </svg>
-              <strong>{owner(to)}</strong>
+              <strong>
+                {changesOwner
+                  ? value("lyonDisputes", preview.after.lyonDisputes)
+                  : owner(to)}
+              </strong>
             </span>
             <div className="b-label">
               <span className="b-count">
+                {changesOwner && label.lyonDisputes + " · "}
                 {n} {n === 1 ? t("dossier", "case") : t("dossiers", "cases")}
               </span>
               {n > visible && (
@@ -199,12 +210,22 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const [pending, setPending] = useState<Action["action"] | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{
-    version: number;
+    at: string;
     preview: Preview;
     id: string;
   } | null>(null);
-  const { settings: s, version, history } = state;
-  const applied = saved?.version === version;
+  // Use the confirmed response immediately; the next server snapshot takes
+  // precedence, including when another tab resets the demo back to v1.
+  const [revision, setRevision] = useState<{
+    base: Brain;
+    result: Brain;
+  } | null>(null);
+  const {
+    settings: s,
+    version,
+    history,
+  } = revision?.base === state ? revision.result : state;
+  const applied = saved !== null && saved.at === history[0]?.at;
   const preview = applied ? saved.preview : offer?.preview;
   const stale = offer && offer.preview.version !== version;
   const city = s.lyonDisputes === "Paris" ? "Lyon" : "Paris";
@@ -273,11 +294,12 @@ export default function BrainEditor({ state }: { state: Brain }) {
         if (data.kind === "change") setOffer(data);
         else if (data.kind) setQuestion(data);
       } else {
+        setRevision({ base: state, result: data.state });
         edit("");
         if (body.action === "apply" && offer && data.entry)
           setSaved({
             preview: offer.preview,
-            version: data.state.version,
+            at: data.state.history[0].at,
             id: data.entry.id,
           });
       }
@@ -420,12 +442,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
         <div aria-live="polite">
           {preview && key && (
             <div className="b-impact">
-              <div className="b-diff">
-                <span>{label[key]}</span>
-                <del>{value(key, preview.before[key])}</del>
-                <ArrowRight size={18} />
-                <strong>{value(key, preview.after[key])}</strong>
-              </div>
+              {(key !== "lyonDisputes" || !preview.affected.length) && (
+                <div className="b-diff">
+                  <span>{label[key]}</span>
+                  <del>{value(key, preview.before[key])}</del>
+                  <ArrowRight size={18} />
+                  <strong>{value(key, preview.after[key])}</strong>
+                </div>
+              )}
               <Transfers
                 key={preview.version + key}
                 preview={preview}
