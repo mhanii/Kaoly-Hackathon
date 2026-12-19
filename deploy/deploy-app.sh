@@ -7,7 +7,7 @@ set -euo pipefail
 #   deploy/deploy-app.sh --rollback  # roll back kaoly-app to the previous image
 
 SERVER="${DEPLOY_SERVER:-claude@95.111.248.108}"
-APP_HOST="${DEPLOY_HOST:-brevane.95.111.248.108.sslip.io}"
+APP_HOST="${DEPLOY_HOST:-kaoly.mhanii.com}"
 PROXY_NETWORK="${DEPLOY_NETWORK:-dokploy-network}"
 CONTAINER_NAME="kaoly-app"
 STAGING_NAME="kaoly-app-staging"
@@ -49,10 +49,10 @@ docker run -d \
   --label "traefik.docker.network=${PROXY_NETWORK}" \
   --label "traefik.http.routers.${CONTAINER_NAME}-web.entrypoints=web" \
   --label "traefik.http.routers.${CONTAINER_NAME}-web.middlewares=redirect-to-https@file" \
-  --label "traefik.http.routers.${CONTAINER_NAME}-web.rule=Host(\`${APP_HOST}\`)" \
+  --label "traefik.http.routers.${CONTAINER_NAME}-web.rule=Host(\`${APP_HOST}\`) || Host(\`brevane.95.111.248.108.sslip.io\`)" \
   --label "traefik.http.routers.${CONTAINER_NAME}-web.service=${CONTAINER_NAME}" \
   --label "traefik.http.routers.${CONTAINER_NAME}-websecure.entrypoints=websecure" \
-  --label "traefik.http.routers.${CONTAINER_NAME}-websecure.rule=Host(\`${APP_HOST}\`)" \
+  --label "traefik.http.routers.${CONTAINER_NAME}-websecure.rule=Host(\`${APP_HOST}\`) || Host(\`brevane.95.111.248.108.sslip.io\`)" \
   --label "traefik.http.routers.${CONTAINER_NAME}-websecure.service=${CONTAINER_NAME}" \
   --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls=true" \
   --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls.certresolver=letsencrypt" \
@@ -189,10 +189,10 @@ start_live() {
     --label "traefik.docker.network=${PROXY_NETWORK}" \
     --label "traefik.http.routers.${CONTAINER_NAME}-web.entrypoints=web" \
     --label "traefik.http.routers.${CONTAINER_NAME}-web.middlewares=redirect-to-https@file" \
-    --label "traefik.http.routers.${CONTAINER_NAME}-web.rule=Host(\`${APP_HOST}\`)" \
+    --label "traefik.http.routers.${CONTAINER_NAME}-web.rule=Host(\`${APP_HOST}\`) || Host(\`brevane.95.111.248.108.sslip.io\`)" \
     --label "traefik.http.routers.${CONTAINER_NAME}-web.service=${CONTAINER_NAME}" \
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.entrypoints=websecure" \
-    --label "traefik.http.routers.${CONTAINER_NAME}-websecure.rule=Host(\`${APP_HOST}\`)" \
+    --label "traefik.http.routers.${CONTAINER_NAME}-websecure.rule=Host(\`${APP_HOST}\`) || Host(\`brevane.95.111.248.108.sslip.io\`)" \
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.service=${CONTAINER_NAME}" \
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls=true" \
     --label "traefik.http.routers.${CONTAINER_NAME}-websecure.tls.certresolver=letsencrypt" \

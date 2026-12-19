@@ -79,7 +79,7 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
   const at = new Date().toISOString();
   const base = { at, threadId: String(p?.threadId ?? "inconnu"), actor, proposalId: p?.id, ruleId: p?.rule?.id };
   const id = (action: string) => `A-${sha(`${p?.id}|${action}|${at}|${Math.random()}`, 12)}`;
-  if (!verifyProposal(p) || !JOBS.has(p.threadId)) {
+  if (!verifyProposal(p) || (!JOBS.has(p.threadId) && !queueIds.has(p.threadId))) {
     return { id: id("invalid"), ...base, action: "invalid_blocked", summary: "Proposition modifiée ou inconnue : refusée, rien n'a été fait." };
   }
   const now = Date.now();
@@ -97,3 +97,16 @@ export function decide(input: { proposal: Proposal; decision: "approve" | "rejec
 }
 
 export { RULES };
+
+import { groups, queueIds } from "./queue";
+import { defaults } from "./settings";
+export function getQueue(settings=defaults) {
+  const dispatch = getPlan().jobs.flatMap(job=>{
+    if(!job.checks.some(c=>c.kind==="already_done")) return [];
+    const proposal=getProposals(job.id).find(p=>p.kind==="cancel_visit")!;
+    return [{id:job.id,groupId:"dispatch" as const,agent:"Dispatch guard",client:job.client.name,agency:job.agency,
+      date:job.date,title:"Confirm before cancelling",detail:proposal.why,amount:null,proposal}];
+  });
+  dispatch.sort((a,b)=>Number(b.id==="PLAN-2026-0008")-Number(a.id==="PLAN-2026-0008"));
+  return groups(dispatch,(id,d)=>finish(id,d,{rule:d.rule.id}),settings);
+}
