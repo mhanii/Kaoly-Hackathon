@@ -189,7 +189,7 @@ export function priceVisitFromSlice(visitOrSheetId: string, refs: string[]): {
     contract: contract ? { plan: contract.formule, active: contract.statut === "actif" } : null,
     minutes,
     parts,
-    clientAbsent: text.toLowerCase().includes("absent"),
+    clientAbsent: /\babsent\b|no one there|nobody/i.test(text),
   });
   return { visitId: visitOrSheetId, visitDate, agency, kind, contract, equipment, price, parts };
 }
