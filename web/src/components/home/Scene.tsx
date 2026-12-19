@@ -1,19 +1,41 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useInView, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useInView } from "motion/react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 const MeshGradient = dynamic(
   () => import("@paper-design/shaders-react").then((m) => m.MeshGradient),
   { ssr: false },
 );
 
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeMotion(notify: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+// The replay button and GPU layers must agree, even if the OS changes mid-page.
+export function useStillMode() {
+  return useSyncExternalStore(
+    subscribeMotion,
+    () => window.matchMedia(motionQuery).matches,
+    () => false,
+  );
+}
+
 let capable: boolean | undefined;
 export function useGraphics() {
   const [enabled, setEnabled] = useState(false);
-  const reduced = useReducedMotion();
+  const reduced = useStillMode();
   useEffect(() => {
+    if (window.matchMedia(motionQuery).matches) return;
     if (capable === undefined) {
       const gl = document.createElement("canvas").getContext("webgl2");
       capable = !!gl;
@@ -21,7 +43,7 @@ export function useGraphics() {
     }
     const frame = requestAnimationFrame(() => setEnabled(!!capable));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [reduced]);
   return enabled && !reduced;
 }
 
