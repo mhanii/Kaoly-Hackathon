@@ -508,20 +508,17 @@ function compose(phone,box){
     if(words) for(let i=Math.ceil(start);i<=end;i++) descriptions[i].add(words);
     let shown;
     paints.push(t=>{
-      const opacity=phase(t+lead,start-.62,start-.27)*(1-phase(t+lead,end+.27,end+.62));
+      const opacity=phase(t+lead,start-.54,start-.24)*(1-phase(t+lead,end+.24,end+.54));
       if(!opacity && shown===false) return;
       shown=opacity>0;
       node.style.opacity=opacity;
-      if(shown){
-        const lift=phase(t,end+.05,end+.66)-phase(start-t,.05,.66);
-        node.style.transform=(lift?move(0,-lift*p(90,144)):'')+pose(t);
-      }
+      if(shown)node.style.transform=pose(t);
     });
     return node;
   }
   // Lead the action with the next caption; a wheel can stop mid-transition.
   const title=(n,words,fs=p(37,68))=>layer(n,n,lines(C,p(64,90),words,fs,'display',610),
-    t=>move(0,28*(1-phase(t,n-.69,n-.14)-phase(t,n,n+.34))),'front',.14);
+    t=>move(0,12*(1-phase(t,n-.69,n-.14)-phase(t,n,n+.34))),'front',.14);
   const sub=(n,words,y=p(560,584),fs=p(17,26))=>layer(n,n,lines(C,y,words,fs,'muted',450));
   const label=(x,y,s,kind='accent',size=p(12,17))=>text(x,y,s,size,'label '+kind);
   const icon=(id,x,y,s,color)=>`<g color="${color}">${use(id,x,y,s)}</g>`;
@@ -588,17 +585,13 @@ function compose(phone,box){
   ];
   const rail=$('rail'), spine=p(4,-292), stride=108, anchor=312;
 
-  const railRow=(i,active)=>{
-    const [tool,result]=trace[i];
-    return rect(-6,-6,12,12,active?orange:'#494139',2)+
-      text(25,-16,tool.toUpperCase(),15,'left label '+(active?'accent':'muted'),650)+
-      text(25,34,result,23,'left '+(active?'':'muted'),570);
-  };
+  const railRow=([tool,result])=>'<g>'+rect(-6,-6,12,12,orange,2)+
+    text(25,-16,tool.toUpperCase(),15,'left label accent',650)+
+    text(25,34,result,23,'left',570)+'</g>';
   rail.innerHTML=phone?
     path('M4 -35V650',1.4)+rect(0,0,8,8,orange,1)+rect(0,604,8,8,orange,1)+'<g></g><g></g>':
     rect(spine,-10,1,670,'#ffffff2a')+rect(spine-1,-10,2,anchor+10,orange)+
-    '<g>'+trace.map((_,i)=>'<g><g>'+railRow(i,false)+'</g>'+
-      '<g>'+railRow(i,true)+'</g></g>').join('')+'</g>';
+    '<g>'+trace.map(railRow).join('')+'</g>';
   const roll=rail.lastElementChild, nodes=Array.from(roll.children);
   let previous;
   paints.push(t=>{
@@ -617,8 +610,8 @@ function compose(phone,box){
       node.style.opacity=(1-phase(d,1.95,2.8))*(.35+.65*active+(i<t?.19*(1-active):0));
       if(d>2.8){node.style.display="none";return;}
       node.style.display="";
-      node.firstElementChild.style.opacity=1-active;
-      node.lastElementChild.style.opacity=active;
+      node.firstElementChild.setAttribute('fill',d<=.5?orange:'#756459');
+      node.children[1].classList.toggle('accent',d<=.5);
       node.style.transform=move(0,i*stride,1-.09*(1-active));
     });
   });
@@ -692,7 +685,7 @@ function compose(phone,box){
     text(0,p(0,-4),example.sender,p(19,29),'display',550)+
     text(0,p(26,37),example.masked,p(15,22),'code accent',580)+
     text(0,p(49,78),'[CONTACT]  [PHONE]  ·  not in this email',p(12,16),'muted');
-  layer(2,2,vault,t=>move(vaultX-(1-phase(t,1.28,1.96))*panelW,vaultY));
+  layer(2,2,vault,t=>move(vaultX,vaultY+44*(1-phase(t,1.28,1.96))));
   const boundary=phone?'M8 263H362':'M599 144V560';
   layer(1.89,2,'<path d="'+boundary+'" stroke="#f89950" stroke-width="2" stroke-dasharray="3 8"/>'+rect(p(176,590),p(254,342),18,18,orange,2),()=>'', 'back');
   const packet=rect(-panelW/2,-panelH/2,panelW,panelH,ivory,16)+
@@ -700,7 +693,7 @@ function compose(phone,box){
     text(0,p(-2,-4),example.masked,p(20,30),'code rust',640)+
     lines(0,p(30,42),'Again, a travel charge when|we have a contract…',p(18,24),'dark',530);
   layer(2,2,packet,t=>move(p(185,905),p(369,231)+(1-phase(t,1.51,2))*60, .76+.24*phase(t,1.51,2)));
-  layer(1.73,3.27,rect(-66,-29,132,58,ivory,5)+rect(-51,-18,29,5,orange)+
+  layer(1.99,3.27,rect(-66,-29,132,58,ivory,5)+rect(-51,-18,29,5,orange)+
     text(0,12,example.masked,14,'code rust',660),t=>{
       const [x,y]=saddle(t), f=phase(t,3.38,3.78);
       return move(x,y+f*p(40,85),p(.52,1)*(1-f*.84))+' rotate('+(-8+f*8)+'deg)';
@@ -764,10 +757,17 @@ function compose(phone,box){
         label(p(22,38),0,tool,'left accent',p(13,18))+
         text(p(22,38),p(27,37),why,p(17,25),'left muted',480)+
         text(p(22,38),p(58,88),result,p(emphasis?24:21,emphasis?54:43),emphasis?'left display gold':'left display',610);
-      layer(n,n,content,t=>{
-        const enter=1-phase(t,n-.56+i*.15,n-.32+i*.15);
-        return move(stemX+enter*p(18,45),y+enter*p(24,50));
-      },'front',.08-i*.04);
+      // The evidence lives in a single long strip. Only its camera moves.
+      // Rows above the focus leave through the top as the next rows arrive.
+      const row=layer(n,n,content);
+      paints.push(t=>{
+        if(t<n-1||t>n+1){row.style.opacity=0;return;}
+        const delta=(phase(t,n,n+1)-phase(n-t,0,1))*3;
+        const slot=i-delta;
+        const visible=phase(slot,-.3,0)*(1-phase(slot,2,2.3))*phase(t,3.46,3.74)*(1-phase(t,7.16,7.42));
+        row.style.opacity=visible;
+        if(visible)row.style.transform=move(stemX,y-delta*rowH);
+      });
     });
     if(index===1)layer(n,n,text(p(C,680),p(482,628),'Translated from the source',p(13,18),'muted'));
   });
@@ -828,8 +828,12 @@ function compose(phone,box){
       const floor=Math.floor(time),v=phase(time-floor,.24,.79);
       const f=mix((mask>>floor)&1,(mask>>Math.min(3,floor+1))&1,v);
       off.style.opacity*=1-f;on.style.opacity*=f;
-      on.style.transform=move(x,y+12*(1-f),1-.13*(1-f)+.06*Math.sin(f*Math.PI));
+      on.style.transform=move(x,y,1+.025*Math.sin(f*Math.PI));
     });
+  });
+  jobs.forEach((name,i)=>{
+    const available=tools.filter(([,mask])=>mask & (1<<i)).map(([tool])=>tool);
+    descriptions[10+i]=new Set([name,'Tools: '+available.join(', ')]);
   });
   // A missing exclusion is a question, not an invitation to invent policy.
   title(14,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
@@ -1039,7 +1043,7 @@ function step(delta){
   go(delta>0?Math.floor(here+.01)+1:Math.ceil(here-.01)-1);
 }
 function resize(){
-  interrupt();
+  if(!playing)interrupt();
   const box=$("stage").getBoundingClientRect();
   const phone=box.width/box.height<1;
   compose(phone,box);
@@ -1055,24 +1059,34 @@ function setPlayback(on){
   $('play').setAttribute('aria-label',on?'Pause walkthrough':'Play walkthrough');
   $('play').title=on?'Pause':'Play · 90 seconds';
 }
+// Hold the evidence and the promise longer than the job-title changes.
+// Pacing is independent of the distance between manual scroll stops.
+const durations=chapters.map((_,i)=>i>=4&&i<=7?5.4:i>=10&&i<=13?2.1:i===0||i===22?4:3.2);
+const cue=[0];
+for(const duration of durations)cue.push(cue.at(-1)+duration);
+const unitMs=90000/cue.at(-1);
 function autoplay(start){
   interrupt();
   setPlayback(true);
-  const stepMs=90000/chapters.length;
   const from=start>=last?0:start;
-  const origin=performance.now();
+  const index=Math.floor(from);
+  // Invert the smoothstep so resuming a pause doesn't jump to a nearby beat.
+  const fraction=from-index;
+  const eased=.5-Math.sin(Math.asin(1-2*fraction)/3);
+  const offset=fraction?(.53+.46*eased)*durations[index]:0;
+  const origin=performance.now()-(cue[index]+offset)*unitMs;
   function roll(now){
     if(!playing)return;
-    const clock=from+(now-origin)/stepMs;
-    const beat=Math.floor(clock), f=clock-beat;
-    const travel=reduced.matches?0:phase(f,.42,.99);
+    const clock=Math.max(0,(now-origin)/unitMs);
+    const beat=Math.min(last,cue.findLastIndex(v=>v<=clock));
+    const travel=reduced.matches?0:phase((clock-cue[beat])/durations[beat],.53,.99);
     scrollTo(0,Math.min(last,beat+travel)*unit);
-    if(clock<chapters.length)frame=requestAnimationFrame(roll);
+    if(clock<cue.at(-1))frame=requestAnimationFrame(roll);
     else setPlayback(false);
   }
   frame=requestAnimationFrame(roll);
 }
-$('play').onclick=()=>playing?interrupt():autoplay(Math.round(position));
+$('play').onclick=()=>playing?interrupt():autoplay(position);
 $('replay').onclick=()=>autoplay(actStarts.findLast(n=>current>=n));
 $("offer").onclick=()=>document.querySelector("dialog").showModal();
 $("prev").onclick=()=>step(-1);
@@ -1093,7 +1107,7 @@ addEventListener("resize",resize);
 reduced.addEventListener("change",resize);
 history.scrollRestoration="manual";
 resize();
-document.fonts.ready.then(()=>{if(!playing&&destination===undefined)resize()});
+document.fonts.ready.then(()=>{if(destination===undefined)resize()});
 if(new URLSearchParams(location.search).has("autoplay")) autoplay(0);
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
