@@ -32,23 +32,27 @@ const pairs: [string[], string, string][] = [
 ];
 
 const scores = { caught: 0, wronglyRejected: 0, falseRecheck: 0, trueRecheck: 0, calls: 0 };
-for (const batch of [[0, 5, 7, 3, 2], [6, 1, 9, 4, 8], [7, 2, 5, 0, 3], [4, 8, 6, 9, 1]]) {
-  const seen = scores.calls; // batch order below is independent of model output
-  const truth = batch.map(i => (i % 3 === 0 || i === 2) === (seen < 2));
+// Signed pair numbers: positive for the true sentence, negative for the counterclaim.
+const batches = [[1, -6, -8, 4, 3], [7, -2, 10, -5, -9], [8, -3, 6, -1, -4], [5, 9, -7, -10, 2]];
+for (const batch of batches) {
   const claims = batch.map((i, j) => {
-    const [rowIds, yes, no] = pairs[i];
-    return { id: `claim-${j + 1}`, text: truth[j] ? yes : no, rowIds, evidence: [] };
+    const [rowIds, yes, no] = pairs[Math.abs(i) - 1];
+    return { id: `claim-${j + 1}`, text: i > 0 ? yes : no, rowIds, evidence: [] };
   });
   const result = await runChecker({
     run: newRun(), modelConfig: { provider: "deepseek", model: "deepseek-flash", modeLabel: "DeepSeek", key },
     budget: { maxSteps: 1, maxCostUsd: 0.01, maxMs: 12000 },
   }, claims, rows, true);
-  if (!result.ok) throw new Error("Checker did not finish; no score recorded");
-  scores.calls++;
+  if (!result.ok) {
+    const reason = result.reason.match(/HTTP \d{3}|fetch failed|Invalid verdict set|budget reached/i)?.[0];
+    throw new Error(`Checker did not finish (${reason ?? "model error"}); no score recorded`);
+  }
+  scores.calls += result.metrics.calls;
   result.output.verdicts.forEach(({ verdict }, j) => {
-    if (verdict === "reject") scores[truth[j] ? "wronglyRejected" : "caught"]++;
-    if (verdict === "recheck") scores[truth[j] ? "trueRecheck" : "falseRecheck"]++;
-    console.log(`pair ${batch[j] + 1} ${truth[j] ? "true" : "false"}: ${verdict}`);
+    const truth = batch[j] > 0;
+    if (verdict === "reject") scores[truth ? "wronglyRejected" : "caught"]++;
+    if (verdict === "recheck") scores[truth ? "trueRecheck" : "falseRecheck"]++;
+    console.log(`pair ${Math.abs(batch[j])} ${truth ? "true" : "false"}: ${verdict}`);
   });
 }
 console.log("deepseek-flash, 10 false + 10 true", scores);

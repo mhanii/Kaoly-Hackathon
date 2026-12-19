@@ -57,7 +57,7 @@ test("both drafts block unsourced money, malformed fields and unavailable values
   assert.throws(() => writerSchema.parse({ ...draft, amount: 42 }));
 });
 
-for (const scenario of ["return", "rejected", "invalid draft", "bad coverage"] as const) {
+for (const scenario of ["return", "rejected", "invalid draft", "bad coverage", "model failure", "shared row"] as const) {
   test(`investigation review: ${scenario}`, async t => {
     const oldEnv = process.env;
     process.env = { ...oldEnv, FAKE_MODEL: "", MISTRAL_API_KEY: "", GEMINI_API_KEY: "", DEEPSEEK_API_KEY: "mock" };
@@ -71,19 +71,24 @@ for (const scenario of ["return", "rejected", "invalid draft", "bad coverage"] a
       actions: [{ action: "customer_message", reason: "Review invoice", rowIds, targetIds: [invoice], template: "Bad draft!" }],
     };
     const submit = (args: unknown) => ({ name: "submit_result", args });
+    if (scenario === "shared row") output.claims.push({ text: "All funds were refunded.", rowIds });
     const read = { name: "get_invoices", args: { invoiceId: invoice, why: "Check status" } };
     const decision = (verdict: string, claimId = "claim-1") =>
       submit({ verdicts: [{ claimId, verdict, reason: "Check payment status" }] });
     const turns = [
       read, submit(output),
       ...(scenario === "return" ? [decision("recheck"), read, submit(output)] : []),
-      decision(scenario === "rejected" ? "reject" : "accept",
+      scenario === "shared row" ? submit({ verdicts: [
+        { claimId: "claim-1", verdict: "accept", reason: "Payment pending" },
+        { claimId: "claim-2", verdict: "reject", reason: "No evidence of refund" },
+      ] }) : decision(scenario === "rejected" ? "reject" : "accept",
         scenario === "return" ? "review-claim-1" : scenario === "bad coverage" ? "other" : "claim-1"),
       submit(scenario === "invalid draft" ? { ...draft, reply: "Pay 42 €" } : draft),
     ];
     const requests: { messages: { content: string }[]; tools: unknown[] }[] = [];
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
       requests.push(JSON.parse(init.body as string));
+      if (scenario === "model failure" && requests.length === 3) throw new Error("No connection");
       const turn = turns.shift();
       if (!turn) throw new Error("Unexpected model invocation");
       return Response.json({
@@ -100,7 +105,7 @@ for (const scenario of ["return", "rejected", "invalid draft", "bad coverage"] a
     });
     assert.equal(requests[2].tools.length, 1);
     assert.doesNotMatch(JSON.stringify(requests[2]), /Private investigator|Bad draft/);
-    assert.equal(result.tokens.total, requests.length * 400);
+    assert.equal(result.tokens.total, (requests.length - Number(scenario === "model failure")) * 400);
     if (scenario === "return") {
       assert.deepEqual(events, ["read-1", "recheck", "read-2", "accepted", "draft"]);
       assert.equal(requests.length, 7);
@@ -113,7 +118,11 @@ for (const scenario of ["return", "rejected", "invalid draft", "bad coverage"] a
       assert.deepEqual(result.proposals, []);
       assert.deepEqual(result.draftTemplates, []);
       assert.equal(requests.length, scenario === "invalid draft" ? 4 : 3);
-      if (scenario === "rejected") {
+      if (scenario === "shared row") {
+        assert.deepEqual(events, ["read-1", "accepted", "rejected", "refused"]);
+        assert.equal(result.claims.length, 1);
+        assert.doesNotMatch(result.story, /refunded/);
+      } else if (scenario === "rejected") {
         assert.deepEqual(events, ["read-1", "rejected", "refused"]);
         assert.equal(result.claims.length, 0);
         assert.doesNotMatch(result.story, /Private investigator/);
