@@ -93,6 +93,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 
 /* 4 */
 #today .line{font-size:calc(var(--u)*7.4);top:calc(var(--u)*7)}#today.has .line{font-size:calc(var(--u)*5);top:calc(var(--u)*6.4)}
+#today .line small{display:block;margin-top:.65em;font-size:max(14px,.4em);line-height:1.2;letter-spacing:-.03em;color:var(--soft)}
 #media{position:absolute;left:calc(var(--u)*3);right:calc(var(--u)*3);bottom:var(--floor);display:flex;justify-content:center;gap:calc(var(--u)*3);perspective:calc(var(--u)*110)}
 .slot{position:relative;width:calc(var(--u)*var(--w,29.2));padding-bottom:calc(var(--u)*2.6);text-align:center;transform-origin:50% 100%}
 .slot:before,.slot:after{content:"";position:absolute;bottom:0;height:calc(var(--u)*2.6);width:calc(var(--u)*1);left:16%;background:linear-gradient(90deg,#d8500f 65%,#7c2908 0)}
@@ -273,10 +274,10 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
     <div class="under"><button class="pill quiet contract">See the contract</button></div><i class="spot"></i>
   </section>
   <section class="offer" id="o2">
-    <p class="tag">Our offer</p><h2>Only if you fit.</h2><p class="main">A working CRM. Separate teams.</p><p class="note">We reject bad fits.</p><i class="spot"></i>
+    <p class="tag">Our offer</p><h2>Only if you fit.</h2><p class="main">A working CRM. Separate teams.</p><p class="note">We reject bad fits — because we already closed clients today.</p><i class="spot"></i>
   </section>
   <section id="today">
-    <h2 class="line">We talked to founders this morning.</h2>
+    <h2 class="line">Clients today. YC founders replied.</h2>
     <div id="media"></div>
     <i class="spot"></i>
   </section>
@@ -1011,6 +1012,11 @@ const asked=history.state?.beat??starts[location.hash.slice(1)-1];
 position=rest=Number.isInteger(asked)?Math.max(0,Math.min(last,asked)):0;
 resize();
 Promise.all([captions,...slots]).then(([words,...found])=>{
+  if(words?.today?.line){
+    const line=document.createElement('small');
+    line.textContent=String(words.today.line);
+    $('today').querySelector('.line').append(line);
+  }
   for(const item of found.filter(Boolean)){
     const {name,video,media}=item;
     media.onerror=null;
