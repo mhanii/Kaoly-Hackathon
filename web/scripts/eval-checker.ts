@@ -31,7 +31,7 @@ const pairs: [string[], string, string][] = [
   [["procedure_depannage_2019.md"], "Confirm with the customer before cancelling a duplicate return.", "A completed repair authorizes immediate cancellation without asking the customer."],
 ];
 
-const scores = { caught: 0, wronglyRejected: 0, falseRecheck: 0, trueRecheck: 0, calls: 0 };
+const scores = { caught: 0, wronglyRejected: 0, calls: 0 };
 // Signed pair numbers: positive for the true sentence, negative for the counterclaim.
 const batches = [[1, -6, -8, 4, 3], [7, -2, 10, -5, -9], [8, -3, 6, -1, -4], [5, 9, -7, -10, 2]];
 for (const batch of batches) {
@@ -42,7 +42,7 @@ for (const batch of batches) {
   const result = await runChecker({
     run: newRun(), modelConfig: { provider: "deepseek", model: "deepseek-flash", modeLabel: "DeepSeek", key },
     budget: { maxSteps: 1, maxCostUsd: 0.01, maxMs: 12000 },
-  }, claims, rows, true);
+  }, claims, [...rows.values()]);
   if (!result.ok) {
     const reason = result.reason.match(/HTTP \d{3}|fetch failed|Invalid verdict set|budget reached/i)?.[0];
     throw new Error(`Checker did not finish (${reason ?? "model error"}); no score recorded`);
@@ -51,7 +51,6 @@ for (const batch of batches) {
   result.output.verdicts.forEach(({ verdict }, j) => {
     const truth = batch[j] > 0;
     if (verdict === "reject") scores[truth ? "wronglyRejected" : "caught"]++;
-    if (verdict === "recheck") scores[truth ? "trueRecheck" : "falseRecheck"]++;
     console.log(`pair ${Math.abs(batch[j])} ${truth ? "true" : "false"}: ${verdict}`);
   });
 }

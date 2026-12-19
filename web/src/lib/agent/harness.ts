@@ -82,7 +82,7 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
   });
 
   try {
-    const maxTurns = Math.max(opts.budget.maxSteps + 4, opts.budget.maxSteps * 2);
+    const maxTurns = opts.name === "checker" ? 1 : Math.max(opts.budget.maxSteps + 4, opts.budget.maxSteps * 2);
     while (steps.length < opts.budget.maxSteps && calls < maxTurns) {
       const elapsed = Date.now() - t0;
       if (elapsed >= opts.budget.maxMs) {

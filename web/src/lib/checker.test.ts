@@ -1,25 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkerInput, checkerSchema, matchVerdicts, type Verdict } from "./agent/checker.ts";
-import { validateDraft, writerInput, writerSchema } from "./agent/writer.ts";
+import { replyTemplate } from "./agent/writer.ts";
+import { fill } from "./privacy/index.ts";
 import { runInvestigation } from "./agent/investigate.ts";
 import { verifyProposal } from "./sign.ts";
 import type { AgentClaim, AgentToolRow } from "./agent/types.ts";
 
 const row: AgentToolRow = { rowId: "a", file: "ledger", branch: "Shared", label: "Unpaid" };
-const rows = new Map([["a", row], ["b", { ...row, rowId: "b", label: "Unrelated" }]]);
+const rows = [row, { ...row, rowId: "b", label: "Unrelated" }];
 const claim: AgentClaim = {
   id: "one", text: "Payment pending", rowIds: ["a"],
   evidence: [{ file: "ledger", rowId: "a", quote: "Invented quote" }],
 };
 const claims = [claim, { ...claim, id: "two" }];
 const verdicts: Verdict[] = [
-  { claimId: "two", reason: "Check the ledger", verdict: "recheck" },
-  { claimId: "one", reason: "Check the date", verdict: "recheck" },
+  { claimId: "two", reason: "Check the ledger", verdict: "reject" },
+  { claimId: "one", reason: "Check the date", verdict: "accept" },
 ];
 
 test("checker sees only cited tool rows and the claim, with no investigator interpretation", () => {
   assert.deepEqual(checkerInput([claim], rows), [{ claimId: "one", text: claim.text, rows: [row] }]);
+  const van = { ...row, file: "van", label: "No stock" };
+  assert.deepEqual(checkerInput([claim], [...rows, row, van])[0].rows, [row, van]);
   for (const rowIds of [[], ["a", "missing"]]) {
     assert.throws(() => checkerInput([{ ...claim, rowIds }], rows));
   }
@@ -27,37 +30,25 @@ test("checker sees only cited tool rows and the claim, with no investigator inte
 
 test("one verdict per claim; malformed or incomplete checks fail closed", () => {
   for (const invalid of [[], verdicts.slice(1), [...verdicts, ...verdicts], [verdicts[0], verdicts[0]]]) {
-    assert.throws(() => matchVerdicts(claims, invalid, true));
+    assert.throws(() => matchVerdicts(claims, invalid));
   }
   assert.throws(() => checkerSchema.parse({ verdicts: [{ ...verdicts[0], reason: " " }] }));
   assert.throws(() => checkerSchema.parse({ verdicts, proposals: [] }));
-  assert.deepEqual(matchVerdicts(claims, verdicts, true).map(v => v.verdict), ["recheck", "reject"]);
-  assert.deepEqual(matchVerdicts(claims, verdicts, false).map(v => v.verdict), ["reject", "reject"]);
+  assert.deepEqual(matchVerdicts(claims, verdicts).map(v => v.verdict), ["accept", "reject"]);
 });
 
-const values = { "invoice.amount": "40 €", "contact.name": " ", "invoice.number": "ABC" };
-const draft = { reply: "Bonjour, nous vérifions la facture {{invoice.number}}.", invoiceNote: "Montant : {{invoice.amount}}" };
-
-test("writer receives accepted text and available names only; keeps values local", () => {
-  assert.deepEqual(writerInput([claim], values), {
-    facts: [claim.text], variables: ["{{invoice.number}}", "{{invoice.amount}}"],
-  });
-  assert.throws(() => writerInput([], values));
-  assert.deepEqual(validateDraft(writerSchema.parse(draft), values), draft);
-});
-
-test("both drafts block unsourced money, malformed fields and unavailable values", () => {
-  for (const text of ["42", "１２", "cent euros", "€", "PERSON_2", "{{invoice.amt}}", "{{contact.name}}",
-    "{{refund.amount}}", "{{invoice.amount", "{invoice.number}", "<b>Bonjour</b>"]) {
-    for (const field of ["reply", "invoiceNote"]) {
-      assert.throws(() => validateDraft({ ...draft, [field]: text }, values), text);
-    }
+test("French replies contain only locally supplied variable values", () => {
+  const names = { "contact.name": "Direction", "company.name": "SAV" };
+  assert.equal(fill(replyTemplate("invoice"), names).ok, false);
+  assert.equal(fill(replyTemplate("invoice"), { ...names, "invoice.number": "A" }).ok, true);
+  assert.match(replyTemplate("visit"), /confirmer par téléphone/);
+  for (const kind of ["visit", "general"] as const) {
+    assert.ok(fill(replyTemplate(kind), names).ok);
+    assert.doesNotMatch(replyTemplate(kind), /invoice|[0-9€]/);
   }
-  assert.throws(() => writerSchema.parse({ ...draft, reply: " " }));
-  assert.throws(() => writerSchema.parse({ ...draft, amount: 42 }));
 });
 
-for (const scenario of ["return", "rejected", "invalid draft", "bad coverage", "model failure", "shared row"] as const) {
+for (const scenario of ["accepted", "rejected", "invalid verdict", "bad coverage", "model failure", "shared row"] as const) {
   test(`investigation review: ${scenario}`, async t => {
     const oldEnv = process.env;
     process.env = { ...oldEnv, FAKE_MODEL: "", MISTRAL_API_KEY: "", GEMINI_API_KEY: "", DEEPSEEK_API_KEY: "mock" };
@@ -77,13 +68,11 @@ for (const scenario of ["return", "rejected", "invalid draft", "bad coverage", "
       submit({ verdicts: [{ claimId, verdict, reason: "Check payment status" }] });
     const turns = [
       read, submit(output),
-      ...(scenario === "return" ? [decision("recheck"), read, submit(output)] : []),
       scenario === "shared row" ? submit({ verdicts: [
         { claimId: "claim-1", verdict: "accept", reason: "Payment pending" },
         { claimId: "claim-2", verdict: "reject", reason: "No evidence of refund" },
-      ] }) : decision(scenario === "rejected" ? "reject" : "accept",
-        scenario === "return" ? "review-claim-1" : scenario === "bad coverage" ? "other" : "claim-1"),
-      submit(scenario === "invalid draft" ? { ...draft, reply: "Pay 42 €" } : draft),
+      ] }) : decision(scenario === "invalid verdict" ? "recheck" : scenario === "rejected" ? "reject" : "accept",
+        scenario === "bad coverage" ? "other" : "claim-1"),
     ];
     const requests: { messages: { content: string }[]; tools: unknown[] }[] = [];
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
@@ -106,18 +95,17 @@ for (const scenario of ["return", "rejected", "invalid draft", "bad coverage", "
     assert.equal(requests[2].tools.length, 1);
     assert.doesNotMatch(JSON.stringify(requests[2]), /Private investigator|Bad draft/);
     assert.equal(result.tokens.total, (requests.length - Number(scenario === "model failure")) * 400);
-    if (scenario === "return") {
-      assert.deepEqual(events, ["read-1", "recheck", "read-2", "accepted", "draft"]);
-      assert.equal(requests.length, 7);
-      assert.doesNotMatch(JSON.stringify(requests.at(-1)), /Private investigator|Bad draft|factures_lyon_ebp/);
+    assert.equal(requests.length, 3);
+    if (scenario === "accepted") {
+      assert.deepEqual(events, ["read-1", "accepted", "draft"]);
       assert.equal(result.proposals.length, 1);
       assert.ok(verifyProposal(result.proposals[0]));
       assert.match(result.proposals[0].message!, /Bonjour/);
-      assert.equal(result.draftTemplates[0].template, draft.reply);
+      assert.equal(result.draftTemplates[0].template, replyTemplate("invoice"));
+      assert.deepEqual(Object.keys(result.draftTemplates[0].values).sort(), ["company.name", "contact.name", "invoice.number"]);
     } else {
       assert.deepEqual(result.proposals, []);
       assert.deepEqual(result.draftTemplates, []);
-      assert.equal(requests.length, scenario === "invalid draft" ? 4 : 3);
       if (scenario === "shared row") {
         assert.deepEqual(events, ["read-1", "accepted", "rejected", "refused"]);
         assert.equal(result.claims.length, 1);

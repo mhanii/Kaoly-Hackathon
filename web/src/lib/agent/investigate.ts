@@ -4,10 +4,11 @@
 //   NEVER falls back to deterministic code or labels deterministic code as AI.
 // - Without any key: runs the explicit "fixed checklist, no AI" baseline.
 import { z } from "zod";
-import { mask, maskDeep, newRun, privacyReady, unmask, VARIABLES } from "../privacy/index.ts";
+import { mask, newRun, privacyReady, unmask } from "../privacy/index.ts";
 import { defaults, type Settings } from "../settings.ts";
 import { CASE_BY_ID, DATA, EMAIL_BY_ID, INVOICE_BY_ID, linkedClientRefs, PLAN_BY_ID } from "./data.ts";
-import { applyGate } from "./gate.ts";
+import { runChecker } from "./checker.ts";
+import { gateReviewed } from "./pipeline.ts";
 import { runAgent, type AgentBudget } from "./harness.ts";
 import { getHumanAnswersForCase, saveHumanAnswer, saveRunRecord } from "./memory.ts";
 import { resolveModelConfig, type ChatMessage } from "./model.ts";
@@ -27,7 +28,6 @@ import type {
   InvestigateStartEvent,
   InvestigateStepEvent,
   InvestigatorOutput,
-  RunRecord,
 } from "./types.ts";
 
 export const AGENT_BUDGET: AgentBudget = {
@@ -80,7 +80,7 @@ Your mission:
 6. When calling submit_result:
    - Every claim MUST quote exact rowIds actually returned by your tools (ungrounded claims are dropped by Gate).
    - Propose typed actions (block_invoice, draft_invoice, cancel_visit, customer_message, order_part, warranty_claim) referencing returned rowIds. Gate computes exact prices and signs them.
-   - For customer_message \`template\`, write French customer text using ONLY these {{variables}}: ${VARIABLES.join(", ")}. Never invent amounts or claim an email/payment was already sent.
+   - Do not draft text or set template. Propose customer_message if a reply is needed. Every action row must support a claim.
    - Use exact verdicts when applicable: overcharged_multi, overcharged, customer_wrong_undercharged, customer_partially_wrong, already_done_unbilled, already_done_billed, already_done_double_booked, ok_keep_visit, ok_invoice, ask_human.`;
 
 export type InvestigateHooks = {
@@ -106,7 +106,7 @@ export function validateClaims(
   for (let i = 0; i < rawClaims.length; i++) {
     const c = rawClaims[i];
     const cleanIds = [...new Set(c.rowIds.map((r) => r.trim()).filter(Boolean))];
-    if (!cleanIds.length || cleanIds.some((id) => !returnedRows.has(id))) {
+    if (!c.text.trim() || !cleanIds.length || cleanIds.some((id) => !returnedRows.has(id))) {
       dropped++;
       continue;
     }
@@ -308,7 +308,18 @@ export async function runInvestigation(
       fakeTurnHandler: cfg.provider === "fake" ? buildFakeTurnHandler(req.caseId, untrustedText) : undefined,
     });
 
-    const maskedAll = inputMask.masked + agentRes.maskedCount;
+    const { returnedRows, metrics } = agentRes;
+    const grounded = validateClaims(agentRes.ok ? agentRes.output.claims : [], returnedRows);
+    const checked = grounded.claims.length ? await runChecker({
+      run, modelConfig: cfg,
+      budget: { maxSteps: 1, maxMs: AGENT_BUDGET.maxMs - (Date.now() - t0), maxCostUsd: AGENT_BUDGET.maxCostUsd - metrics.costUsd },
+    }, grounded.claims, agentRes.steps.flatMap(step => step.rows), req.lang) : undefined;
+    const agents = checked ? [metrics, checked.metrics] : [metrics];
+    const tokens = agents.reduce((sum, m) => ({
+      prompt: sum.prompt + m.tokens.prompt, completion: sum.completion + m.tokens.completion, total: sum.total + m.tokens.total,
+    }), { prompt: 0, completion: 0, total: 0 });
+    const estimatedCostUsd = metrics.costUsd + (checked?.metrics.costUsd ?? 0);
+    const maskedAll = inputMask.masked + agentRes.maskedCount + (checked?.maskedCount ?? 0);
     const privacySummary = {
       maskedCount: maskedAll,
       kinds: inputMask.kinds,
@@ -317,87 +328,27 @@ export async function runInvestigation(
       replacements: inputMask.replacements,
     };
 
-    // Out of steps or model error -> explicit "not_finished", show what was found, propose NOTHING!
-    if (!agentRes.ok) {
-      const result: InvestigateResultEvent = {
-        caseId: req.caseId,
-        runRecordId,
-        role,
-        mode: "ai",
-        modeLabel: cfg.modeLabel,
-        model: cfg.model,
-        status: "not_finished",
-        verdictStatus: "not_proven",
-        verdict: "not_finished",
-        contradiction: false,
-        headline: "Not finished — agent stopped before reaching a verified conclusion",
-        story: `Stopped after ${agentRes.steps.length} tool step(s): ${agentRes.reason}`,
-        claims: [],
-        droppedClaimsCount: 0,
-        proposals: [],
-        refused: [],
-        verdicts: [],
-        draftTemplates: [],
-        privacy: privacySummary,
-        stepsCount: agentRes.steps.length,
-        elapsedMs: Date.now() - t0,
-        tokens: agentRes.metrics.tokens,
-        estimatedCostUsd: agentRes.metrics.costUsd,
-        budget: AGENT_BUDGET,
-      };
-      saveRunRecord({
-        runId: runRecordId,
-        caseId: req.caseId,
-        recordedAt: new Date(t0).toISOString(),
-        mode: "ai",
-        modeLabel: cfg.modeLabel,
-        model: cfg.model,
-        status: "not_finished",
-        durationMs: result.elapsedMs,
-        tokens: result.tokens,
-        costUsd: result.estimatedCostUsd,
-        maskedCount: maskedAll,
-        agents: [agentRes.metrics],
-        steps: agentRes.steps,
-        verdicts: [],
-        drafts: [],
-        refused: [],
-        result,
-      });
-      return result;
-    }
-
-    // Ground claims strictly against returned tool rows, unmask human-facing copy, and run Gate on typed actions!
-    const { claims, dropped } = validateClaims(agentRes.output.claims, agentRes.returnedRows);
-    const verdicts: AgentVerdictEvent[] = claims.map((cl) => ({
-      agent: "investigator",
-      claimId: cl.id,
-      status: "accepted",
-      reason: `Verified against ${cl.rowIds.join(", ")}`,
-      rowIds: cl.rowIds,
-    }));
+    const finished = agentRes.ok && (!checked || checked.ok) && estimatedCostUsd <= AGENT_BUDGET.maxCostUsd
+      && Date.now() - t0 <= AGENT_BUDGET.maxMs;
+    const output = finished ? agentRes.output : undefined;
+    const verdicts: AgentVerdictEvent[] = checked?.ok ? checked.output.verdicts.map((v, i) => ({
+      agent: "checker", claimId: v.claimId, rowIds: grounded.claims[i].rowIds,
+      status: v.verdict === "accept" ? "accepted" : "rejected", reason: unmask(v.reason, run),
+    })) : [];
     for (const v of verdicts) hooks.onVerdict?.(v);
-
-    // Unmask any privacy tokens inside actions/story ONLY for Gate + human display.
-    const unmaskedActions = maskDeep(agentRes.output.actions, run); // keep typed structure; unmask strings cleanly:
-    void unmaskedActions;
-    const actionsForGate = agentRes.output.actions.map((a) => ({
-      ...a,
-      reason: unmask(a.reason, run),
-      ...(a.template ? { template: unmask(a.template, run) } : {}),
-    }));
-
-    const gate = applyGate(req.caseId, actionsForGate, agentRes.returnedRows, settings);
+    const claims = grounded.claims.filter((_, i) => verdicts[i]?.status === "accepted");
+    const dropped = grounded.dropped + grounded.claims.length - claims.length;
+    const gate = gateReviewed(req.caseId, output?.actions ?? [], returnedRows, claims, verdicts, run, settings);
     for (const ref of gate.refused) hooks.onRefused?.({ agent: "gate", refusal: ref });
     for (const draft of gate.draftTemplates) hooks.onDraft?.({ agent: "writer", draft });
 
     const answeredIds = new Set(getHumanAnswersForCase(req.caseId).map((a) => a.questionId));
-    const question: AgentQuestion | undefined = agentRes.output.question && !answeredIds.has(agentRes.output.question.id)
+    const question: AgentQuestion | undefined = output?.question && !answeredIds.has(output.question.id)
       ? {
-          id: agentRes.output.question.id,
-          prompt: unmask(agentRes.output.question.prompt, run),
-          options: agentRes.output.question.options?.map((o) => unmask(o, run)),
-          impact: unmask(agentRes.output.question.impact, run),
+          id: output.question.id,
+          prompt: unmask(output.question.prompt, run),
+          options: output.question.options?.map((o) => unmask(o, run)),
+          impact: unmask(output.question.impact, run),
         }
       : undefined;
 
@@ -408,12 +359,12 @@ export async function runInvestigation(
       mode: "ai",
       modeLabel: cfg.modeLabel,
       model: cfg.model,
-      status: question ? "ask_human" : "complete",
-      verdictStatus: question ? "ask_human" : agentRes.output.verdictStatus,
-      verdict: agentRes.output.verdict,
-      contradiction: agentRes.output.contradiction,
-      headline: unmask(agentRes.output.headline, run),
-      story: unmask(agentRes.output.story, run),
+      status: !output ? "not_finished" : question ? "ask_human" : "complete",
+      verdictStatus: !output ? "not_proven" : question ? "ask_human" : dropped ? "not_proven" : output.verdictStatus,
+      verdict: !output ? "not_finished" : dropped ? "not_proven" : output.verdict,
+      contradiction: Boolean(output && !dropped && output.contradiction),
+      headline: !output ? "Not finished — review incomplete" : dropped ? "Some claims could not be verified" : unmask(output.headline, run),
+      story: !output || dropped ? claims.map(c => unmask(c.text, run)).join(" ") : unmask(output.story, run),
       claims: claims.map((cl) => ({ ...cl, text: unmask(cl.text, run) })),
       droppedClaimsCount: dropped,
       proposals: gate.proposals,
@@ -424,8 +375,8 @@ export async function runInvestigation(
       ...(question ? { question } : {}),
       stepsCount: agentRes.steps.length,
       elapsedMs: Date.now() - t0,
-      tokens: agentRes.metrics.tokens,
-      estimatedCostUsd: agentRes.metrics.costUsd,
+      tokens,
+      estimatedCostUsd,
       budget: AGENT_BUDGET,
     };
 
@@ -441,7 +392,7 @@ export async function runInvestigation(
       tokens: result.tokens,
       costUsd: result.estimatedCostUsd,
       maskedCount: maskedAll,
-      agents: [agentRes.metrics],
+      agents,
       steps: agentRes.steps,
       verdicts,
       drafts: gate.draftTemplates,
