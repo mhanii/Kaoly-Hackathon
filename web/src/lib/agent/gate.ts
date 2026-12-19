@@ -304,7 +304,7 @@ export function applyGate(
     }
 
     if (act.action === "block_invoice") {
-      const invIds = act.targetIds.filter((id) => INVOICE_BY_ID.has(id) && allowedSet.has(INVOICE_BY_ID.get(id)!.clientRef));
+      const invIds = [...new Set(act.targetIds.filter((id) => INVOICE_BY_ID.has(id) && allowedSet.has(INVOICE_BY_ID.get(id)!.clientRef)))];
       if (!invIds.length && act.invoiceId && INVOICE_BY_ID.has(act.invoiceId) && allowedSet.has(INVOICE_BY_ID.get(act.invoiceId)!.clientRef)) {
         invIds.push(act.invoiceId);
       }
@@ -315,29 +315,36 @@ export function applyGate(
       }
       let totalDelta = 0;
       const lines = [];
+      const credited: string[] = [];
       for (const inv of invoices) {
         const priced = inv.visitId ? priceVisitFromSlice(inv.visitId, refs) : null;
-        const due = priced ? priced.price.totalHt : 0;
+        if (!priced || !returnedRows.has(inv.id)) {
+          refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused: missing invoice or pricing evidence for ${inv.id}.`, rowIds });
+          continue;
+        }
+        const due = priced.price.totalHt;
         const delta = Math.round(((inv.totalHt ?? 0) - due) * 100) / 100;
         if (delta <= 0.01) {
           refused.push({ action: act.action, targetIds: [inv.id], reason: `Refused credit on ${inv.id}: charged ${eur(inv.totalHt ?? 0)} HT vs due ${eur(due)} HT (not overcharged).`, rowIds });
           continue;
         }
         totalDelta = Math.round((totalDelta + delta) * 100) / 100;
+        credited.push(inv.id);
         lines.push({ label: `Credit ${inv.id} (${inv.visitId ?? "visit"})`, qty: 1, unitHt: delta, totalHt: delta });
       }
       if (totalDelta > 0.01) {
         const p = signDraft(caseId, {
           kind: "block_invoice",
-          title: `Hold / credit ${invoices.map((i) => i.id).join(" + ")}: ${eur(totalDelta)} HT`,
+          title: `Hold / credit ${credited.join(" + ")}: ${eur(totalDelta)} HT`,
           why: act.reason,
           rule: RULES.invoice_block,
-          evidence: ev,
+          evidence: [...ev, ...credited.filter((id) => !ev.some((e) => e.rowId === id))
+            .flatMap((id) => evidenceFromIds([id], returnedRows, act.reason))],
           needsApproval: true,
           owner: ownerFor(totalDelta, true),
           lines,
           amountHt: totalDelta,
-        }, { block: invoices.map((i) => i.id), totalDelta });
+        }, { block: credited, totalDelta });
         if (!seenIds.has(p.id)) { seenIds.add(p.id); proposals.push(p); }
       }
       continue;
@@ -398,8 +405,17 @@ export function applyGate(
       // Never send automatically; validate {{variables}} strictly via fill() if template provided!
       const rawTemplate = (act.template ?? "").trim();
       const targetInv = act.invoiceId ?? act.targetIds.find((id) => INVOICE_BY_ID.has(id)) ?? entry.invoiceId;
+      const invoice = targetInv && INVOICE_BY_ID.get(targetInv);
+      if (targetInv && (!invoice || !allowedSet.has(invoice.clientRef))) {
+        refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: invoice not found for this customer.", rowIds });
+        continue;
+      }
       const values = buildTemplateValues(caseId, targetInv);
-      let message = rawTemplate || `Bonjour {{contact.name}}, suite à notre vérification pour {{customer.name}}, nous revenons vers vous concernant votre dossier. Bien cordialement, {{sender.name}}.`;
+      const message = rawTemplate || `Bonjour {{customer.name}}, suite à notre vérification, nous revenons vers vous concernant votre dossier. Bien cordialement, {{sender.name}}.`;
+      if (/\p{N}|€|\beuros?\b/iu.test(message.replace(/\{\{[^{}]*\}\}/g, ""))) {
+        refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: use {{variables}} for amounts, dates and identifiers in the reply.", rowIds });
+        continue;
+      }
       // Guard: strip any false "sent" claim from model text
       if (/\b(?:virement exécuté|email envoyé|message envoyé|facture supprimée|status=sent)\b/i.test(message)) {
         refused.push({ action: act.action, targetIds: act.targetIds, reason: "Refused: customer message cannot claim an automated send or payment execution.", rowIds });

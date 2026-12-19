@@ -3,7 +3,7 @@ import type { InvestigateStreamEvent } from "@/lib/agent/types";
 /** POST streams can split a field, an accent or even the event boundary. */
 export async function readInvestigation(
   response: Response,
-  receive: (event: InvestigateStreamEvent) => void,
+  receive: (event: InvestigateStreamEvent) => void | Promise<void>,
 ) {
   if (
     !response.ok ||
@@ -47,7 +47,7 @@ export async function readInvestigation(
           (!Array.isArray(data?.claims) || !Array.isArray(data?.proposals))
         )
           throw new Error("Invalid result");
-        receive({ event, data });
+        await receive({ event, data });
         if (event === "result" || event === "error") return;
       }
       if (done) throw new Error("Interrupted");

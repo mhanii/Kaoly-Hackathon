@@ -1,23 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
-import {
-  useScroll,
-  motion,
-  useTransform,
-  useReducedMotion,
-  useSpring,
-} from "motion/react";
+import { useScroll, motion, useTransform, useSpring } from "motion/react";
 import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import { Horse } from "@/components/brand/Horse";
 import { LanguageSwitch, useLang, Wordmark } from "@/components/ui";
-import { Scene } from "./Scene";
+import { Scene, useStillMode } from "./Scene";
 import { dispute } from "./dispute";
 
 export function Hero() {
   const { t } = useLang();
   const [paused, setPaused] = useState(false);
-  const reduced = useReducedMotion();
+  const reduced = useStillMode();
   const [stride, setStride] = useState<"run" | "brake" | "look" | "rest">(
     "run",
   );
@@ -115,7 +109,7 @@ export function Hero() {
             className="foyer-stallion"
             ref={horse}
             style={{ y: travel }}
-            aria-disabled={paused}
+            disabled={!moving}
             aria-label={t(
               "Rejouer le galop de Churro",
               "Replay Churro’s gallop",

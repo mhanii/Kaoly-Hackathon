@@ -37,24 +37,25 @@ button:disabled{opacity:.26;cursor:default}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 nav{position:relative;flex:1;height:44px}
 nav button{position:relative;flex:1;height:100%}
-nav button:before{content:"";display:block;background:#46433f;height:3px;margin-right:4px;border-radius:2px}
-nav button.done:before,nav button:hover:before{background:var(--accent)}
+nav button:before,nav button span{display:block;height:3px;margin-right:4px}
+nav button:before{content:"";background:#46433f}
+nav button span{position:relative;margin-top:-3px;transform-origin:left;background:var(--accent)}
+nav button:hover:before{background:var(--accent)}
 nav button[aria-current]:after{content:"";position:absolute;top:calc(50% - 5px);width:10px;height:10px;background:var(--accent);left:0}
-#progress{position:absolute;left:0;right:4px;height:3px;transform-origin:left;background:var(--accent);pointer-events:none}
 #count{min-width:54px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .controls{gap:8px}
 .controls button{border-radius:50%;border:1px solid #53514d;width:46px;height:46px;display:grid;place-items:center}
 .controls button:not(:disabled):hover{background:#33271f}
-#hint{margin-right:12px;color:var(--soft)}
-#open{display:block;position:absolute;top:89%;left:50%;translate:-50% -50%;font-weight:600;font-size:clamp(16px,1.5vw,26px);padding:.92em 1.6em;background:var(--accent);border-radius:99px;color:#160e0c;white-space:nowrap;text-decoration:none}
+#hint,#offer{width:150px;text-align:center;color:var(--soft)}
+#open{display:grid;place-items:center;position:absolute;top:92%;left:50%;translate:-50% -50%;font-weight:600;font-size:clamp(16px,min(1.5vw,2.5vh),26px);min-height:44px;padding:.82em 1.6em;background:var(--accent);border-radius:99px;color:#160e0c;white-space:nowrap;text-decoration:none}
 #open[hidden]{display:none}
 #open:hover{background:#ffab68}
 #speech{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #next:not(:disabled){background:var(--ink);color:#151311;border-color:transparent}
 #next:not(:disabled):hover{background:var(--accent)}
-#open,#offer{position:absolute;left:50%;white-space:nowrap;translate:-50% -50%}
-#offer{color:var(--soft);font-size:14px;top:98%}
-#offer:hover{color:var(--accent)}
+.controls #offer{border:0;border-radius:0;height:44px}
+#offer[hidden],#hint[hidden]{display:none}
+.controls #offer:hover{color:var(--accent);background:none}
 dialog{padding:30px;max-width:min(540px,90vw);border:1px solid #51504b;border-radius:18px;background:#161412;color:var(--ink);font-size:clamp(17px,2.2vw,24px);letter-spacing:-.035em}
 dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p:first-child{margin-top:0}
 @media(max-width:760px){
@@ -63,12 +64,14 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
   footer{display:grid;grid-template-columns:auto 1fr;gap:0}
   nav{grid-column:1/-1;grid-row:1;justify-self:stretch;overflow:auto;scrollbar-width:none}
   nav button{min-width:44px}
-  #progress{min-width:524px}
-  .controls{justify-self:end}#hint{font-size:13px}
+  .controls{justify-self:end}#hint,#offer{width:min(37vw,143px);font-size:13px}
+  #open{top:90%}
 }
 @media(max-height:520px){
   main{padding:0 3vw}footer{display:flex;gap:10px}#hint{display:none}nav button{min-width:0}
-  #progress{min-width:0}header{height:40px}small{max-width:none}
+  header{height:40px}small{max-width:none}
+  #open{top:93%;font-size:15px;padding:.55em 1.25em}
+  #offer{width:94px}
 }
 </style>
 <main>
@@ -101,7 +104,6 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
       <g id="back"></g><g id="front"></g>
     </svg>
     <canvas id="horse" aria-hidden="true"></canvas>
-    <button id="offer" hidden>Our offer ↗</button>
     <a id="open" hidden href="/">Open the live product</a>
     <figcaption id="speech" aria-live="polite"></figcaption>
   </figure>
@@ -110,6 +112,7 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     <nav aria-label="Chapters"></nav>
     <div class="controls">
       <span id="hint">Scroll or use arrows</span>
+      <button id="offer" aria-haspopup="dialog" hidden>Our offer ↗</button>
       <button id="prev" aria-label="Previous beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
       <button id="next" aria-label="Next beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
     </div>
@@ -333,78 +336,59 @@ dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p
     }
   }
 
-  function draw(canvas, state = "idle", ms = 0) {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssWidth = canvas.clientWidth,
-      cssHeight = canvas.clientHeight;
-    const w = Math.round(cssWidth * dpr),
-      h = Math.round(cssHeight * dpr);
-    if (!w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-      // An unstyled standalone canvas takes its dimensions from its bitmap.
-      // Don't let high-DPI resizing double its layout size on every frame.
-      if (dpr > 1 && canvas.clientWidth === w && w !== cssWidth) canvas.style.width = cssWidth + "px";
-      if (dpr > 1 && canvas.clientHeight === h && h !== cssHeight)
-        canvas.style.height = cssHeight + "px";
-    }
-    ctx.clearRect(0, 0, w, h);
-    const p = art(state, ms), size = N;
-    // Neighbours share a single integer boundary. A transparent gutter
-    // otherwise reads as a cut through the flank on dark backgrounds.
-    const side = Math.min(w, h);
-    const x0 = Math.floor((w - side) / 2),
-      y0 = Math.floor((h - side) / 2);
-    const edges = new Int32Array(size + 1);
-    for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
-    const rim = Math.round((side / size) * 0.3);
-    if (state === "thinking" && side >= 56) ground(ctx, ms, x0, y0, side);
-    if (state === "approved" && side >= 56) burst(ctx, ms, x0, y0, side);
-    if (state === "blocked" && side >= 56) skid(ctx, ms, x0, y0, side);
-    for (let i = 0; i < p.length; i++) {
-      if (!p[i]) continue;
-      const col = i % size,
-        row = Math.floor(i / size);
-      const x = x0 + edges[col],
-        y = y0 + edges[row];
-      const width = Math.max(1, edges[col + 1] - edges[col]);
-      const height = Math.max(1, edges[row + 1] - edges[row]);
-      ctx.fillStyle = colors[p[i]];
-      ctx.fillRect(x, y, width, height);
-      if (side >= 6 * size) {
-        ctx.fillStyle = "rgba(76,20,0,.16)";
-        ctx.fillRect(x, y + height - 1, width, 1);
-        ctx.fillRect(x + width - 1, y, 1, height - 1);
-      }
-      // Rim light on exposed edges only, so the silhouette stays legible
-      // even as the orange mesh behind the hero crosses the coat colour.
-      if (rim) {
-        ctx.fillStyle = p[i] < 3 ? "#fc762f" : "#ffcf79";
-        if (!p[i - size]) ctx.fillRect(x, y, width, rim);
-        if (!col || !p[i - 1]) ctx.fillRect(x, y, rim, height);
-        ctx.fillStyle = "#952b0b";
-        if (!p[i + size]) ctx.fillRect(x, y + height - rim, width, rim);
-        if (col === size - 1 || !p[i + 1]) ctx.fillRect(x + width - rim, y, rim, height);
-      }
-    }
+  // A fixed 4× pixel buffer avoids a layout read, thousands of individual
+  // canvas fills and any bitmap reallocations while the camera zooms.
+  const cell=4, side=N*cell;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=side;
+  const pen=sprite.getContext('2d');
+  const image=pen.createImageData(side,side);
+  const pixels=new Uint32Array(image.data.buffer);
+  const rgba=new Uint8ClampedArray(4);
+  const packed=new Uint32Array(rgba.buffer);
+  function paintColor(hex){
+    const c=parseInt(hex.slice(1),16);
+    rgba.set([c>>16,(c>>8)&255,c&255,255]);
+    return packed[0];
   }
-  window.Horse = { draw };
+  const palette=colors.map(paintColor), light=paintColor('#ffcf79'), shadow=paintColor('#952b0b');
+  function draw(canvas,state,ms){
+    const ctx=canvas.getContext('2d');
+    const p=art(state,ms);
+    pixels.fill(0);
+    for(let i=0;i<p.length;i++){
+      if(!p[i])continue;
+      const col=i%N, top=(Math.floor(i/N)*side+col)*cell;
+      const rim=p[i]<3?palette[4]:light;
+      for(let j=0;j<cell;j++){
+        const k=top+j*side;
+        const base=j===0&&!p[i-N]?rim:j===cell-1&&!p[i+N]?shadow:palette[p[i]];
+        pixels.fill(base,k,k+cell);
+        if((!col||!p[i-1])&&base!==shadow)pixels[k]=rim;
+        if(col===N-1||!p[i+1])pixels[k+cell-1]=shadow;
+      }
+    }
+    pen.putImageData(image,0,0);
+    ctx.clearRect(0,0,side,side);
+    if(state==='thinking')ground(ctx,ms,0,0,side);
+    if(state==='approved')burst(ctx,ms,0,0,side);
+    if(state==='blocked')skid(ctx,ms,0,0,side);
+    ctx.drawImage(sprite,0,0);
+  }
+  window.Horse={draw,side};
 })();
 const $ = id => document.getElementById(id);
-const chapters = ["The complaint", "Masking", "Again", "The contract", "The disputed invoice", "Four invoices", "What’s at stake", "The missing rule", "A human decision", "The draft", "Approval", "The phone rings"].map((name,i)=>[i,name]);
+const chapters = ["The complaint", "Masking", "Again", "The contract", "The disputed invoice", "Four invoices", "What’s at stake", "The missing rule", "A human decision", "The draft", "Approval", "The phone rings"];
 const last = chapters.length-1, nav = document.querySelector("nav");
-const stops = chapters.map(([start,name]) => {
+const stops = chapters.map((name,start) => {
   const button = document.createElement("button");
   button.title = name;
   button.setAttribute("aria-label", name);
   button.onclick = () => go(start);
+  button.append(document.createElement("span"));
   nav.append(button);
   return button;
 });
-nav.insertAdjacentHTML("beforeend",'<span id="progress"></span>');
 const clamp = n => Math.min(1,Math.max(0,n));
 const ease = n => n*n*(3-2*n);
 const mix = (a,b,t) => a+(b-a)*t;
@@ -429,7 +413,7 @@ const invoices = [
 ];
 const rect=(x,y,w,h,fill,r=0,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`;
 const ivory='#fbfaf6', orange='#ff833d', black='#141310';
-let paints;
+let paints, descriptions;
 // One playhead, no accumulated deltas. Rebuild geometry on aspect changes only.
 function compose(phone,box){
   const p=(narrow,wide)=>phone?narrow:wide;
@@ -439,13 +423,17 @@ function compose(phone,box){
   $('back').replaceChildren();
   $('front').replaceChildren();
   paints=[];
-  function layer(start,end,content,pose=()=>'',plane='front'){
+  descriptions=chapters.map(name=>new Set([name]));
+  function layer(start,end,content,pose=()=>'',plane='front',lead=0){
     const node=document.createElementNS('http://www.w3.org/2000/svg','g');
     node.innerHTML=content;
     $(plane).append(node);
+    // Collect legible stops once, never the scrambled letters between them.
+    const words=Array.from(node.querySelectorAll('text'),el=>el.textContent).filter(Boolean).join(' ');
+    if(words) for(let i=Math.ceil(start);i<=end;i++) descriptions[i].add(words);
     let shown;
     paints.push(t=>{
-      const opacity=phase(t,start-.49,start-.14)*(1-phase(t,end+.14,end+.49));
+      const opacity=phase(t+lead,start-.49,start-.14)*(1-phase(t+lead,end+.14,end+.49));
       if(!opacity && shown===false) return;
       shown=opacity>0;
       node.style.opacity=opacity;
@@ -453,32 +441,36 @@ function compose(phone,box){
     });
     return node;
   }
+  // Lead the action with the next caption; a wheel can stop mid-transition.
   const title=(n,words,fs=p(37,68))=>layer(n,n,lines(C,p(64,90),words,fs,'display',610),
-    t=>move(0,28*(1-phase(t,n-.56,n)-phase(t,n,n+.56))));
+    t=>move(0,28*(1-phase(t,n-.69,n-.14)-phase(t,n,n+.34))),'front',.14);
   const sub=(n,words,y=p(560,584),fs=p(17,26))=>layer(n,n,lines(C,y,words,fs,'muted',450));
   const label=(x,y,s,kind='accent',size=p(12,17))=>text(x,y,s,size,'label '+kind);
   const icon=(id,x,y,s,color)=>`<g color="${color}">${use(id,x,y,s)}</g>`;
   // Orange shutters travel across the one field the server masked. Each tile
   // has its own clock so scrubbing backwards restores the exact same glyphs.
-  function shutters(n,x,y,width,size,from,to,inverted=false){
+  function shutters(n,pose,width,size,from,to,inverted=false){
     const slots=Math.max(from.length,to.length), cell=width/slots;
-    const before=layer(n,n+.18,text(0,0,from,size,'code '+(inverted?'rust':'dark')),()=>move(x,y));
-    const after=layer(n+.82,n+1,text(0,0,to,size,'code '+(inverted?'dark':'rust'),660),()=>move(x,y));
+    const before=layer(n,n+.18,text(0,0,from,size,'code '+(inverted?'rust':'dark')),pose);
+    const after=layer(n+.82,n+1,text(0,0,to,size,'code '+(inverted?'dark':'rust'),660),pose);
     const group=layer(n,n+1,repeat(slots,i=>`<g transform="translate(${(i-(slots-1)/2)*cell} 0)">
       ${rect(-cell*.46,-size,cell*.92,size*1.3,i%3?'#ff833d':'#ffc361',1)}
-      ${text(0,0,'',size*.88,'dark code',700)}</g>`),()=>move(x,y));
+      ${text(0,0,'',size*.88,'dark code',700)}</g>`),pose);
     const tiles=Array.from(group.children);
+    let previousTick;
     paints.push(t=>{
       if(t<n-.6||t>n+1.6)return;
-      const f=clamp(t-n);
+      // On the way back the decision must land before the first tile flips.
+      const f=clamp(inverted?(t-n-.26)/.74:t-n);
       before.style.opacity*=1-phase(f,.08,.26);
       after.style.opacity*=phase(f,.74,.92);
       const tick=Math.floor(f*32);
       tiles.forEach((tile,i)=>{
         const u=inverted?1-i/slots:i/slots;
         tile.style.opacity=phase(f,.04+u*.12,.16+u*.12)*(1-phase(f,.69+u*.12,.82+u*.12));
-        tile.lastElementChild.textContent='X7Q2H8N5BL9K'[(tick*7+i*5)%12];
+        if(tick!==previousTick)tile.lastElementChild.textContent='X7Q2H8N5BL9K'[(tick*7+i*5)%12];
       });
+      previousTick=tick;
     });
   }
 
@@ -494,12 +486,17 @@ function compose(phone,box){
     [336,480,290],[937,483,296],[937,483,306],[324,436,239]
   ];
   function interpolate(t){
-    const i=Math.floor(t), f=phase(t-i,.04,i===3?.68:.96);
-    return route[i].map((v,j)=>mix(v,route[Math.min(last,i+1)][j],f));
+    const i=Math.floor(t);
+    // The camera drops below the receipts before pulling back to reveal four.
+    return route[i].map((v,j)=>{
+      const end=i===3?.68:i===4&&j>0?.47:.96;
+      return mix(v,route[Math.min(last,i+1)][j],phase(t-i,.04,end));
+    });
   }
   const track=layer(0,last,rect(-1600,0,3200,1,'#ffffff38')+rect(-1600,-1,1600,2,orange)+rect(-4,-4,8,8,'#ffc361'),
     t=>move(...interpolate(t).slice(0,2)),'back');
-  const canvas=$('horse'), side=Math.ceil(p(192,328)*scale);
+  const canvas=$('horse'), side=Horse.side;
+  canvas.width=canvas.height=side;
   canvas.style.width=canvas.style.height=side+'px';
   paints.push(t=>{
     const [x,y,s]=interpolate(t);
@@ -522,11 +519,15 @@ function compose(phone,box){
   title(0,p('Another travel|charge.','Another travel charge.'));
   title(1,p('The name|stays behind.','The name stays behind.'));
   const mx=p(185,382), my=p(263,323), mw=p(350,690), mh=p(239,340);
-  const mailPos=t=>{
-    const f=phase(t,1.12,1.88);
-    return move(mix(mx,p(45,150),f),mix(my,p(474,498),f),1-.89*f)+` rotate(${-8*f}deg)`;
+  const saddle=t=>{
+    const [x,y,s]=interpolate(t);
+    return [x-s*.17,y-s*.76];
   };
-  layer(0,1.35,rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
+  const mailPos=t=>{
+    const f=phase(t,1.11,1.55), [x,y]=saddle(t);
+    return move(mix(mx,x,f),mix(my,y,f)-Math.sin(f*Math.PI)*p(50,100),1-.84*f)+` rotate(${-8*f}deg)`;
+  };
+  layer(0,1.18,rect(-mw/2,-mh/2,mw,mh,ivory,p(13,18))+
     icon('envelope',p(-143,-291),p(-93,-128),p(.44,.68),'#a93b08')+
     text(p(-118,-254),p(-87,-120),'Lyon · Accounting',p(14,22),'dark left',620)+
     text(p(154,311),p(-87,-120),p('1 Dec · 09:29','1 Dec 2026 · 09:29'),p(13,21),'right sub')+
@@ -535,22 +536,34 @@ function compose(phone,box){
     lines(p(-151,-302),p(6,21),p("Encore une facture de|déplacement alors qu'on a un|contrat. Merci de corriger.","Encore une facture de déplacement|alors qu'on a un contrat.|Merci de corriger."),p(22,36),'left dark',560)+
     text(p(-151,-302),p(98,143),'LY-F2026-03811',p(14,20),'left code sub')+
     text(p(151,302),p(98,143),'€219.66',p(18,25),'right dark',640),mailPos);
-  shutters(0,mx,my+p(-34,-42),p(311,534),p(17,28),example.sender,example.masked);
+  shutters(0,t=>mailPos(t)+move(0,p(-34,-42)),p(311,534),p(17,28),example.sender,example.masked);
+  // The same masked reference rides from the inbox to the contract register.
+  layer(1.88,2.27,rect(-56,-29,112,58,ivory,5)+rect(-43,-18,29,5,orange)+
+    text(0,12,example.masked,19,'code rust',660),t=>{
+      const [x,y]=saddle(t), f=phase(t,2.38,2.78);
+      return move(x,y+f*p(40,85),p(.52,1)*(1-f*.84))+` rotate(${-8+f*8}deg)`;
+    });
   sub(0,p('“Another travel charge despite|our contract. Please correct it.”','“Another travel charge despite our contract. Please correct it.”'));
   sub(1,`${example.count} name masked before AI review.`);
 
-  title(2,p('“Encore” means|“again”.','“Encore” means “again”.'));
-  layer(2,2,text(C,p(203,214),'Encore',p(64,100),'accent display',660)+
-    path(p('M85 218 Q185 211 283 218','M440 240 Q600 221 760 240'),4));
-  sub(2,'Churro follows that word.',p(580,620));
+  title(2,p('Has this happened|before?','Has this happened before?'));
+  layer(2,2,text(C,p(198,231),'“Encore”',p(62,122),'accent display',660)+
+    path(p('M93 212 Q185 206 277 212','M412 253 Q600 239 788 253'),4)+
+    text(C,p(244,300),'“Again.”',p(19,29),'muted'));
+  sub(2,'Churro checks the records.',p(580,620));
   const stations=[['envelope','Inbox'],['contract','Contracts'],['sheet','Job sheets'],['receipt','EBP']];
   stations.forEach(([symbol,name],i)=>{
     const x=p(45+i*93,150+i*300);
     const station=(color,kind)=>icon(symbol,0,0,p(.62,.91),color)+text(0,p(46,66),name,p(15,24),kind,580);
-    const pose=t=>move(x,p(471,500)+phase(t,4.11,4.65)*120);
-    layer(1.85,4,station('#aaa59e','muted'),pose);
+    const pose=t=>move(x+(1-phase(t,1.38,2))*W*.55,p(471,500)+phase(t,4.11,4.65)*120);
+    const unlit=layer(1.85,4,station('#aaa59e','muted'),pose);
     const lit=layer(1.85,4,station(orange,'accent'),pose);
-    paints.push(t=>{if(t>1.5&&t<4.6)lit.style.opacity*=phase(interpolate(t)[0],x-p(50,100),x)});
+    paints.push(t=>{
+      if(t<1.35||t>4.6)return;
+      const f=phase(interpolate(Math.max(2,t))[0],x-p(50,100),x);
+      unlit.style.opacity*=1-f;
+      lit.style.opacity*=f;
+    });
   });
   title(3,p('Travel is|covered.','Travel is covered.'));
   layer(3,3,label(C,p(173,150),'CT-LY-1444   /   PREMIUM')+
@@ -594,11 +607,11 @@ function compose(phone,box){
   // A missing exclusion is a question, not an invitation to invent policy.
   title(7,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
   title(8,p('A human sets|the rule.','A human sets the rule.'));
-  const gateX=p(252,533),gateY=p(491,480);
-  layer(7,8,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
-    ()=>move(gateX,gateY,p(.69,1)));
-  layer(7,8,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
-    t=>move(gateX,gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,7.35,7.96)}deg)`);
+  const gateX=t=>p(252,533)+W*.55*(1-phase(t,6.28,6.96)-phase(t,8.18,8.77)),gateY=p(491,480);
+  layer(6.83,8.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
+    t=>move(gateX(t),gateY,p(.69,1)));
+  layer(6.83,8.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
+    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,7.58,7.98)}deg)`);
   const qx=p(C,856),qy=p(180,198);
   layer(7,8,label(qx,qy,'LY25-4997   /   €289.20')+
     text(qx,qy+p(42,66),'“problème d’utilisation”',p(29,43),'display',590)+
@@ -606,7 +619,7 @@ function compose(phone,box){
   sub(7,'The contract doesn’t say. Churro asks.',p(555,590));
   const decision=(wide,words,checked)=>rect(-wide/2,-26,wide,52,checked?orange:ivory,26)+
     (checked?icon('check',-wide/2+28,0,.9,black):'')+text(checked?11:0,8,words,22,'dark',640);
-  layer(8,8,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
+  layer(7.83,8,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
   sub(8,'Saved as a company rule.',p(555,590));
 
   // Only an approved template gets the invoice reference back. Its field
@@ -615,23 +628,28 @@ function compose(phone,box){
   title(9,p('Ready for|review.','Ready for review.'));
   title(10,p('A human|approves.','A human approves.'));
   const dx=p(C,376),dy=p(263,326),dw=p(352,680),dh=p(240,342);
-  layer(9,10,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
+  const px=p(209,686),py=p(264,298),pw=p(225,305),ph=p(340,364);
+  const replyPos=t=>{
+    const f=phase(t,10.14,10.71);
+    const arc=p(44,125)*Math.sin(f*Math.PI);
+    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,10.14,10.48));
+  };
+  layer(9,10.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
     icon('envelope',p(-142,-287),p(-90,-124),p(.45,.69),'#a93b08')+
     label(p(-116,-247),p(-85,-118),'BRÉVANE   /   REPLY','left sub')+
     rect(-dw*.44,p(-68,-91),dw*.88,1,'#d6d1ca')+
     lines(0,p(-38,-34),greeting.text.trim().replace(' la facture',p('|la facture',' la facture')),p(21,32),'dark',570),
-    t=>move(dx,dy,1-phase(t,10.21,10.85)*.64));
-  shutters(9,dx,dy+p(17,20),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
-  const buttonY=dy+p(77,107);
+    replyPos);
+  shutters(9,t=>replyPos(t)+move(0,p(17,20)),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
+  const buttonY=p(77,107);
   layer(9,9,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
-    t=>move(dx,buttonY,p(.83,1)*(1-.06*phase(t,9.1,9.27))));
-  layer(9.58,10,decision(226,'Approved',true),()=>move(dx,buttonY,p(.83,1)));
-  layer(9,9.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,9,9.27)*24,buttonY+16-phase(t,9,9.27)*15,p(.74,1)));
+    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,9.1,9.27))));
+  layer(9.75,10,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
+  layer(9,9.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,9,9.27)*24,dy+buttonY+16-phase(t,9,9.27)*15,p(.74,1)));
   sub(9,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
   sub(10,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
 
   title(11,'The phone rings.');
-  const px=p(209,686),py=p(264,310),pw=p(225,305),ph=p(340,386);
   const ring=t=>{
     const f=phase(t,10.33,11);
     return move(px,py+45*(1-f),.6+.4*f)+` rotate(${Math.sin(f*23)*7*(1-f)}deg)`;
@@ -639,16 +657,16 @@ function compose(phone,box){
   layer(11,11,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
     rect(-pw/2+6,-ph/2+6,pw-12,ph-12,'#24211e',31,'#413d36')+
     rect(-39,-ph/2+14,78,17,'#080807',10)+rect(-44,ph/2-19,88,4,'#acaaa5',2)+
-    icon('envelope',0,p(-99,-113),p(.74,.91),orange)+
-    label(0,p(-54,-63),'BRÉVANE','accent')+
+    icon('envelope',0,p(-99,-106),p(.74,.91),orange)+
+    label(0,p(-54,-61),'BRÉVANE','accent')+
     rect(-pw*.446,p(-32,-35),pw*.892,p(139,159),ivory,18)+
-    lines(0,p(-1,3),greeting.text.trim().replace(', ',',|').replace(' la facture','|la facture')+'|'+field.text+stop.text,p(18,23),'dark',570),ring);
+    lines(0,p(7,16),greeting.text.trim().replace(', ',',|').replace(' la facture','|la facture')+'|'+field.text+stop.text,p(18,23),'dark',570),ring);
   for(const side of [-1,1])for(let k=0;k<3;k++){
     const r=p(14,28)+k*p(9,17);
     layer(10.84+k*.13,11.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
       t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,10.55,11)*.28));
   }
-  sub(11,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(471,531),p(17,23));
+  sub(11,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(467,515),p(17,23));
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 let unit, frame, destination, position=0, current=-1;
@@ -656,26 +674,24 @@ function paint(){
   const raw=clamp(scrollY/(last*unit))*last;
   position=reduced.matches?Math.round(raw):raw;
   for(const draw of paints) draw(position);
-  const chapter=chapters.findLastIndex(([start])=>start<=position+.001);
-  const [start]=chapters[chapter], end=chapters[chapter+1]?.[0]??last;
-  $("progress").style.transform=`scaleX(${(chapter+clamp((position-start)/(end-start)))/chapters.length})`;
+  stops.forEach((button,j)=>{
+    button.firstElementChild.style.transform=`scaleX(${clamp(position-j)})`;
+  });
   const beat=Math.round(position);
   $("open").hidden=$("offer").hidden=position<last-.08;
+  $("hint").hidden=!$("offer").hidden;
   if(current===beat) return;
   current=beat;
-  const active=chapters.findLastIndex(([start])=>start<=beat);
   stops.forEach((button,j)=>{
-    button.classList.toggle("done",j<active);
-    if(j===active) button.setAttribute("aria-current","step");
+    if(j===beat) button.setAttribute("aria-current","step");
     else button.removeAttribute("aria-current");
   });
-  nav.scrollLeft=stops[active].offsetLeft-nav.clientWidth/2;
-  $("count").textContent=`${String(active+1).padStart(2,"0")} / 12`;
-  $("hint").textContent=beat===0?"Scroll or use arrows":beat===last?"Home to replay":"";
+  nav.scrollLeft=stops[beat].offsetLeft-nav.clientWidth/2;
+  $("count").textContent=`${String(beat+1).padStart(2,"0")} / ${chapters.length}`;
+  $("hint").textContent=beat===0?"Scroll or use arrows":chapters[beat];
   $("prev").disabled=beat===0;
   $("next").disabled=beat===last;
-  $("speech").textContent=chapters[active][1]+". "+Array.from(document.querySelectorAll("#front>g,#back>g"))
-    .filter(n=>Number(n.style.opacity)>.45).flatMap(n=>Array.from(n.querySelectorAll("text"),el=>el.textContent)).join(". ");
+  $("speech").textContent=Array.from(descriptions[beat]).join(". ");
 }
 function interrupt(){
   cancelAnimationFrame(frame);
@@ -684,11 +700,12 @@ function interrupt(){
 function go(beat){
   interrupt();
   const from=position, to=Math.max(0,Math.min(last,beat)), then=performance.now();
-  const ms=reduced.matches?0:Math.abs(from-to)>1.1?0:Math.max(from,to)===1||Math.max(from,to)===10?1900:1100;
+  const scrambles=[1,10].includes(Math.ceil(Math.max(from,to)));
+  const ms=reduced.matches||Math.abs(from-to)>1.1?0:scrambles?2000:1100;
   destination=to;
   function glide(now){
     const f=ms?clamp((now-then)/ms):1;
-    window.scrollTo(0,mix(from,to,ease(f))*unit);
+    window.scrollTo(0,mix(from,to,mix(f,ease(f),.35))*unit);
     if(f<1) frame=requestAnimationFrame(glide);
     else destination=undefined;
   }

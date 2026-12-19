@@ -13,6 +13,7 @@ import {
   PRICE_BY_REF,
   STAFF_BY_ID,
 } from "./data.ts";
+import { TITLES } from "../access/titles.ts";
 import { getHumanAnswersForCase } from "./memory.ts";
 import type { ChatToolDef } from "./model.ts";
 import type { AgentRole, AgentSystem, AgentToolName, AgentToolRow, Title } from "./types.ts";
@@ -244,10 +245,10 @@ export const TOOLS_BY_ROLE: Record<AgentRole, AgentToolName[]> = {
 };
 
 export const TOOLS_BY_TITLE: Record<Title, AgentToolName[]> = {
-  technician: ["get_plan", "get_job_sheets", "get_visits", "search_client_jobs", "get_stock_and_vans"],
-  dispatcher: ["get_plan", "get_visits", "get_job_sheets", "search_client_jobs", "get_calls", "get_stock_and_vans", "get_company_rules"],
-  accountant: ["get_invoices", "search_client_invoices", "get_contract", "get_emails", "get_prices", "get_company_rules", "get_job_sheets", "get_visits", "search_client_jobs", "get_customer_links"],
-  director: TOOL_SPECS.map((t) => t.name),
+  technician: [...TITLES.technician.tools],
+  dispatcher: [...TITLES.dispatcher.tools],
+  accountant: [...TITLES.accountant.tools],
+  director: [...TITLES.director.tools],
 };
 
 export function toChatToolDefs(allowed: AgentToolName[]): ChatToolDef[] {

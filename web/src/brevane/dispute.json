@@ -44,5 +44,43 @@
       "due": "2025-11-25",
       "reminders": "2"
     }
-  ]
+  ],
+  "sheets": [
+    {
+      "id": "LY26-4850",
+      "date": "2026-10-07",
+      "kind": "RETOUR",
+      "status": "TERMINEE",
+      "observation": null
+    },
+    {
+      "id": "LY26-5553",
+      "date": "2026-11-20",
+      "kind": "DEP",
+      "status": "TERMINEE",
+      "observation": null
+    },
+    {
+      "id": "LY25-1641",
+      "date": "2025-04-23",
+      "kind": "DEP",
+      "status": "TERMINEE",
+      "observation": null
+    },
+    {
+      "id": "LY25-4997",
+      "date": "2025-10-06",
+      "kind": "DEP",
+      "status": "TERMINEE",
+      "observation": "PROBLEME D'UTILISATION"
+    }
+  ],
+  "coverage": {
+    "id": "CT-LY-1444",
+    "plan": "Premium",
+    "start": "2023-05-01",
+    "status": "actif",
+    "machines": 5,
+    "covered": 5
+  }
 }
