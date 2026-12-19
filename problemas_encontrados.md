@@ -1,8 +1,8 @@
-Versión en español de bottlenecks_found.md (v3)
+Versión en español de bottlenecks_found.md (v4)
 
 # Cuellos de botella encontrados en Brévane
 
-**Versión 3, 19 dic 2026, 10:45.** Contrastada con cuatro análisis independientes: dinero, clientes, operaciones y causa raíz.
+**Versión 4, 19 dic 2026, 11:00.** Contrastada con cuatro análisis independientes: dinero, clientes, operaciones y causa raíz.
 Ideas de qué construir: [`ideas_de_solucion.md`](ideas_de_solucion.md).
 
 Fuente: el data room de Brévane, del 1 dic 2024 al 30 nov 2026. «El último año» significa de diciembre de 2025 a noviembre de 2026.
@@ -73,6 +73,7 @@ flowchart TD
 | 10 | Lyon cobra a clientes con contrato | unos 25 k€ al año por reembolsar; 421 disputas en dos años | Resultado, confianza | Alta |
 | 11 | Garantías de fabricante perdidas | unos 16 k€ al año | Resultado | Media |
 | 12 | Iniciales de técnicos compartidas en Lyon | desconocido | Calidad de datos | Alta |
+| 13 | Las instalaciones empiezan antes de pagar la entrada | **223 k€** de entradas y saldos aún abiertos (ya contados en el n.º 1) | Tesorería, ya incluido en el n.º 1 | Media, un solo análisis |
 
 ### 1. Facturas tardías y sin recordatorios
 **Cómo:** los clientes deben 1,9 M€ pasada la fecha de vencimiento. Medido sobre los libros, el cobro tarda unos 68 días de ventas, no los 50 que cita el director financiero. Colegios, hospitales y comedores de empresa pagan al cabo de unos 74 días.
@@ -121,6 +122,11 @@ flowchart TD
 **Cómo:** el 22 % de las visitas de Lyon está firmado como DDE o LMA, y cada código cubre a dos personas. Un LMA repara refrigeración, el otro cocinas.
 **Por qué importa:** nadie puede decir quién hizo el trabajo, de qué furgoneta salió la pieza ni a quién volver a enviar. Coste desconocido; usar el número de empleado no cuesta nada.
 
+### 13. Las instalaciones empiezan antes de pagar la entrada
+**Cómo:** de 87 instalaciones terminadas en las que la entrada ya estaba vencida pero sin pagar el día de la visita, en 81 el saldo final se pagó tarde o sigue vencido. Cuando la entrada se había pagado, fueron 39 de 122. 223 k€ (222.708 € IVA incluido) de esas entradas y saldos seguían abiertos el 30 de noviembre.
+**Por qué:** nuestra inferencia, no demostrada, es que nadie muestra al equipo de instalación el estado del pago.
+**Salvedades:** este dinero ya está contado dentro del cuello de botella 1. Un solo análisis, no contrastado por un segundo. No hay pruebas de que pagar primero fuera una norma, y el ahorro de una alerta es desconocido.
+
 ## Lo que dice la gente y lo que muestran los datos
 
 | Afirmación | Datos |
@@ -129,6 +135,7 @@ flowchart TD
 | Lyon tiene «la mitad de visitas de repetición» | Igual: 34 por cada 100 averías en ambas |
 | «Nuestros presupuestos salen en 48 horas» | Solo el 17 % |
 | «Facturamos todo» | Casi cierto en París, no en Lyon |
+| Lyon es «más rentable que París» | No respaldado (véase abajo) |
 | «La mitad de las llamadas preguntan cuándo viene el técnico» | Alrededor de una cuarta parte, o un tercio de las llamadas con motivo |
 | «Los lunes perdemos una llamada de cada tres» | Cierto: 32 % |
 
@@ -138,12 +145,14 @@ flowchart TD
 - Las facturas tardías hacen que los clientes paguen más tarde.
 - Las visitas de repetición hacen que los clientes se den de baja del contrato.
 - Se abandonan trabajos. Casi todos se terminan; el desperdicio está en las reclamaciones.
+- Se quedan instalaciones o ventas de equipos sin facturar. Los 906 proyectos aceptados hasta el 26 de septiembre de 2026 se facturaron.
+- Un plan de contrato o una cadena de restaurantes pierde dinero en conjunto.
 
 ## Aún por saber
 
-- Si Lyon es más rentable que París: no existe un reparto de costes.
+- El beneficio real por sede sigue sin conocerse, pero las pruebas disponibles no respaldan que Lyon sea más rentable. En reparaciones y contratos, tras salarios de técnicos y piezas, París se queda con cerca del 52 % y Lyon con cerca del 34 % (último año; excluye costes generales y servicios compartidos).
 - Si las 48 visitas previstas son duplicados reales o un artefacto de la exportación. En la práctica: confirmar con el cliente antes de cancelar.
-- Cuánto cuesta la espera de agosto en clientes perdidos.
+- Se desconoce el número de clientes perdidos por la espera de agosto.
 
 ## Corregido desde la versión 1
 

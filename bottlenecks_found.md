@@ -2,7 +2,7 @@
 
 [Versión en español](problemas_encontrados.md)
 
-**Version 3, 19 Dec 2026, 10:45.** Cross-checked by four independent analyses: money, customers, operations and root cause.
+**Version 4, 19 Dec 2026, 11:00.** Cross-checked by four independent analyses: money, customers, operations and root cause.
 Ideas for what to build: [`solution_ideas.md`](solution_ideas.md).
 
 Source: the Brévane data room, 1 Dec 2024 to 30 Nov 2026. "Last year" means December 2025 to November 2026.
@@ -73,6 +73,7 @@ flowchart TD
 | 10 | Lyon charges contract customers | about €25k a year to refund; 421 disputes in two years | Result, trust | High |
 | 11 | Missed manufacturer warranties | about €16k a year | Result | Medium |
 | 12 | Shared technician initials in Lyon | unknown | Data quality | High |
+| 13 | Installations start before the deposit is paid | **€223k** of deposits and balances still open (already counted in #1) | Cash, already inside #1 | Medium, one analysis |
 
 ### 1. Late invoices and no reminders
 **How:** customers owe €1.9M past the due date. Measured on the ledgers, payment takes about 68 days of sales, not the 50 quoted by the CFO. Schools, hospitals and company canteens pay after about 74 days.
@@ -121,6 +122,11 @@ flowchart TD
 **How:** 22% of Lyon visits are signed DDE or LMA, and each code covers two people. One LMA repairs refrigeration, the other kitchens.
 **Why it matters:** nobody can say who did the job, whose van the part came from, or who to send back. Cost unknown; using the employee number costs nothing.
 
+### 13. Installations start before the deposit is paid
+**How:** of 87 completed installations where the deposit was already due but unpaid on the visit day, 81 had the final balance paid late or still overdue. When the deposit had been paid, it was 39 of 122. €223k (€222,708 incl. VAT) of those deposits and balances was still open on 30 November.
+**Why:** our inference, not proven, is that nobody shows the installation team the payment status.
+**Caveats:** this cash is already counted inside bottleneck 1. One analysis, not re-checked by a second. There is no evidence that paying first was a rule, and the savings from an alert are unknown.
+
 ## What people say, and what the data shows
 
 | Claim | Data |
@@ -129,6 +135,7 @@ flowchart TD
 | Lyon has "half as many return visits" | The same: 34 per 100 breakdowns in both |
 | "Our quotes go out in 48 hours" | 17% do |
 | "We bill everything" | Nearly true in Paris, not in Lyon |
+| Lyon is "more profitable than Paris" | Not supported (see below) |
 | "Half of calls ask when the technician is coming" | About a quarter, or a third of calls with a reason |
 | "On Mondays we lose one call out of three" | True: 32% |
 
@@ -138,12 +145,14 @@ flowchart TD
 - Late invoices make customers pay later.
 - Return visits make customers drop their contract.
 - Jobs are abandoned. Almost all get finished; the waste is in the chasing.
+- Installations or equipment sales go uninvoiced. All 906 projects accepted up to 26 September 2026 were billed.
+- A contract plan or restaurant chain loses money overall.
 
 ## Still unknown
 
-- Whether Lyon is more profitable than Paris: no cost split exists.
+- True profit per site is still unknown, but the available evidence does not support the claim that Lyon is more profitable. On repairs and contracts, after technician wages and parts, Paris keeps about 52% and Lyon about 34% (last year; excludes overhead and shared services).
 - Whether the 48 planned visits are real duplicates or an export artefact. In practice: confirm with the customer before cancelling.
-- How much the August wait costs in lost customers.
+- The number of customers lost because of the August wait is unknown.
 
 ## Corrected since version 1
 
