@@ -25,7 +25,7 @@ window.Churro3D=function(canvas,opts){
   scene.add(sun,sun.target,rim,rim.target,hemi);
 
   // Stage marks along the road.
-  const L=.9,W=27,S=52,G=86,PX=99,K=118,O1=142,O2=156,O3=170,Q=188,E=206;
+  const L=.9,W=27,S=52,G=86,PX=99,O1=130,O2=146,O3=162,Q=180,E=198;
 
   // ---------- sky and floor share one kind of daylight
   const U={uWave:{value:0},uOrigin:{value:new T.Vector2()},uSky:{value:0},uGapA:{value:new T.Vector2(L,0)},uGapB:{value:new T.Vector2(-900,0)},uTrail:{value:new T.Vector2(0,0)},uRow:{value:new T.Vector4()},uBlob:{value:new T.Vector3()}};
@@ -62,7 +62,7 @@ window.Churro3D=function(canvas,opts){
     float heat=uWave>0.?exp(-pow((od-uWave)*1.3,2.)):0.;outgoingLight+=vec3(2.2,.75,.16)*heat;
     float lip=0.;if(uGapA.y>.001)lip+=exp(-ga*9.);if(uGapB.y>.001)lip+=exp(-gb*9.);outgoingLight+=vec3(1.6,.42,.07)*lip*(1.-day);
     if(uTrail.y>uTrail.x){float k=step(uTrail.x,wp.x)*step(wp.x,uTrail.y)*(1.-smoothstep(.07,.1,abs(wp.z)));outgoingLight=mix(outgoingLight,vec3(1.,.2,.025),k);}
-    vec3 hz=mix(vec3(.0125,.0062,.0035),vec3(.80,.69,.585),day);
+    vec3 hz=mix(vec3(.0125,.0062,.0035),vec3(.80,.69,.585),max(day,smoothstep(0.,.03,uSky)));
     outgoingLight=mix(outgoingLight,hz,smoothstep(16.,85.,far));
     #include <opaque_fragment>`);
   };
@@ -272,7 +272,7 @@ window.Churro3D=function(canvas,opts){
   const SN=14*9*3;
   function makeSlabs(){
     signs=[['Not','consulting.'],['Not a','new CRM.'],['Not a','chatbot.']].map(a=>slab(a,3,1.95,.34));
-    towns=[['Paris',-7.6],['Lyon',7]].map(([name,x])=>{const b=slab([name],2,.95,.2,{size:230});b.mesh.position.set(L+x,1.15,-9);return b});
+    towns=[['Paris',-7.6],['Lyon',6.9]].map(([name,x])=>{const b=slab([name],2,.95,.2,{size:230});b.mesh.position.set(L+x,1.15,-9);return b});
     shards=cubes(SN,satin);
     for(const s of signs){s.legs=[-1,1].map(k=>{const m=new T.Mesh(new T.BoxGeometry(.12,1,.12),new T.MeshStandardMaterial({color:'#b23a0a',roughness:.5}));m.castShadow=true;root.add(m);m.off=k;return m})}
   }
@@ -329,7 +329,7 @@ window.Churro3D=function(canvas,opts){
     for(const i of order){places[i]=left+sizes[i][0]/2;left+=sizes[i][0]+gap}
     wide=stacked?6:total;
     // On a phone they stand one above the other.
-    const lift=[];if(stacked){let top=.35;for(let i=n-1;i>=0;i--){const k=5.6/sizes[i][0];sizes[i]=[5.6,sizes[i][1]*k];lift[i]=top+sizes[i][1]/2+.75;top+=sizes[i][1]+1.15}}
+    const lift=[];if(stacked){let top=.35;for(let i=n-1;i>=0;i--){const k=5.6/sizes[i][0];sizes[i]=[5.6,sizes[i][1]*k];lift[i]=top+sizes[i][1]/2+.75;top+=sizes[i][1]+1.5}}
     list.forEach((item,i)=>{
       const tex=item.video?new T.VideoTexture(item.media):new T.CanvasTexture(item.media);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
       const [w,h]=sizes[i],mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));
@@ -353,36 +353,32 @@ window.Churro3D=function(canvas,opts){
   const D=[
     {h:[-5.4,-1.6,-.35],c:[.2,1.25,10.8],l:[.35,2.5,-2],f:38},
     {h:[-6.5,-1.2,.1],c:[-2.2,3.9,10.8],l:[.1,1.6,-2.4],f:40},
-    {h:[L+9.7,-5.6,2.75],c:[L+4.6,3.7,11],l:[L+1.5,1.55,-3],f:40},
     {h:[W-6.3,3.2,-.15],c:[W-1.6,3.3,13.8],l:[W-1.2,2.5,-1],f:38},
     {h:[S-4.4,.2,-.15],c:[S-.4,1.0,10.6],l:[S+.6,2.1,0],f:39},
     {h:[S+13.2,0,-.5],c:[S+17.6,.75,6.6],l:[S+15.6,1.75,-.4],f:40},
     {h:[PX-3,-11.2,-1.2],c:[PX-9.4,2.6,-5.4],l:[PX,2.85,-5.4],f:43},
-    {h:[PX-2.6,.2,-1.1],c:[PX-8.8,2.4,5.5],l:[PX,2.45,5.5],f:43},
-    {h:[K-6.6,2.9,-.1],c:[K-2.4,2.2,12.2],l:[K-1,2.3,0],f:38},
+    {h:[PX-2.6,.15,-1.1],c:[PX-11.2,2.5,7.5],l:[PX,2.5,7.5],f:43},
     {h:[O1-2.2,0,-.45],c:[O1+1.3,1.1,9.4],l:[O1,1.95,0],f:38},
-    {h:[O2,0,0],c:[O2-2.4,1.9,9.4],l:[O2,2.2,0],f:38},
-    {h:[O3-3.2,.6,-.35],c:[O3+.9,1.6,12.4],l:[O3+.1,2.5,0],f:38},
+    {h:[O2-3.2,.6,-.35],c:[O2+.9,1.6,13.6],l:[O2+.1,3.05,0],f:38},
+    {h:[O3,0,0],c:[O3-2.4,1.9,9.8],l:[O3,2.1,0],f:38},
     {h:[Q,0,-.6],c:[Q-.7,1.7,12],l:[Q,2.25,0],f:38},
-    {h:[E,0,-1.05],c:[E+.6,1.2,7.4],l:[E,1.4,0],f:38}
+    {h:[E,0,-1.05],c:[E+.6,1.2,8.2],l:[E,1.75,0],f:38}
   ];
   // While he runs: our place relative to him, and when he moves.
   const R=[null,
-    {o:[2,1,8],m:[2,3],w:0},{o:[2.6,1.5,16.2],m:[.02,.34],w:.97,air:[.12,.8,2.9]},{o:[4.4,.6,3.4],m:[0,.27],w:.6,c:.3},
+    {o:[2,1,8],m:[2,3],w:0},{o:[-3,1.5,6],m:[0,.3],w:.5,c:.32,air:[.08,.62,3]},
     {o:[-4.6,.42,1.5],m:[0,.8],w:1},{o:[3.6,.5,4.6],m:[0,.82],w:.72},
-    {o:[-4.6,.75,.9],m:[0,.82],w:.95},{o:[-5,1.6,2],m:[0,.8],w:.5},{o:[-3.6,.5,2.4],m:[0,.84],w:.95},
-    {o:[-4.4,1.15,1.6],m:[.26,.86],w:.9},{o:[-2.4,.38,3.6],m:[0,.86],w:.95},{o:[4.4,3.2,5],m:[0,.85],w:.9},
+    {o:[-4.6,.75,.9],m:[0,.82],w:.95},{o:[-5,1.6,2],m:[0,.8],w:.5},
+    {o:[-4.4,1.05,.2],m:[.04,.86],w:.97},{o:[4.4,3.2,5],m:[0,.85],w:.9},{o:[-2.4,.38,3.6],m:[0,.86],w:.95},
     {o:[1,1.4,7],m:[0,.6],w:.8},{o:[-3,2.2,6],m:[0,.6],w:.6}];
-  const DUR=[0,2.2,2.2,2.3,1.7,1.9,2.2,1.6,1.8,2.3,1.7,1.7,1.9,1.9];
+  const DUR=[0,2.3,2.3,1.7,1.9,2.2,1.6,2.3,1.7,1.7,1.9,1.9];
   // Where he is along a leg, with the detours that make him run like a horse.
   function leg(b,k){
     const A=D[b-1],B=D[b],e=k*k*(3-2*k)*.55+k*.45;
     let x=mix(A.h[0],B.h[0],e);let z=mix(A.h[1],B.h[1],e);
-    if(b===6)z=mix(A.h[1],B.h[1],phase(k,.66,1));           // straight through the gate
-    if(b===8)z=mix(A.h[1],B.h[1],phase(k,.5,1));            // out between the panes
-    if(b===9)z=B.h[1]+(A.h[1]-B.h[1])*(1-phase(k,0,.4));
-    if(b===10)z+=2.7*phase(k,.1,.4)*(1-phase(k,.82,1));      // into his own outline
-    if(b===11)z+=2.6*phase(k,0,.2)*(1-phase(k,.4,.75));
+    if(b===5)z=mix(A.h[1],B.h[1],phase(k,.66,1));           // straight through the gate
+    if(b===8)z+=2.7*phase(k,0,.16)*(1-phase(k,.5,.85));      // round the coin
+    if(b===9)z+=2.6*phase(k,0,.2)*(1-phase(k,.82,1));       // round the 7%, into his own outline
     return [x,z];
   }
   const V3=()=>new T.Vector3(),cp=V3(),cl=V3(),off=V3(),hv=V3();
@@ -391,14 +387,14 @@ window.Churro3D=function(canvas,opts){
   function resize(w,h){
     width=w;height=h;portrait=w<=h;const q=tiers[tier];
     renderer.setPixelRatio(q.dpr);renderer.setSize(w,h,false);
-    camera.aspect=w/h;
+    camera.aspect=w/h;D[6].c[2]=D[6].l[2]=portrait?5.6:7.5;
     if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);sun.shadow.map?.dispose();sun.shadow.map=null}
     // The last resort: matte cubes, and only the soft contact shadows.
     sun.castShadow=!q.lite;horse.material=q.lite?matte:glaze;block.material=q.lite?matte:satin;
     if(stacked!==portrait&&shelf.length)setMedia(shelf);
     dirty=true;
   }
-  const state={};let flow=0,before=0,tickS=0;
+  const state={};let tickS=0;
   function render(t,now){
     const last=D.length-1,a=Math.min(last,Math.floor(t)),b=Math.min(last,a+1),u=t-a,A=D[a],B=D[b],r=R[b],sec=now/1000;
     // --- Churro
@@ -413,9 +409,9 @@ window.Churro3D=function(canvas,opts){
     let go=moving?phase(k,0,.1)*(1-phase(k,.88,1)):0,air=0,up=0,alert=0,turn=0,nod=0;
     const span=(p,q)=>Math.sin(Math.PI*clamp((t-p)/(q-p)));
     if(r&&r.air&&u){const q=clamp((k-r.air[0])/(r.air[1]-r.air[0]));air=Math.sin(Math.PI*q);y=air*r.air[2];air=ease(clamp(air*1.7))}
-    if(b===5&&u){const q=Math.sin(Math.PI*clamp((k-.08)/.16));y+=.5*q;air=Math.max(air,.6*q)}
-    up=Math.max(span(.655,.86),span(12.74,12.96)*.95);
-    if(t>8&&t<8.22){const q=(t-8)/.22;air=Math.sin(Math.PI*q);y=air*1.1}
+    if(b===4&&u){const q=Math.sin(Math.PI*clamp((k-.08)/.16));y+=.5*q;air=Math.max(air,.6*q)}
+    up=Math.max(span(.655,.86),span(10.74,10.96)*.95);
+    if(t>6&&t<6.2){const q=(t-6)/.2;air=Math.sin(Math.PI*q);y=air*1.1}
     // He brakes on his haunches.
     if(moving)up=Math.max(up,.34*Math.sin(Math.PI*clamp((k-.86)/.14)));
     const calm=1-clamp(go+up+air);
@@ -423,9 +419,9 @@ window.Churro3D=function(canvas,opts){
     turn=calm*((glance>.25?phase(glance,.25,.55)*1.0:0)+shake);nod=calm*(glance<-.45?phase(-glance,.45,.8):0);
     if(t>last-.12)turn=mix(turn,.35,phase(t,last-.12,last));
     if(b===1&&t<.64&&t>.2)alert=1;
-    const burst=screens.length?phase(t,11.62,11.97)*(1-phase(t,12.12,12.6)):0;
-    const still=t>11.5&&t<12.75&&screens.length;
-    if(still){if(t<11.62){}else{x=t<12.02?Q:mix(Q,E,phase(t,12.12,12.8));z=0;yaw=0;go=0;up=0;y=0}}
+    const burst=screens.length?phase(t,9.62,9.97)*(1-phase(t,10.12,10.6)):0;
+    const still=t>9.5&&t<10.75&&screens.length;
+    if(still){if(t<9.62){}else{x=t<10.02?Q:mix(Q,E,phase(t,10.12,10.8));z=0;yaw=0;go=0;up=0;y=0}}
     sculpt({go,at:Math.hypot(x-A.h[0],z-A.h[1])/3.5+a*.3,up,air,turn:-turn,nod,paw:calm*phase(Math.sin(sec*.8+2),.72,.95)*(.75+.25*Math.sin(sec*9)),alert,wave:still?0:wave});skin();
     const cs=Math.cos(yaw),sn=Math.sin(yaw),m=horse.instanceMatrix.array,vs=V*1.03;
     m.fill(0,0,hn*16);
@@ -444,55 +440,44 @@ window.Churro3D=function(canvas,opts){
     U.uBlob.value.set(x,z,(1-burst)*.5*Math.exp(-y*1.4));
 
     // --- the number
-    const cell=.125,hit=.665;let shown=0;
-    if(t<3){
-      const first=t<1,from=first?shapes.sales:shapes.loss,to=first?shapes.loss:shapes.late,n=Math.max(from.length,to.length);shown=n;
-      if(first||t===1){
-        const fall=clamp((t-.6)/(hit-.6)),sink=clamp((t-.735)/.16);
-        const hover=1.55*phase(t,.06,.3)*(1-fall*fall),pit=-2.7*sink*sink,wob=t>hit&&t<.76?Math.sin((t-hit)*160)*(1-(t-hit)/.1)*.06:0,f0=t===1?shapes.sales:from,t0=t===1?shapes.loss:to,n0=Math.max(f0.length,t0.length);shown=n0;
-        for(let i=0;i<n0;i++){
-          const f=f0[i%f0.length],g=t0[i%t0.length],q=ease(clamp((t-.05)/.2*1.6-hash(i)*.6)),arc=Math.sin(Math.PI*q);
-          const X=L+mix(f[0],g[0],q)*cell,Y=mix(f[1],g[1],q)*cell,keep=q<1?(i<f0.length?1:q):i<t0.length?1:0;
-          put(block,i,X+arc*(hash(i+9)-.5)*2,Y+hover+pit+wob+arc*hash(i+5)*1.6-(X-L)*.07*sink,-3+arc*(hash(i+2)-.5)*2,cell*.97*keep,arc*3,arc*4,0,cell*3*keep);
-          tint(block,i,q>.5?HOT:ORANGE,mix(.9,1.22,hash(i)));
-        }
-      }else{
-        // The unpaid invoices stand on the Lyon side, then slide over the edge.
-        const v=t-1,cell=.112,gone=phase(v,0,.17),grow=phase(v,.18,.36),slide=phase(v,.56,.76),over=clamp((v-.66)/.14),X0=mix(L+11.6,L-.1,slide),fall=-2.2*over*over,lean=.2*Math.sin(Math.PI*over)+.06*over;
-        const set=v<.18?shapes.loss:shapes.late;shown=set.length;
-        for(let i=0;i<shown;i++){
-          const g=set[i];
-          if(v<.18)put(block,i,L+g[0]*cell,g[1]*cell-2.7-4*gone-g[0]*cell*.07,-3,cell*.97,0,0,0,cell*3);
-          else{const d=ease(clamp(grow*1.6-hash(i)*.6)),gx=g[0]*cell,gy=g[1]*cell;put(block,i,X0+gx*Math.cos(lean)-gy*Math.sin(lean),gy*Math.cos(lean)+gx*Math.sin(lean)+fall+(1-d)*3*hash(i+4),-3.2,cell*.97*d,(1-d)*4,(1-d)*3,lean,cell*3*d)}
-          tint(block,i,v<.18?HOT:GOLD,mix(.9,1.06,hash(i)));
-        }
-      }
-    }else if(t>8.9&&t<12){
-      const wall=shapes.wall,seven=shapes.seven,n=Math.max(wall.length,seven.length),ws=shapes.ws,c7=.15,rise=phase(t,9.1,9.75),out=phase(t,11.25,11.6);shown=n;
+    const cell=.118,hit=.665;let shown=0;
+    if(t<2){
+      // The sales turn into the unpaid invoices, hang there, and break the floor.
+      const from=shapes.sales,to=shapes.late,n=Math.max(from.length,to.length),fall=clamp((t-.6)/(hit-.6)),sink=clamp((t-.735)/.16);shown=n;
+      const hover=1.55*phase(t,.06,.3)*(1-fall*fall),pit=-2.5*sink*sink,wob=t>hit&&t<.76?Math.sin((t-hit)*160)*(1-(t-hit)/.1)*.06:0;
       for(let i=0;i<n;i++){
-        const f=wall[i%wall.length],g=seven[i%seven.length],q=ease(clamp((t-10.3)/.5*1.5-hash(i)*.5)),arc=Math.sin(Math.PI*q),d=ease(clamp(rise*1.6-hash(i+7)*.6));
-        const s=mix(ws*.97*d,c7*.97,q),keep=(q<1?(i<wall.length?1:q):i<seven.length?1:0)*(1-out);
-        put(block,i,mix(O2+f[0],O3+1.6+g[0]*c7,q),Math.max(.05,mix(f[1]+(1-d)*2.5,g[1]*c7,q)+arc*(.6+hash(i+5)*2.2)),mix(0,-.4,q)+arc*(hash(i+2)-.5)*3,s*keep,arc*4,arc*3,0,mix(ws*2.2*d,c7*3.4,q)*keep);
-        tint(block,i,q>.5?HOT:PEACH,mix(.92,1.06,hash(i)));
+        const f=from[i%from.length],g=to[i%to.length],q=ease(clamp((t-.05)/.2*1.6-hash(i)*.6)),arc=Math.sin(Math.PI*q);
+        const X=L+mix(f[0],g[0],q)*cell,Y=mix(f[1],g[1],q)*cell,keep=q<1?(i<from.length?1:q):i<to.length?1:0;
+        put(block,i,X+arc*(hash(i+9)-.5)*2,Y+hover+pit+wob+arc*hash(i+5)*1.6-(X-L)*.07*sink,-3+arc*(hash(i+2)-.5)*2,cell*.97*keep,arc*3,arc*4,0,cell*3*keep);
+        tint(block,i,q>.5?GOLD:ORANGE,mix(.9,q>.5?1.06:1.22,hash(i)));
+      }
+    }else if(t>6.9&&t<10){
+      // Cubes rain into the 7%; the same cubes then build the wall he must fit.
+      const wall=shapes.wall,seven=shapes.seven,n=Math.max(wall.length,seven.length),ws=shapes.ws,c7=.15,rise=phase(t,7.2,7.8),out=phase(t,9.25,9.6);shown=n;
+      for(let i=0;i<n;i++){
+        const f=wall[i%wall.length],g=seven[i%seven.length],q=ease(clamp((t-8.25)/.5*1.5-hash(i)*.5)),arc=Math.sin(Math.PI*q),d=ease(clamp(rise*1.6-hash(i+7)*.6));
+        const s=mix(c7*.97*d,ws*.97,q),keep=(q<1?(i<seven.length?1:q):i<wall.length?1:0)*(1-out);
+        put(block,i,mix(O2+1.6+g[0]*c7,O3+f[0],q),Math.max(.05,mix(g[1]*c7+(1-d)*3.5,f[1],q)+arc*(.6+hash(i+5)*2.2)),mix(-.4,0,q)+arc*(hash(i+2)-.5)*3,s*keep,arc*4,arc*3,0,mix(c7*3.4*d,ws*2.2,q)*keep);
+        tint(block,i,q>.5?PEACH:HOT,mix(.92,1.06,hash(i)));
       }
     }
     // A soft contact shadow under whatever stands on the floor.
-    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>1.3&&t<1.76?[mix(L+11.6,L+.2,phase(t-1,.56,.76)),4.9,-3.1,.6*phase(t,1.3,1.4)*(1-phase(t,1.66,1.74))]:t>9.3&&t<10.6?[O2,2.4,0,.4*phase(t,9.5,9.8)*(1-phase(t,10.3,10.5))]:t>10.6&&t<11.5?[O3+1.6,1.9,-.4,.45*phase(t,10.7,10.9)*(1-phase(t,11.25,11.5))]:[0,0,0,0];
+    const rowAt=t<.735?[L,t<.15?3.4:4.9,-2.9,.6*(1-phase(t,.06,.2)+phase(t,.655,.67))]:t>7.3&&t<8.5?[O2+1.6,1.9,-.4,.45*phase(t,7.6,7.8)*(1-phase(t,8.25,8.45))]:t>8.5&&t<9.6?[O3,2.4,0,.4*phase(t,8.6,8.8)*(1-phase(t,9.25,9.5))]:[0,0,0,0];
     U.uRow.value.set(...rowAt);
     block.count=shown;block.visible=shown>0;block.instanceMatrix.needsUpdate=block.instanceColor.needsUpdate=true;
 
     // --- gaps
-    const gap=t<3?Math.max(6.1*phase(t,hit,.8),t>hit?.05:0):0;U.uGapA.value.y=gap;
+    const gap=t<2?Math.max(6.1*phase(t,hit,.8),t>hit?.05:0):0;U.uGapA.value.y=gap;
     walls[0].forEach(w=>{w.visible=gap>.001;w.position.x=L+w.side*gap});beds[0].visible=gap>.001;
-    towns.forEach((b,i)=>{const on=phase(t,.82,.95)*(1-phase(t,2.6,2.8));b.mesh.visible=on>.01;b.mesh.position.y=mix(-1.1,.75,on)});
-    rooster.visible=t>1&&t<3;{const q=phase(t,1.14,1.34),hop=Math.abs(Math.sin(sec*3.2))*.07;rooster.position.set(L+7.1,mix(7,0,q*q)+hop*q,-5.1);rooster.rotation.y=-.12+Math.sin(sec*.8)*.12}
+    towns.forEach((b,i)=>{const on=phase(t,.82,.95)*(1-phase(t,1.6,1.8));b.mesh.visible=on>.01;b.mesh.position.y=mix(-1.1,.75,on)});
+    rooster.visible=t>.3&&t<2;{const q=phase(t,.78,.96),hop=Math.abs(Math.sin(sec*3.2))*.07;rooster.position.set(L+7.7,mix(9,0,q*q)+hop*q,-2.6);rooster.rotation.y=Math.PI+.25+Math.sin(sec*.8)*.12}
 
     // --- vans that go out for nothing
-    const atShop=t>1.9&&t<4,atTap=t>7.06&&t<9.2;vans.visible=shop.visible=atShop||atTap;bird.visible=atShop;
-    tick.visible=atTap||t>2.3;
+    const atShop=t>.9&&t<3;vans.visible=shop.visible=atShop;bird.visible=atShop;
+    tick.visible=t>1.3;
     if(atShop){
       shop.position.set(W+4.6,0,-2.2);
-      const v=clamp((t-2.16)/.82);
+      const v=clamp((t-1.16)/.82);
       for(let i=0;i<VANS;i++){
         const s0=i<2?i*.2:.4+(i-2)*.0088,len=i<2?.34:.2,q=(v-s0)/len,col=i%8,row=Math.floor(i/8),sx=W+.6-col*1.95,sz=-9.2+row*1.75;
         if(q<=0){van(i,0,-40,0,0,0);continue}
@@ -502,53 +487,47 @@ window.Churro3D=function(canvas,opts){
         else{const h=ease(clamp((q-.62)/.38));x=mix(turnX,sx,h);z=mix(lane-2*r,sz,h);yw=Math.PI+Math.sin(h*Math.PI)*-.5}
         van(i,x,Math.abs(Math.sin(x*3))*.015,z,yw);
       }
-      const f=phase(t,2.1,2.5);bird.position.set(W-.6+mix(-9,0,f)+Math.sin(sec*.9)*.5,mix(5,1.75,f)+Math.sin(sec*2.2)*.13,mix(4,.2,f));bird.rotation.set(0,Math.sin(sec*.9)*.2,Math.sin(sec*4)*.06);
-    }else if(atTap){
-      shop.position.set(K+6.4,0,-2.6);
-      const halt=phase(t,8.02,8.1),spin=phase(t,8.1,8.24),home=clamp((t-8.24)/.4);flow+=Math.min(.05,Math.max(0,sec-before))*1.5*(1-halt);
-      for(let i=0;i<VANS;i++){const row=i%4,col=Math.floor(i/4),len=12*2.3,x=((col*2.3+row*.8+flow)%len)-len/2-5;
-        const edge=clamp((x+len/2+5)/1.5)*clamp((len/2-5.1-x)/1.2);
-        van(i,K+x-home*home*34,0,1.2-row*1.75+Math.sin(spin*Math.PI)*.3,spin*Math.PI,Math.max(.001,home>0||halt>0?(edge>.02?1:.001):edge))}
+      const f=phase(t,1.1,1.5);bird.position.set(W-.6+mix(-9,0,f)+Math.sin(sec*.9)*.5,mix(5,1.75,f)+Math.sin(sec*2.2)*.13,mix(4,.2,f));bird.rotation.set(0,Math.sin(sec*.9)*.2,Math.sin(sec*4)*.06);
     }
-    before=sec;vans.instanceMatrix.needsUpdate=vans.visible;
+    vans.instanceMatrix.needsUpdate=vans.visible;
 
     // --- signs, slabs
-    const ss=t>3&&t<6.6;
+    const ss=t>2&&t<5.6;
     signs.forEach((s,i)=>{
-      const sx=S+(i-.05)*3.45-1.2,breakAt=4+[.2,.3,.4][i]*1.02,tau=(t-breakAt)*DUR[5];s.show=ss;
+      const sx=S+(i-.05)*3.45-1.2,breakAt=3+[.2,.3,.4][i]*1.02,tau=(t-breakAt)*3.5;s.show=ss;
       s.mesh.position.set(sx,1.72,0);s.mesh.rotation.z=Math.sin(sec*1.2+i)*.008;smash(s,i*126,ss?tau:0,sx,1.72,0,[7.5,5.5,2.6]);
       for(const l of s.legs){l.visible=ss&&tau<=0;l.position.set(sx+l.off*.95,.4,0);l.scale.y=.8}
     });
-    shards.visible=t>4&&t<6;shards.instanceMatrix.needsUpdate=shards.instanceColor.needsUpdate=shards.visible;
+    shards.visible=t>3&&t<5;shards.instanceMatrix.needsUpdate=shards.instanceColor.needsUpdate=shards.visible;
 
     // --- daylight
-    const dawn=clamp((t-8.03)/.47),day=phase(t,8.2,8.48);
-    U.uOrigin.value.set(K-2,6.5);U.uWave.value=dawn?dawn**3.2*330+dawn*12:0;U.uSky.value=phase(t,8.3,8.6);
-    if(t>=8.9)U.uWave.value=1e4;
+    const dawn=clamp((t-6.03)/.47),day=phase(t,6.2,6.48);
+    U.uOrigin.value.set(PX-6,6);U.uWave.value=dawn?dawn**3.2*330+dawn*12:0;U.uSky.value=phase(t,6.3,6.6);
+    if(t>=6.5)U.uWave.value=1e4;
     sun.intensity=mix(3.5,4.1,day);rim.intensity=mix(2.8,.3,day);hemi.intensity=mix(.4,1,day);scene.environmentIntensity=mix(.62,.6,day);
 
     // --- gate and product
-    const gs=t>4.6&&t<5.86;gate.visible=gs;const open=phase(t,5.3,5.52);leafs[0].rotation.y=open*1.75;leafs[1].rotation.y=-open*1.75;
-    brain.visible=t>5&&t<7;queue.visible=t>6.02&&t<8;
+    const gs=t>3.6&&t<4.86;gate.visible=gs;const open=phase(t,4.3,4.52);leafs[0].rotation.y=open*1.75;leafs[1].rotation.y=-open*1.75;
+    brain.visible=t>4&&t<6;queue.visible=t>5.02&&t<6.5;queue.position.z=5.6+16*phase(t,6.07,6.33);
     // --- coin
-    coin.visible=t>8.44&&t<10.5;const c=clamp((t-8.46)/.3),land=clamp((t-8.67)/.14);
+    coin.visible=t>6.44&&t<8.5;const c=clamp((t-6.46)/.3),land=clamp((t-6.67)/.14);
     const cy=c<.72?1.35+7*(1-(c/.72)**2):1.35+.55*Math.abs(Math.sin((c-.72)/.28*Math.PI))*(1-c)*3;
     coin.position.set(O1+1.5,cy,0);coin.rotation.y=(1-ease(c))*18-.28+(c===1?Math.sin(sec*.9)*.16:0);coin.rotation.z=Math.sin(land*14)*(1-land)*.12;
-    U.uTrail.value.set(O1-2.1,t>8.95&&t<11.6?(t>=11?O3+60*phase(t,11,11.5):x):0);
+    U.uTrail.value.set(O1-2.1,t>6.95&&t<9.6?(t>=9?O3+60*phase(t,9,9.5):x):0);
 
     // --- screens
-    screens.forEach((s,i)=>{const on=phase(t,11.86,11.99)*(1-phase(t,12.06,12.2));s.mesh.visible=on>.01;if(on>.01&&s.item.video&&s.media.readyState>=2&&s.media.paused)s.mesh.material.map.needsUpdate=true;s.mesh.scale.set(1,Math.max(.001,on),1)});
+    screens.forEach((s,i)=>{const on=phase(t,9.86,9.99)*(1-phase(t,10.06,10.2));s.mesh.visible=on>.01;if(on>.01&&s.item.video&&s.media.readyState>=2&&s.media.paused)s.mesh.material.map.needsUpdate=true;s.mesh.scale.set(1,Math.max(.001,on),1)});
 
     // --- camera: one shot
     const cu=u?clamp(u/(r.c||1)):0,w=u?Math.sin(Math.PI*cu)**1.15*r.w:0,s=ease(cu);
     cp.set(mix(A.c[0],B.c[0],s),mix(A.c[1],B.c[1],s),mix(A.c[2],B.c[2],s));cl.set(mix(A.l[0],B.l[0],s),mix(A.l[1],B.l[1],s),mix(A.l[2],B.l[2],s));
     hv.set(x,y*.55,z);
-    if(w){const g=ease(clamp(w*1.12));off.set(...r.o).add(hv);cp.lerp(off,g);off.copy(hv);off.y+=1.1;off.x+=b===9?2.4:.8;cl.lerp(off,g)}
-    const hold=(1-Math.sin(Math.PI*clamp(u)))*(t>5.5&&t<7.5?.2:1);
+    if(w){const g=ease(clamp(w*1.12));off.set(...r.o).add(hv);cp.lerp(off,g);off.copy(hv);off.y+=1.1;off.x+=b===7?2.4:.8;cl.lerp(off,g)}
+    const hold=(1-Math.sin(Math.PI*clamp(u)))*(t>4.5&&t<6.5?.2:1);
     cp.x+=Math.sin(sec*.21)*.35*hold;cp.y+=Math.sin(sec*.29+1)*.13*hold;
-    for(const [at,amp] of [[hit,.17],[1.8,.1],[8.03,.06],[8.67,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
+    for(const [at,amp] of [[hit,.17],[6.67,.07]]){const q=(t-at)*DUR[Math.ceil(at)];if(q>0&&q<.5){const f=(1-q/.5)**2*amp;cp.y+=Math.sin(q*75)*f;cp.x+=Math.sin(q*61+1)*f*.6}}
     let fov=mix(A.f,B.f,s)+7*w;
-    if(b===12||a===12){const need=1.1+(wide+1.5)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[12].c[2]=portrait?9.5:Math.max(9.6,need);D[12].l[1]=portrait?3:2.25}
+    if(b===10||a===10){const need=1.1+(wide+1.5)/(2*Math.tan(A.f/2*Math.PI/180)*camera.aspect);D[10].c[2]=portrait?9.5:Math.max(9.6,need);D[10].l[1]=portrait?3:2.25}
     if(portrait){fov=mix(fov,64,.9);const pull=mix(2.1,1.05,w);cp.sub(cl).multiplyScalar(pull).add(cl);cp.y=Math.max(.35,cp.y)}
     cp.y=Math.max(.3,cp.y);camera.fov=fov;camera.position.copy(cp);camera.lookAt(cl);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     const fx=mix(x,cl.x,.6);sun.target.position.set(fx,0,0);sun.position.set(fx-4.5,11,7.5);rim.target.position.set(fx,1,0);rim.position.set(fx+5,4,-8);
@@ -566,7 +545,7 @@ window.Churro3D=function(canvas,opts){
     if(slow>(tier===tiers.length-2?.75:.55)&&tier<tiers.length-1){barred=now+25000;tier++;slow=smooth=0;resize(width,height)}
     else if(smooth>170&&!moving&&tier&&now>barred){tier--;smooth=0;resize(width,height)}
   }
-  function label(i){const s=screens[i];off.set(s.mesh.position.x,stacked?s.mesh.position.y-s.h/2-.2:-.12,s.mesh.position.z+.5).project(camera);return [(off.x+1)/2*width,(1-off.y)/2*height]}
+  function label(i){const s=screens[i];off.set(s.mesh.position.x-s.w/2,1,s.mesh.position.z).project(camera);const x0=off.x;off.set(s.mesh.position.x+s.w/2,1,s.mesh.position.z).project(camera);const room=(off.x-x0)/2*width;off.set(s.mesh.position.x,stacked?s.mesh.position.y-s.h/2-.2:-.12,s.mesh.position.z+.5).project(camera);return [(off.x+1)/2*width,(1-off.y)/2*height,room]}
   const ray=new T.Raycaster();
   function pick(px,py){ray.setFromCamera(new T.Vector2(px/width*2-1,1-py/height*2),camera);const h=ray.intersectObjects(screens.map(s=>s.mesh).filter(m=>m.visible))[0];return h?screens.find(s=>s.mesh===h.object).item:null}
   makeShapes();makeSlabs();makeCoin();
