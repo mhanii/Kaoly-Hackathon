@@ -200,7 +200,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   #today.trio #media{bottom:calc(var(--u)*23);gap:calc(var(--u)*15.5)}#today.two .line,#today.trio .line{text-align:left;font-size:calc(var(--u)*7.9);padding:0 calc(var(--u)*18) 0 calc(var(--u)*5.5)}
   #media .slot{width:calc(var(--u)*var(--wp,74));padding:0;transform:none}.slot:before,.slot:after{display:none}
   .frame.vid:after{width:calc(var(--u)*14);height:calc(var(--u)*14)}
-  .cap{font-size:calc(var(--u)*3.8);top:calc(100% + var(--u)*1.2);line-height:1.15}
+  .cap{font-size:calc(var(--u)*3.2);top:calc(100% + var(--u)*1.2);line-height:1.05}
   #today.has .spot{--s:calc(var(--u)*56);left:calc(var(--u)*22);bottom:calc(var(--floor) + var(--u)*41.5)}#today.two .spot,#today.trio .spot{--s:calc(var(--u)*20);left:calc(var(--u)*79);top:calc(var(--u)*16);bottom:auto}
   #end .line{font-size:calc(var(--u)*13.6);top:calc(var(--u)*24)}#end .site{font-size:calc(var(--u)*7);bottom:calc(var(--u)*24)}
   .card{padding:calc(var(--u)*7) calc(var(--u)*6);border-top-width:6px}.card h2{font-size:calc(var(--u)*8)}.card li{font-size:calc(var(--u)*6)}
@@ -215,7 +215,8 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   .three #clash #rule{font-size:calc(var(--u)*5.6);top:calc(var(--u)*35)}
   .three #o1 p:not(.note){font-size:calc(var(--u)*9.4);top:calc(var(--u)*21)}
   .three #o2 h2{font-size:calc(var(--u)*13.5);top:calc(var(--u)*21)}.three #o2 p{top:calc(var(--u)*52)}
-  .three #o3 .under{bottom:calc(var(--u)*20)}.three #o2 p{top:calc(var(--u)*40)!important}.cap.afloat{font-size:calc(var(--u)*3.6)}
+  .three #o3 .under{bottom:calc(var(--u)*20)}.three #o2 p{top:calc(var(--u)*40)!important}.cap.afloat{font-size:calc(var(--u)*3.2);line-height:1.05}
+  .three #today.has .line{font-size:calc(var(--u)*7);top:calc(var(--u)*13)}
   .three #o3 h2{font-size:calc(var(--u)*12);top:calc(var(--u)*21)}
   .three #end .line{font-size:calc(var(--u)*12.6);top:calc(var(--u)*21)}
 }
@@ -277,7 +278,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
     <p class="tag">Our offer</p><h2>Only if you fit.</h2><p class="main">A working CRM. Separate teams.</p><p class="note">We reject bad fits — because we already closed clients today.</p><i class="spot"></i>
   </section>
   <section id="today">
-    <h2 class="line">Clients today. YC founders replied.</h2>
+    <h2 class="line">Clients today.</h2>
     <div id="media"></div>
     <i class="spot"></i>
   </section>
@@ -746,7 +747,7 @@ function paint3(now){
   shelf.forEach((item,i)=>{
     const o=near?phase(t,TODAY-.06,TODAY)*(1-phase(t,TODAY+.02,TODAY+.12)):0,c=item.cap;
     if(c.shown!==o){c.shown=o;c.style.opacity=o;c.style.visibility=o>.02?'visible':'hidden'}
-    if(o>.02){const [x,y,room]=stage.label(i);c.style.maxWidth=Math.max(room,150)+'px';c.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'}
+    if(o>.02){const [x,y,room]=stage.label(i);c.style.maxWidth=Math.max(room,portrait?width*.82:150)+'px';c.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'}
     if(item.video&&!theatre.contains(item.media)){
       if(near&&item.media.paused&&!item.media.ended)item.media.play().catch(()=>{});
       else if(!near&&t<TODAY-.5||t>TODAY+.5){if(!item.media.paused)item.media.pause();if(item.media.currentTime)item.media.currentTime=0}
