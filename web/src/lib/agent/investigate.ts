@@ -4,7 +4,7 @@
 //   NEVER falls back to deterministic code or labels deterministic code as AI.
 // - Without any key: runs the explicit "fixed checklist, no AI" baseline.
 import { z } from "zod";
-import { exchanges, knownLoaded, mask, maskDeep, newRun, privacyReady, unmask, VARIABLES } from "../privacy/index.ts";
+import { exchanges, knownLoaded, mask, newRun, privacyReady, unmask, VARIABLES } from "../privacy/index.ts";
 import { defaults, type Settings } from "../settings.ts";
 import { CASE_BY_ID, DATA, EMAIL_BY_ID, INVOICE_BY_ID, linkedClientRefs, PLAN_BY_ID } from "./data.ts";
 import { applyGate } from "./gate.ts";
@@ -81,6 +81,8 @@ Your mission:
    - Every claim MUST quote exact rowIds actually returned by your tools (ungrounded claims are dropped by Gate).
    - Propose typed actions (block_invoice, draft_invoice, cancel_visit, customer_message, order_part, warranty_claim) referencing returned rowIds. Gate computes exact prices and signs them.
    - For customer_message \`template\`, write French customer text using ONLY these {{variables}}: ${VARIABLES.join(", ")}. Never invent amounts or claim an email/payment was already sent.
+   - Use "Bonjour {{customer.name}}," (no individual contact is guaranteed). Use {{invoice.number}} for the disputed invoice. Do not write literal digits, names, masking tokens, or refund amounts in the template. Propose at most three actions. Separate unpaid corrections from paid refunds.
+   - If humanMemory already resolves a question, follow that decision for this case; do not ask it again.
    - Use exact verdicts when applicable: overcharged_multi, overcharged, customer_wrong_undercharged, customer_partially_wrong, already_done_unbilled, already_done_billed, already_done_double_booked, ok_keep_visit, ok_invoice, ask_human.`;
 
 export type InvestigateHooks = {
@@ -280,7 +282,7 @@ export async function runInvestigation(
   // 1. AI path (DeepSeek / Gemini / Mistral / FAKE_MODEL=1): NEVER delegates conclusions to deterministic code!
   if (cfg) {
     const sender = CASE_BY_ID.get(req.caseId)?.clientName;
-    if (!privacyReady() || !knownLoaded() || (sender && mask(promptPayload,run).text.includes(sender))) {
+    if (!privacyReady() || (cfg.provider !== "fake" && (!knownLoaded() || (sender && mask(promptPayload,run).text.includes(sender))))) {
       throw new Error("Privacy names list missing: model call refused.");
     }
     hooks.onStart?.({
@@ -383,13 +385,11 @@ export async function runInvestigation(
     }));
     for (const v of verdicts) hooks.onVerdict?.(v);
 
-    // Unmask any privacy tokens inside actions/story ONLY for Gate + human display.
-    const unmaskedActions = maskDeep(agentRes.output.actions, run); // keep typed structure; unmask strings cleanly:
-    void unmaskedActions;
+    // Reasons are for the operator. Never expand tokens in a draft: only
+    // approved {{variables}} may be resolved into a customer document.
     const actionsForGate = agentRes.output.actions.map((a) => ({
       ...a,
       reason: unmask(a.reason, run),
-      ...(a.template ? { template: unmask(a.template, run) } : {}),
     }));
 
     const gate = applyGate(req.caseId, actionsForGate, agentRes.returnedRows, settings);

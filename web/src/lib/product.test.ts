@@ -11,6 +11,7 @@ import { cap, previewAutonomy } from "./autonomy.ts";
 import { groups } from "./queue.ts";
 import { signProposal, verifyProposal } from "./sign.ts";
 import { runInvestigation } from "./agent/investigate.ts";
+import { applyGate } from "./agent/gate.ts";
 import { reviewHistory } from "./lead-review.ts";
 import { fill } from "./privacy/fill.ts";
 import type { InvestigateStepEvent, Proposal } from "./types.ts";
@@ -75,6 +76,9 @@ test("a covered disputed charge opens its source history, asks once and requires
     assert.equal(approved.proposals.length, 3);
     assert.ok(approved.proposals.every(verifyProposal));
     assert.equal(approved.proposals[0].amountHt, 338.05);
+    const evidence = approved.proposals[0].evidence.map((e) => e.rowId);
+    assert.ok(evidence.includes("LY-F2026-03811"));
+    assert.ok(evidence.includes("LY-F2026-04205"));
     const message = approved.proposals[2].message!;
     assert.equal(fill(message, {}).ok, false);
     assert.equal(fill("{{invoice.ammount}}", {}).ok, false);
@@ -84,6 +88,41 @@ test("a covered disputed charge opens its source history, asks once and requires
       else process.env[k] = prior[i];
     });
   }
+});
+
+test("credit only returned invoices once; reject model amounts and unresolved mask tokens", () => {
+  const id = "LY-F2026-03811";
+  const row = {
+    rowId: id,
+    file: "factures_lyon_ebp",
+    branch: "Vénissieux",
+    label: id,
+  } as const;
+  const base = { targetIds: [id], reason: "Review", rowIds: [id] };
+  const gate = applyGate(
+    "M033418",
+    [
+      {
+        ...base,
+        action: "block_invoice",
+        targetIds: [id, id, "LY-F2026-04205"],
+      },
+      { ...base, action: "customer_message", template: "Avoir de 400 €." },
+      { ...base, action: "customer_message", template: "Bonjour CLIENT_1" },
+      {
+        ...base,
+        action: "customer_message",
+        template:
+          "Bonjour {{customer.name}}, votre facture {{invoice.number}}.",
+      },
+    ],
+    new Map([[id, row]]),
+  );
+  assert.equal(gate.refused.length, 3);
+  assert.equal(gate.proposals.length, 2);
+  assert.equal(gate.proposals[0].amountHt, 183.05);
+  assert.doesNotMatch(gate.proposals[0].title, /04205/);
+  assert.equal(gate.draftTemplates.length, 1);
 });
 
 const queue = groups([], (threadId, draft) =>
