@@ -3,11 +3,19 @@ import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Check, LockKeyhole } from "lucide-react";
+import { AgentMark } from "@/components/brand/Icons";
 import { Button } from "@/components/ui";
 import { useSession } from "@/lib/store";
 import type { QueueCase, QueueId } from "@/lib/types";
 import type { Settings } from "@/lib/settings";
-import { useProduct, branch, normalize, Mark, Filter, Agent } from "./common";
+import {
+  useProduct,
+  branch,
+  normalize,
+  useRuleRefresh,
+  Filter,
+  Agent,
+} from "./common";
 type Row = Pick<QueueCase, "id" | "client" | "agency" | "date" | "amount"> & {
   owner: string;
   pid: string;
@@ -22,6 +30,7 @@ export default function Queue({
 }) {
   const { t, name, owner, date, eur, agent } = useProduct();
   const { decided } = useSession();
+  useRuleRefresh();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(25);
   const [history, setHistory] = useState(false);
@@ -100,8 +109,8 @@ export default function Queue({
           {groups.map((g) => {
             const count = g.cases.filter((c) => !decided[c.pid]).length;
             const unit = {
-              dispatch: t("retours", "visits"),
-              quotes: t("à chiffrer", "unpriced"),
+              dispatch: t("À confirmer", "Confirm first"),
+              quotes: t("À chiffrer", "Unpriced"),
               billing: t("d’écart HT", "excess est."),
               renewals: t("par an HT", "annual"),
               reminders: t("dus TTC", "due"),
@@ -119,17 +128,17 @@ export default function Queue({
                   setHistory(false);
                 }}
               >
-                <Mark id={g.id} size={32} />
+                <AgentMark agent={g.id} size={40} />
                 <span>
                   <strong>{name(g.id)}</strong>
                   <small>
                     {g.amount == null || g.id === "dispatch"
-                      ? g.cases.length
+                      ? null
                       : eur(g.amount, true)}{" "}
                     {unit}
                   </small>
                 </span>
-                <b>{count}</b>
+                <b aria-label={count + t(" en attente", " pending")}>{count}</b>
               </Link>
             );
           })}
@@ -200,7 +209,7 @@ export default function Queue({
               <span>
                 {history ? (
                   <>
-                    <Check size={15} />
+                    {decided[c.pid] === "approve" && <Check size={15} />}
                     {decided[c.pid] === "approve"
                       ? t("Approuvé", "Approved")
                       : t("Refusé", "Refused")}

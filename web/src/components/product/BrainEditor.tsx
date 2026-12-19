@@ -17,7 +17,7 @@ import Horse from "@/components/brand/Horse";
 import { recordBrain, useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
 import type { Brain, Setting, Preview, Guidance } from "@/lib/brain";
-import { Agent, useProduct } from "./common";
+import { Agent, useProduct, useRuleRefresh } from "./common";
 import "./brain.css";
 
 type Offer = { kind: "change"; token: string; preview: Preview };
@@ -163,6 +163,7 @@ function Transfers({
 }
 export default function BrainEditor({ state }: { state: Brain }) {
   useSession();
+  useRuleRefresh();
   const { t, lang, date, time, owner, router } = useProduct();
   const { label, value } = useLabels();
   const [text, setText] = useState("");
@@ -184,7 +185,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const limit = s.approvalLimit === 4000 ? 3000 : 4000;
   const examples = {
     lyonDisputes: t(
-      "Confier les litiges de Lyon à " + city + ".",
+      "Confier les litiges de Lyon à la comptabilité de " + city + ".",
       "Send Lyon disputes to " + city + " accounting.",
     ),
     approvalLimit: t(

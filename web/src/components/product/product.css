@@ -164,6 +164,14 @@
   border-radius: 14px;
   color: var(--muted);
 }
+.q-rail a > img {
+  flex: none;
+  image-rendering: pixelated;
+}
+.q-rail a:not([aria-current]):not(:hover) img {
+  filter: grayscale(1);
+  opacity: 0.78;
+}
 .q-rail a:hover {
   background: #f4f4f3;
 }
@@ -199,6 +207,7 @@
 .q-line {
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.35fr) 100px 112px 16px;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 12px;
   padding: 15px var(--pad);
@@ -263,8 +272,8 @@
     padding: 12px;
     gap: 10px;
   }
-  .q-rail a > svg {
-    width: 24px;
+  .q-rail a > img {
+    width: 34px;
   }
 }
 @media (max-width: 760px) {

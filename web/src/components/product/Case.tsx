@@ -4,24 +4,22 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   ChevronDown,
-  FileText,
   LockKeyhole,
-  Mic,
   UserRound,
   X,
   ShieldCheck,
   History,
 } from "lucide-react";
+import { PixelIcon } from "@/components/brand/Icons";
 import { Button } from "@/components/ui";
 import Horse from "@/components/brand/Horse";
 import { useSession, type Decision } from "@/lib/store";
 import type { Proposal, QueueCase, Thread, Evidence } from "@/lib/types";
 import type { Settings } from "@/lib/settings";
 import { agentForProposalKind } from "@/components/desk/agents";
-import { Agent, branch, useProduct, type T } from "./common";
+import { Agent, branch, useProduct, useRuleRefresh, type T } from "./common";
 import "./case.css";
 
 type Props = {
@@ -31,6 +29,26 @@ type Props = {
   next: { id: string; pid: string }[];
   settings: Settings;
 };
+function equipment(name: string) {
+  return (
+    (
+      {
+        "Chambre froide positive": "Chilled room",
+        "Machine à glaçons": "Ice machine",
+        "Armoire réfrigérée": "Refrigerated cabinet",
+        "Vitrine réfrigérée": "Display fridge",
+        "Saladette / table réfrigérée": "Refrigerated prep table",
+        "Lave-vaisselle à capot": "Hood dishwasher",
+        "Chambre froide négative": "Walk-in freezer",
+        "Groupe de condensation": "Condensing unit",
+        "Hotte d'extraction": "Extractor hood",
+        "Four mixte": "Combi oven",
+        "Cellule de refroidissement": "Blast chiller",
+        "Fourneau / plaque": "Stove",
+      } as Record<string, string>
+    )[name] ?? name
+  );
+}
 function title(p: Proposal, t: T) {
   return t(
     p.title,
@@ -71,14 +89,14 @@ function Proof({
   item?: QueueCase;
   thread: Thread | null;
 }) {
-  const { t, date } = useProduct();
+  const { t, date, eur } = useProduct();
   const rows = p.evidence;
   const dispatch = p.kind === "cancel_visit";
   return (
     <details className="c-proof">
       <summary>
         <span className="p-link">
-          <FileText size={16} />
+          <PixelIcon name="source" />
           {rows.length}{" "}
           {rows.length === 1
             ? t("ligne source", "source row")
@@ -86,7 +104,12 @@ function Proof({
           <ChevronDown size={15} />
         </span>
         {dispatch ? (
-          <span className="c-timeline">
+          <span
+            className="c-timeline"
+            style={{
+              gridTemplateColumns: "repeat(" + (rows.length + 1) + ",1fr)",
+            }}
+          >
             {rows.map((e, i) => (
               <span key={e.rowId}>
                 <small>{e.date && date(e.date)}</small>
@@ -95,7 +118,13 @@ function Proof({
                     [
                       t("Pièce manquante", "Part missing"),
                       t("Pièce posée", "Part fitted"),
-                      e.quote.replace("Facturé ", t("Facturé ", "Billed ")),
+                      t(
+                        e.quote,
+                        e.quote
+                          .replace("Facturé ", "Billed €")
+                          .replace(" € HT", "")
+                          .replace(",", "."),
+                      ),
                     ][i]
                   }
                 </strong>
@@ -110,7 +139,18 @@ function Proof({
           <span className="c-excerpt">
             {item?.groupId === "billing" ? (
               <>
-                {source(rows[0], t)} · {rows[0].quote} · {rows[3].quote}
+                {source(rows[0], t)} · {eur(p.amountHt! + item.amount!)}{" "}
+                {t("HT", "before tax")} · {rows[3].quote}
+              </>
+            ) : item?.groupId === "reminders" ? (
+              <>
+                {eur(item.amount!)}{" "}
+                {t("TTC · 0 relance", "incl. tax · 0 reminders")}
+              </>
+            ) : item?.groupId === "renewals" ? (
+              <>
+                {rows[0].quote.split(" · ")[0]} · {eur(item.amount!)}{" "}
+                {t("HT / an", "per year before tax")}
               </>
             ) : (
               <>“{rows[0]?.quote}”</>
@@ -261,7 +301,9 @@ function DecisionSlip({
           }
         />
         <div>
-          <Agent id={agent} />
+          <div className="p-row c-prepared">
+            <span>{t("Proposition de", "Draft by")}</span> <Agent id={agent} />
+          </div>
           <h2>
             {cancel
               ? t("Annuler le retour du ", "Cancel the ") +
@@ -284,7 +326,15 @@ function DecisionSlip({
           </h2>
           {cancel && (
             <p>
-              {thread!.job.part?.label} · {thread!.job.slot}
+              {thread!.job.part &&
+                t(
+                  thread!.job.part.label,
+                  thread!.job.part.label.replace(
+                    "Compresseur hermétique",
+                    "Hermetic compressor",
+                  ),
+                )}{" "}
+              · {thread!.job.slot}
             </p>
           )}
           {billing && (
@@ -338,7 +388,7 @@ function DecisionSlip({
             </div>
             <div className="p-row">
               <Link className="p-link" href={"/journal#" + entry?.id}>
-                <BookOpen size={16} />
+                <PixelIcon name="log" />
                 {t("Journal", "Audit log")}
               </Link>
               {remaining && (
@@ -395,6 +445,7 @@ function DecisionSlip({
 }
 export default function Case({ thread, item, initial, next, settings }: Props) {
   const { t, name, date } = useProduct();
+  useRuleRefresh();
   const { proposals, events, notes } = useSession();
   const job = thread?.job;
   const list = thread ? [...initial, ...(proposals[thread.id] ?? [])] : initial;
@@ -428,7 +479,7 @@ export default function Case({ thread, item, initial, next, settings }: Props) {
             className="p-link"
             href={"/technicien?job=" + encodeURIComponent(job.id)}
           >
-            <Mic size={16} />
+            <PixelIcon name="voice" />
             {t("Note vocale", "Add a voice note")}
           </Link>
         )}
@@ -437,7 +488,9 @@ export default function Case({ thread, item, initial, next, settings }: Props) {
         <h1>{item?.client ?? job?.client.name}</h1>
         <p>
           {branch((item ?? job)!.agency)} ·{" "}
-          {job ? job.equipment?.label + " · " : ""}
+          {job?.equipment
+            ? t(job.equipment.label, equipment(job.equipment.label)) + " · "
+            : ""}
           {item?.groupId === "renewals"
             ? t("Fin estimée le ", "Estimated end ")
             : item?.groupId === "reminders"

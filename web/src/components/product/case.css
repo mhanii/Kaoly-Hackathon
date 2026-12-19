@@ -20,11 +20,11 @@
   padding: 10px var(--pad) 26px;
 }
 .c-proof summary,
-.c-more summary {
+.c-more > summary {
   list-style: none;
 }
 .c-proof summary::-webkit-details-marker,
-.c-more summary::-webkit-details-marker {
+.c-more > summary::-webkit-details-marker {
   display: none;
 }
 .c-proof[open] summary svg:last-child,
@@ -53,7 +53,7 @@
 }
 .c-timeline {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+
   gap: 0;
   position: relative;
   margin-top: 10px;
@@ -138,6 +138,20 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.c-prepared {
+  font-size: 14px;
+  color: var(--muted);
+  gap: 5px;
+}
+.c-prepared .p-link svg {
+  display: none;
+}
+.c-prepared .p-link {
+  color: var(--accent);
+}
+.c-prepared .p-link:hover {
+  text-decoration: underline;
+}
 .c-draft > canvas {
   flex: none;
   margin-top: 10px;
@@ -220,7 +234,7 @@
 .c-more {
   margin-top: 12px;
 }
-.c-more summary {
+.c-more > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -237,7 +251,7 @@
 }
 @media (max-width: 720px) {
   .c-case .p-link,
-  .c-more summary {
+  .c-more > summary {
     font-size: 13px;
   }
   .c-heading {
@@ -322,6 +336,10 @@
   }
   .c-slip footer .primary svg {
     display: none;
+  }
+  .c-draft blockquote {
+    font-size: 14px;
+    line-height: 1.5;
   }
   .c-draft p {
     font-size: 14px;

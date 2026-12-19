@@ -1,30 +1,23 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import {
-  ShieldCheck,
-  X,
-  Truck,
-  FilePenLine,
-  Receipt,
-  CalendarSync,
-  Mail,
-  BrainCircuit,
-  Search,
-} from "lucide-react";
+import { ShieldCheck, X, Search } from "lucide-react";
 import { useLang } from "@/components/ui";
 import { AGENTS, type AgentId } from "@/components/desk/agents";
 import type { Agency, QueueId } from "@/lib/types";
 import "./product.css";
 export type T = ReturnType<typeof useLang>["t"];
-export function useProduct() {
-  const { t, lang } = useLang();
+export function useRuleRefresh() {
   const router = useRouter();
   useEffect(() => {
     const update = () => router.refresh();
     window.addEventListener("lefil-brain", update);
     return () => window.removeEventListener("lefil-brain", update);
   }, [router]);
+}
+export function useProduct() {
+  const { t, lang } = useLang();
+  const router = useRouter();
   const locale = lang === "fr" ? "fr-FR" : "en-GB";
   const eur = (n: number, round = false) =>
     n.toLocaleString(locale, {
@@ -66,6 +59,24 @@ export function useProduct() {
             t("Planning Paris", "Paris dispatch"),
           )
           .replace("Planning Lyon", t("Planning Lyon", "Lyon dispatch"))
+          .replace("Magasin de ", t("Magasin de ", "Warehouse · "))
+          .replace(
+            "Administration des ventes",
+            t("Administration des ventes", "Paris sales"),
+          )
+          .replace("Commercial Lyon", t("Commercial Lyon", "Lyon sales"))
+          .replace(
+            "Facturation Île-de-France",
+            t("Facturation Paris", "Paris accounting"),
+          )
+          .replace(
+            "Comptabilité agence Lyon",
+            t("Comptabilité Lyon", "Lyon accounting"),
+          )
+          .replace("Achats", t("Achats", "Purchasing"))
+          .replace("Règles", t("Règles", "Rules"))
+          .replace("Technicien", t("Technicien", "Technician"))
+          .replace("Brain keeper", t("Gardien des règles", "Brain keeper"))
           .replace("Service client", t("Service client", "Customer care"))
           .replace("accounting", t("· comptabilité", "accounting"))
           .replace("contracts", t("· contrats", "contracts"))
@@ -81,17 +92,6 @@ export const normalize = (val: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-export function Mark({ id, size = 28 }: { id: AgentId; size?: number }) {
-  const Icon = {
-    dispatch: Truck,
-    billing: Receipt,
-    quotes: FilePenLine,
-    renewals: CalendarSync,
-    reminders: Mail,
-    brain: BrainCircuit,
-  }[id];
-  return <Icon size={size} aria-hidden />;
-}
 export function Agent({ id }: { id: AgentId }) {
   const { t } = useLang();
   const a = AGENTS[id];
