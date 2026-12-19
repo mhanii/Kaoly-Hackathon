@@ -165,6 +165,22 @@
   max-width: 65ch;
   margin-top: 12px;
 }
+.c-amount {
+  font-size: clamp(23px, 2.2vw, 32px);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  letter-spacing: -0.045em;
+  margin: 12px 0 8px;
+  flex-wrap: wrap;
+}
+.c-amount del {
+  color: var(--muted);
+  text-decoration-thickness: 1px;
+}
+.c-amount svg {
+  color: var(--muted);
+}
 .c-price {
   border-top: 1px solid var(--line);
   margin: 10px 0;
@@ -214,6 +230,38 @@
 }
 .c-slip[data-done="approve"] footer strong {
   color: var(--approved);
+}
+.c-slip[data-done="approve"] .c-timeline > span:last-child strong {
+  color: var(--approved);
+}
+.c-slip[data-done="approve"] .c-timeline > span:last-child:after {
+  background: var(--approved);
+}
+.c-slip[data-done="approve"] .c-timeline > span:nth-last-child(2):before {
+  background: var(--approved);
+}
+.c-slip[data-done] .c-rule[data-block="true"] {
+  background: #f7f7f6;
+  color: var(--secondary);
+}
+.c-slip[data-done] .c-rule[data-block="true"] p {
+  color: var(--secondary);
+}
+.c-receipt strong svg {
+  animation: stamp 0.45s cubic-bezier(0.17, 0.7, 0.35, 1.45);
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-16deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.84) rotate(4deg);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 .c-receipt {
   animation: receipt 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
