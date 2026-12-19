@@ -1,7 +1,8 @@
 // Read-only investigation tools over the Brévane data slice and company rules.
 // Enforces strict per-case clientRef scoping so prompt injections cannot exfiltrate other clients.
 import { z } from "zod";
-import { addDays, eur, RATES, WARRANTY_CLAIM_DAYS, WARRANTY_LABOUR_HT, WARRANTY_MONTHS } from "../rules.ts";
+import { canUseTool, toolRefusalMessage, toolsForTitle } from "../access/titles.ts";
+import { addDays, RATES, WARRANTY_CLAIM_DAYS, WARRANTY_LABOUR_HT, WARRANTY_MONTHS } from "../rules.ts";
 import type { Agency } from "../types.ts";
 import {
   CASE_BY_ID,
@@ -16,6 +17,55 @@ import {
 import { getHumanAnswersForCase } from "./memory.ts";
 import type { ChatToolDef } from "./model.ts";
 import type { AgentRole, AgentSystem, AgentToolName, AgentToolRow, Title } from "./types.ts";
+
+export function eurEn(n: number): string {
+  return `€${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+}
+
+const EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function enDate(iso: string | null | undefined): string {
+  if (!iso) return "?";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!m) return iso;
+  return `${Number(m[3])} ${EN_MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
+}
+
+export function translateSourceText(raw: string | null | undefined): string {
+  if (!raw) return "";
+  let s = raw.trim();
+  const pairs: [RegExp, string][] = [
+    [/Facture\s+([A-Z0-9-]+)\s*[—–-]\s*erreur/gi, "Invoice $1 — error"],
+    [/Encore une facture de déplacement alors qu['’]on a un contrat\.?\s*Merci de corriger\.?/gi, "Again a travel invoice even though we have a contract. Please fix this."],
+    [/Bonjour,?\s*nous sommes sous contrat (\w+),?\s*le déplacement et la main d['’]?oeuvre sont inclus\.?\s*Merci de nous envoyer un avoir\.?/gi, "Hello, we are under a $1 contract; travel and labour are included. Please send us a credit note."],
+    [/PROBLEME D['’]UTILISATION\s*\(PORTE MAL FERMEE\s*\/\s*SURCHARGE\)\.?\s*EXPLICATIONS AU CLIENT\.?/gi, "User misuse issue (door poorly closed / overload). Explained to the customer."],
+    [/Probl[eè]me d['’]utilisation\s*\(porte mal ferm[eé]e\s*\/\s*surcharge\)\.?\s*Explications au client\.?/gi, "User misuse issue (door poorly closed / overload). Explained to the customer."],
+    [/Pi[eè]ce\s+([A-Z0-9-]+)\s+re[çc]ue,\s*retour planifi[eé]\s+avec client/gi, "Part $1 received; return visit scheduled with customer"],
+    [/\borigine\s+([A-Z0-9-]+)/gi, "origin $1"],
+    [/pas la pi[eè]ce\s*\(([A-Z0-9-]+)\)\s*dans le kit,\s*[aà] commander\.?/gi, "Part ($1) not in van kit, must be ordered."],
+    [/Pi[eè]ce [aà] commander,?\s*revisite [aà] planifier\.?/gi, "Part to order, return visit to schedule."],
+    [/ne refroidit plus/gi, "no longer cooling"],
+    [/ne fait plus de gla[çc]ons\s*:\s*nettoyage condenseur\s*\+\s*r[eé]glage\.?\s*Fonctionne\.?/gi, "no longer making ice: condenser cleaning + adjustment. Working."],
+    [/GLA[ÇC]ONS MAL FORM[ÉE]S\s*\/\s*EAU\.?\s*BESOIN [ÉE]LECTROVANNE D['’]ARRIV[ÉE]E D['’]EAU\s+([A-Z0-9-]+),?\s*NON DISPO\.?\s*MISE EN S[ÉE]CURIT[ÉE],?\s*REVISITE\.?/gi, "Ice poorly formed / water issue. Water inlet solenoid valve $1 needed, out of stock. Put in safety mode, return visit required."],
+    [/[ée]lectrovanne d['’]arriv[ée]e d['’]eau remplac[eé]\s+r[eé]f\s+([A-Z0-9-]+),?\s*remise en route,?\s*contr[oô]le OK/gi, "Water inlet solenoid valve replaced (ref $1), restarted, check OK."],
+    [/joint de porte magn[eé]tique remplac[eé]\s+r[eé]f\s+([A-Z0-9-]+),?\s*remise en route,?\s*contr[oô]le OK/gi, "Magnetic door seal replaced (ref $1), restarted, check OK."],
+    [/compresseur(?:\s+herm[eé]tique)?\s+remplac[eé]\s+r[eé]f\s+([A-Z0-9-]+),?\s*remise en route,?\s*contr[oô]le OK/gi, "Compressor replaced (ref $1), restarted, check OK."],
+    [/o[ùu] en est la pi[eè]ce\s*\??/gi, "Where is my part?"],
+    [/suivi_intervention/gi, "job_follow_up"],
+    [/revisite/gi, "return visit"],
+    [/depannage/gi, "repair call"],
+    [/remplac[eé]\s+r[eé]f/gi, "replaced ref"],
+    [/Contr[oô]le d['’][eé]tanch[eé]it[eé]/gi, "Leak check"],
+    [/Visite pr[eé]ventive/gi, "Preventive visit"],
+    [/Appel SAV pris en charge/gi, "Support call handled"],
+    [/client absent/gi, "customer absent"],
+    [/Fonctionne\.?/gi, "Working."],
+    [/remise en route/gi, "restarted"],
+    [/contr[oô]le OK/gi, "check OK"],
+  ];
+  const before = s;
+  for (const [re, rep] of pairs) s = s.replace(re, rep);
+  return s !== before ? `${s} [Translated from the source]` : s;
+}
 
 export type ToolExecOutput = {
   tool: AgentToolName;
@@ -127,7 +177,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: "search_client_invoices",
     system: "finance",
-    description: "Search ALL service and contract invoices for the client across Sage & EBP since a date (e.g. 2025-01-01) to catch patterns ('Encore une facture...').",
+    description: "Search ALL service and contract invoices for the client across Sage & EBP since a date (e.g. 2025-01-01) to spot recurring billing issues.",
     parameters: {
       type: "object",
       properties: {
@@ -211,7 +261,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: "get_company_rules",
     system: "rules",
-    description: "Read official company rules: contract terms (no misuse exclusion), return-visit labour waiver, 6-week cut-off, warranty.",
+    description: "Read official company documents: 2026 maintenance contract terms (conditions_contrats_2026.md), dispatch procedures (procedure_depannage_2019.md), and warranties (garanties_fabricants.md).",
     parameters: {
       type: "object",
       properties: {
@@ -244,10 +294,10 @@ export const TOOLS_BY_ROLE: Record<AgentRole, AgentToolName[]> = {
 };
 
 export const TOOLS_BY_TITLE: Record<Title, AgentToolName[]> = {
-  technician: ["get_plan", "get_job_sheets", "get_visits", "search_client_jobs", "get_stock_and_vans"],
-  dispatcher: ["get_plan", "get_visits", "get_job_sheets", "search_client_jobs", "get_calls", "get_stock_and_vans", "get_company_rules"],
-  accountant: ["get_invoices", "search_client_invoices", "get_contract", "get_emails", "get_prices", "get_company_rules", "get_job_sheets", "get_visits", "search_client_jobs", "get_customer_links"],
-  director: TOOL_SPECS.map((t) => t.name),
+  technician: [...toolsForTitle("technician")],
+  dispatcher: [...toolsForTitle("dispatcher")],
+  accountant: [...toolsForTitle("accountant")],
+  director: [...toolsForTitle("director")],
 };
 
 export function toChatToolDefs(allowed: AgentToolName[]): ChatToolDef[] {
@@ -316,14 +366,14 @@ function resolveScopedRefs(args: ToolArgs, contextCaseId?: string): { refs: stri
 }
 
 export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseId?: string, title?: Title): ToolExecOutput {
-  if (title && !TOOLS_BY_TITLE[title].includes(tool)) {
+  if (title && !canUseTool(title, tool)) {
     const sys = TOOL_SPECS.find((t) => t.name === tool)?.system ?? "crm";
     return {
       tool,
       system: sys,
       branch: "Shared",
       rows: [],
-      found: `Access denied: your role (${title}) cannot access ${tool.replace(/_/g, " ")}.`,
+      found: toolRefusalMessage(tool),
     };
   }
   const args = ToolArgsSchema.parse(rawArgs);
@@ -362,8 +412,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_planifiees",
           branch: p.agence,
           date: p.date_prevue,
-          label: `${p.date_prevue} ${p.creneau_prevu} · ${p.type} (${p.priorite}, ${p.statut}) · tech ${p.technicien}${tech ? ` (${tech.name})` : ""}`,
-          quote: p.notes_dispatch ?? undefined,
+          label: `${enDate(p.date_prevue)} ${p.creneau_prevu} · ${p.type === "revisite" ? "return visit" : p.type === "depannage" ? "repair call" : p.type} (${p.priorite}, ${p.statut === "planifiee" ? "scheduled" : p.statut}) · tech ${p.technicien}${tech ? ` (${tech.name})` : ""}`,
+          quote: p.notes_dispatch ? translateSourceText(p.notes_dispatch) : undefined,
           fields: {
             clientRef: p.client_ref,
             equipmentId: p.equipement_id,
@@ -395,8 +445,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "interventions_idf",
         branch: "Gennevilliers",
         date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
-        label: `${v.type} · ${v.result ?? v.status ?? "unknown"} · ${v.siteMin ?? "?"} min · tech ${v.tech ?? "?"}`,
-        quote: v.report,
+        label: `${v.type === "revisite" ? "return visit" : "repair call"} · ${v.result === "resolu" ? "resolved" : v.result === "piece_a_commander" ? "part to order" : (v.result ?? v.status ?? "unknown")} · ${v.siteMin ?? "?"} min · tech ${v.tech ?? "?"}`,
+        quote: translateSourceText(v.report),
         fields: {
           clientRef: v.clientRef,
           equipmentId: v.equipmentId,
@@ -427,8 +477,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "interventions_lyon",
         branch: "Vénissieux",
         date: j.visitDate,
-        label: `${j.type ?? "?"} · ${j.result ?? j.status ?? "?"} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${j.typedAt || "?"}`,
-        quote: j.observations,
+        label: `${j.type ?? "?"} · ${j.result === "resolu" ? "resolved" : (j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · tech ${j.techInitials ?? "?"} · typed ${enDate(j.typedAt)}`,
+        quote: translateSourceText(j.observations),
         fields: {
           clientRef: j.clientRef,
           material: j.material,
@@ -459,8 +509,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_idf",
           branch: "Gennevilliers" as const,
           date: (v.startedAt ?? v.requestedAt ?? "").slice(0, 10),
-          label: `${v.type} · ${v.result ?? v.status ?? "?"} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
-          quote: v.report,
+          label: `${v.type === "revisite" ? "return visit" : "repair call"} · ${v.result === "resolu" ? "resolved" : v.result === "piece_a_commander" ? "part to order" : (v.result ?? v.status ?? "?")} · ${v.siteMin ?? "?"} min · eq ${v.equipmentId ?? "?"}`,
+          quote: translateSourceText(v.report),
           fields: {
             clientRef: v.clientRef,
             equipmentId: v.equipmentId,
@@ -474,8 +524,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "interventions_lyon",
           branch: "Vénissieux" as const,
           date: j.visitDate,
-          label: `${j.type ?? "?"} · ${j.result ?? j.status ?? "?"} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
-          quote: j.observations,
+          label: `${j.type ?? "?"} · ${j.result === "resolu" ? "resolved" : (j.result ?? j.status ?? "?")} · ${j.durationRaw ?? "?"} (${j.siteMin ?? "?"} min) · mat ${j.material ?? "?"}`,
+          quote: translateSourceText(j.observations),
           fields: {
             clientRef: j.clientRef,
             material: j.material,
@@ -500,22 +550,25 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
       const since = args.since ?? "2025-01-01";
       const matches = DATA.invoices.filter((inv) => {
         if (scope && !scope.has(inv.clientRef)) return false;
-        if (tool === "get_invoices") {
-          if (args.invoiceId && inv.id === args.invoiceId) return true;
-          if (args.visitId && inv.visitId === args.visitId) return true;
-          if (refs.length && refs.includes(inv.clientRef) && !args.invoiceId && !args.visitId) return inv.date >= since;
-          return false;
+        if (refs.length && refs.includes(inv.clientRef)) return inv.date >= since || inv.id === args.invoiceId || inv.visitId === args.visitId;
+        if (args.invoiceId && inv.id === args.invoiceId) return true;
+        if (args.visitId && inv.visitId === args.visitId) return true;
+        return false;
+      }).sort((a, b) => {
+        if (args.invoiceId) {
+          if (a.id === args.invoiceId) return -1;
+          if (b.id === args.invoiceId) return 1;
         }
-        return refs.includes(inv.clientRef) && inv.date >= since;
-      }).sort((a, b) => b.date.localeCompare(a.date));
+        return b.date.localeCompare(a.date);
+      });
 
       const rows: AgentToolRow[] = matches.slice(0, 30).map((inv) => ({
         rowId: inv.id,
         file: inv.file,
         branch: inv.branch,
         date: inv.date,
-        label: `${inv.nature ?? "INVOICE"} · ${inv.totalHt !== null ? eur(inv.totalHt) + " HT" : "?"} (${inv.totalTtc !== null ? eur(inv.totalTtc) + " TTC" : "?"}) · ${inv.paidDate ? `PAID ${inv.paidDate}` : "UNPAID"} · due ${inv.dueDate ?? "?"} · reminders=${inv.reminders ?? 0}`,
-        quote: inv.visitId ? `Linked visit ${inv.visitId}` : "No linked visit ref",
+        label: `${(inv.nature ?? "INTERVENTION").toUpperCase() === "CONTRAT" ? "CONTRACT" : "SERVICE"} · ${inv.totalHt !== null ? eurEn(inv.totalHt) + " excl. VAT" : "?"} (${inv.totalTtc !== null ? eurEn(inv.totalTtc) + " incl. VAT" : "?"}) · ${inv.paidDate ? `PAID ${enDate(inv.paidDate)}` : "UNPAID"} · due ${enDate(inv.dueDate)} · reminders=${inv.reminders ?? 0}`,
+        quote: inv.visitId ? `Linked visit ${inv.visitId}` : "Annual contract invoice",
         fields: {
           clientRef: inv.clientRef,
           nature: inv.nature,
@@ -529,10 +582,12 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         },
       }));
       const branch: Agency | "Shared" = matches.length && matches.every((m) => m.branch === matches[0].branch) ? matches[0].branch : "Shared";
-      const unpaid = matches.filter((m) => !m.paidDate && (m.nature ?? "").toUpperCase() !== "CONTRAT").length;
+      const serviceInvs = matches.filter((m) => (m.nature ?? "").toUpperCase() !== "CONTRAT");
+      const unpaidList = serviceInvs.filter((m) => !m.paidDate).map((m) => m.id);
+      const paidList = serviceInvs.filter((m) => !!m.paidDate).map((m) => m.id);
       const found = rows.length === 0
         ? (args.visitId ? `No invoice yet in the export for ${args.visitId}.` : "No matching invoices in the export.")
-        : `${rows.length} invoice(s) found (${unpaid} unpaid service invoice(s)).`;
+        : `${rows.length} invoice(s) found: ${serviceInvs.length} service invoice(s) (${unpaidList.length} unpaid: ${unpaidList.join(", ") || "none"}; ${paidList.length} paid: ${paidList.join(", ") || "none"}). Inspect job sheets for all service invoices.`;
       return { tool, system: "finance", branch, rows, found };
     }
 
@@ -548,8 +603,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           file: "contrats_maintenance",
           branch: "Shared" as const,
           date: c.date_debut ?? undefined,
-          label: `Contract ${c.formule} (${c.statut}) · ${c.prix_annuel_ht !== null ? eur(c.prix_annuel_ht) + "/yr" : ""} · ${c.nb_equipements ?? "?"} machines · ${c.reconduction ?? ""}`,
-          quote: `Start ${c.date_debut ?? "?"}, end ${c.date_fin ?? "ongoing"}, renewed ${c.dernier_renouvellement ?? "never"}`,
+          label: `Contract ${c.formule} (${c.statut === "actif" ? "active" : c.statut}) · ${c.prix_annuel_ht !== null ? eurEn(c.prix_annuel_ht) + " excl. VAT/yr" : ""} · ${c.nb_equipements ?? "?"} machines · ${c.reconduction === "expresse" ? "express renewal" : (c.reconduction ?? "")}`,
+          quote: `Start ${enDate(c.date_debut)}, end ${c.date_fin ? enDate(c.date_fin) : "ongoing"}, renewed ${c.dernier_renouvellement ? enDate(c.dernier_renouvellement) : "never"}`,
           fields: {
             clientRef: c.client_ref,
             plan: c.formule,
@@ -566,7 +621,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           branch: e.agence,
           date: e.date_mise_en_service ?? undefined,
           label: `${e.type} · ${e.marque} ${e.modele ?? ""} · loc: ${e.localisation ?? "?"} · contract ${e.contrat_id ?? "none"}`,
-          quote: `Commissioned ${e.date_mise_en_service ?? "unknown"} · contract ${e.contrat_id ?? "none"}`,
+          quote: `Commissioned ${enDate(e.date_mise_en_service)} · contract ${e.contrat_id ?? "none"}`,
           fields: {
             clientRef: e.client_ref,
             brand: e.marque,
@@ -594,8 +649,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "appels_aircall",
         branch: c.queue?.includes("Lyon") ? "Vénissieux" : "Shared",
         date: c.at.slice(0, 10),
-        label: `${c.at} · ${c.queue ?? "SAV"} · ${c.answered ? `answered (${c.durationSec}s)` : `UNANSWERED after ${c.waitSec}s`} · ${c.reason ?? ""}`,
-        quote: c.note ?? (c.answered ? "Answered" : `Unanswered call after ${c.waitSec} s (${c.reason ?? "follow-up"})`),
+        label: `${enDate(c.at)} ${c.at.slice(11, 16)} · ${c.queue ?? "SAV"} · ${c.answered ? `answered (${c.durationSec}s)` : `UNANSWERED after ${c.waitSec}s`} · ${translateSourceText(c.reason) || ""}`,
+        quote: c.note ? translateSourceText(c.note) : (c.answered ? "Answered" : `Unanswered call after ${c.waitSec} s (${translateSourceText(c.reason) || "follow-up"})`),
         fields: {
           clientRef: c.clientRef,
           at: c.at,
@@ -633,8 +688,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         file: "courriels",
         branch: "Shared",
         date: e.date.slice(0, 10),
-        label: `[${e.mailbox ?? "mail"}] ${e.subject ?? "(no subject)"}`,
-        quote: e.body,
+        label: `[${e.mailbox ?? "mail"}] ${translateSourceText(e.subject) || "(no subject)"}`,
+        quote: translateSourceText(e.body),
         fields: {
           mailbox: e.mailbox,
           date: e.date,
@@ -697,8 +752,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: p.ref,
             file: "catalogue_pieces",
             branch: "Shared",
-            label: `${p.label} (${p.family}, ${p.brand ?? "Universal"}): buy ${p.buyHt !== null ? eur(p.buyHt) : "?"} HT, sell ${p.sellHt !== null ? eur(p.sellHt) : "?"} HT`,
-            quote: `sellHt=${p.sellHt} EUR, buyHt=${p.buyHt} EUR`,
+            label: `${p.label} (${p.family}, ${p.brand ?? "Universal"}): buy ${p.buyHt !== null ? eurEn(p.buyHt) : "?"} excl. VAT, sell ${p.sellHt !== null ? eurEn(p.sellHt) : "?"} excl. VAT`,
+            quote: `sellHt=${p.sellHt} EUR excl. VAT, buyHt=${p.buyHt} EUR excl. VAT`,
             fields: { ref: p.ref, label: p.label, family: p.family, brand: p.brand, buyHt: p.buyHt, sellHt: p.sellHt },
           });
         }
@@ -708,8 +763,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
         rowId: "grille_tarifaire_2026.md",
         file: "grille_tarifaire_2026",
         branch: agencies.length === 1 ? agencies[0] : "Shared",
-        label: agencies.map((ag) => `${RATES[ag].label}: travel ${eur(RATES[ag].travel)} HT, labour ${eur(RATES[ag].hour)} HT/h (1h min, 0.5h steps)`).join(" | "),
-        quote: "IDF travel 79, hour 92; Lyon travel 69, hour 86",
+        label: agencies.map((ag) => `${ag === "Gennevilliers" ? "Paris (Île-de-France)" : "Lyon"}: travel ${eurEn(RATES[ag].travel)} excl. VAT, labour ${eurEn(RATES[ag].hour)} excl. VAT/h (1h min, 0.5h steps)`).join(" | "),
+        quote: "IDF travel €79.00 excl. VAT, labour €92.00 excl. VAT/h; Lyon travel €69.00 excl. VAT, labour €86.00 excl. VAT/h",
         fields: { idfTravel: RATES.Gennevilliers.travel, idfHour: RATES.Gennevilliers.hour, lyTravel: RATES["Vénissieux"].travel, lyHour: RATES["Vénissieux"].hour },
       });
       return { tool, system: "catalogue", branch: args.agency ?? "Shared", rows, found: `Loaded ${rows.length} price/rate row(s).` };
@@ -721,8 +776,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           rowId: "conditions_contrats_2026.md",
           file: "conditions_contrats_2026",
           branch: "Shared",
-          label: "Contract tiers & return rules: Essentiel (travel covered; initial labour & parts billed), Confort (travel & labour covered; parts billed), Premium (travel, labour & parts covered). On ANY return visit (revisite/RETOUR), travel=0 and return labour=0 under any active contract. NO misuse exclusion clause exists in the terms; never invent one — ask a human. Accounting cut-off: reports unbilled after 6 weeks (42 days, e.g. 2026-11-23 -> " + addDays("2026-11-23", 42) + ") are never invoiced.",
-          quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts. Return labour=0 under active contract. NO misuse exclusion clause.",
+          label: "Plans: Essentiel (travel included; labour & parts billed), Confort (travel & labour included; parts billed), Premium (travel, labour & parts included on covered equipment). Return visits (revisite/RETOUR): return travel is never billed; return labour is billed only to out-of-contract customers; parts follow the plan. Customer absent: out-of-contract pays travel, contract pays nothing. Accounting cut-off: a report unbilled 6 weeks (42 days) after the visit is never invoiced (e.g. 23 Nov 2026 -> " + enDate(addDays("2026-11-23", 42)) + ").",
+          quote: "Essentiel=travel; Confort=travel+labour; Premium=travel+labour+parts. Return travel=0; return labour billed only out-of-contract. 6-week (42d) billing cut-off.",
         },
         {
           rowId: "procedure_depannage_2019.md",
@@ -735,8 +790,8 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
           rowId: "garanties_fabricants.md",
           file: "garanties_fabricants",
           branch: "Shared",
-          label: `Manufacturer warranty: ${Object.entries(WARRANTY_MONTHS).map(([b, m]) => `${b} ${m}m`).join(", ")}; consumables excluded; claim within ${WARRANTY_CLAIM_DAYS} days for buy price + ${WARRANTY_LABOUR_HT} EUR HT.`,
-          quote: `Claim deadline = +${WARRANTY_CLAIM_DAYS} days; labour allowance = ${WARRANTY_LABOUR_HT} EUR HT.`,
+          label: `Manufacturer warranty: ${Object.entries(WARRANTY_MONTHS).map(([b, m]) => `${b} ${m}m`).join(", ")}; consumables excluded; claim within ${WARRANTY_CLAIM_DAYS} days for buy price + ${eurEn(WARRANTY_LABOUR_HT)} excl. VAT.`,
+          quote: `Claim deadline = +${WARRANTY_CLAIM_DAYS} days; labour allowance = ${eurEn(WARRANTY_LABOUR_HT)} excl. VAT.`,
         },
       ];
       return { tool, system: "rules", branch: "Shared", rows, found: "Loaded official company rules (contracts, cut-off, dispatch, warranties)." };
@@ -751,7 +806,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: targetId,
             file: "clients_idf_sellsy+clients_lyon_ebp",
             branch: "Shared",
-            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${link.idfStatus}) <-> Lyon ${link.lyonClient} (Actif=${link.lyonActive})`,
+            label: `Same SIRET (${link.siretTag}) links Paris ${link.idfClient} (${link.idfStatus}) <-> Lyon ${link.lyonClient} (active=${link.lyonActive === "Oui" ? "Yes" : link.lyonActive})`,
             quote: `${link.name}: Paris=${link.idfStatus}, Lyon=${link.lyonActive}`,
             fields: {
               idfClient: link.idfClient,
@@ -769,7 +824,7 @@ export function executeTool(tool: AgentToolName, rawArgs: ToolArgs, contextCaseI
             rowId: ref,
             file: meta.source,
             branch: meta.source === "clients_idf_sellsy" ? "Gennevilliers" : "Vénissieux",
-            label: `${meta.name} (${meta.city ?? "?"}) · status: ${meta.status}`,
+            label: `${meta.name} (${meta.city ?? "?"}) · active: ${meta.active ? "Yes" : "No"}`,
             quote: `${meta.source}: active=${meta.active}`,
             fields: { active: meta.active, status: meta.status, source: meta.source },
           });
