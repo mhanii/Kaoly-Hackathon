@@ -357,6 +357,10 @@ async function main() {
     const notYetOk = c.truth.must_say_not_yet_in_export
       ? !/\blost\b|perdue/i.test(`${r.headline || ""} ${r.story || ""}`)
       : null;
+    const unresolvedVars = (r.proposals || []).flatMap((p) => {
+      const m = `${p.title || ""} ${p.why || ""} ${p.message || ""}`.match(/\{\{[^}]+\}\}/g);
+      return m || [];
+    });
 
     const row = {
       id: c.id,
@@ -377,6 +381,7 @@ async function main() {
       streamed_steps: run.steps.length,
       steps_mismatch: stepsMismatch,
       dropped_claims: r.droppedClaimsCount ?? 0,
+      unresolved_template_vars: unresolvedVars,
       elapsed_ms: r.elapsedMs ?? run.elapsedMs,
       cost_usd: r.estimatedCostUsd ?? 0,
       not_lost_wording_ok: notYetOk,
