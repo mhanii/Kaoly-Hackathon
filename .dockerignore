@@ -13,3 +13,4 @@ context
 deploy
 *.log
 .DS_Store
+web/.private
