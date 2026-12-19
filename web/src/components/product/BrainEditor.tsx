@@ -30,7 +30,8 @@ type Action =
   | { action: "interpret"; text: string }
   | { action: "apply"; token: string }
   | { action: "undo"; version: number };
-type Result = { state: Brain; entry?: AuditEntry } & (
+type Reader = { readBy: "rules" | "ai"; model?: string };
+type Result = { state: Brain; entry?: AuditEntry } & Partial<Reader> & (
   Offer | Guidance | { kind?: undefined }
 );
 const rules: Setting[] = [
@@ -180,6 +181,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const [question, setQuestion] = useState<Guidance | null>(null);
   const [pending, setPending] = useState<Action["action"] | null>(null);
   const [error, setError] = useState("");
+  const [reader, setReader] = useState<Reader | null>(null);
   const [restored, setRestored] = useState<{
     at: string;
     preview: Preview;
@@ -221,6 +223,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   };
   function edit(input: string) {
     setText(input);
+    setReader(null);
     setOffer(null);
     setQuestion(null);
     setError("");
@@ -252,6 +255,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
       });
       if (res.status === 409) {
         setOffer(null);
@@ -259,10 +263,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
         setError("Rule changed or preview expired. Preview it again.");
         return;
       }
-      if (!res.ok) throw Error();
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        throw Error(failure?.error || "Brain could not complete this request.");
+      }
       const data: Result = await res.json();
       if (data.entry) recordBrain(data.entry);
       if (body.action === "interpret") {
+        if (data.readBy) setReader({ readBy: data.readBy, model: data.model });
         if (data.state.version !== version) router.refresh();
         if (data.kind === "change") {
           setText(sentence(data.preview.change));
@@ -280,8 +288,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
             id: data.entry.id,
           });
       }
-    } catch {
-      setError("Check your connection and try again.");
+    } catch (failure) {
+      setError(
+        failure instanceof Error && (failure.name === "TimeoutError" || failure.name === "AbortError")
+          ? "Brain request timed out. Refresh to check the current rule before retrying."
+          : failure instanceof Error
+            ? failure.message
+            : "Brain could not complete this request.",
+      );
     } finally {
       setPending(null);
     }
@@ -519,6 +533,11 @@ export default function BrainEditor({ state }: { state: Brain }) {
           )}
         </div>
       </section>
+      {reader && (
+        <p className="b-source" role="status">
+          {reader.readBy === "ai" ? `Churro · ${reader.model ?? "AI rule reader"}` : "Typed rule check · no model used"}
+        </p>
+      )}
       <Autonomy request={autonomy} />
       <div className="p-between b-head">
         <h2>

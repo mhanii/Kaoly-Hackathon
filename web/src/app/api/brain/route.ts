@@ -1,6 +1,6 @@
-import { clarifyWithModel } from "@/lib/brain-reader";
+import { readBrainChange } from "@/lib/brain-reader";
 import { z } from "zod";
-import { apply, changeSchema, initial, interpret, preview, undo, type Brain, type Change } from "@/lib/brain";
+import { apply, changeSchema, initial, preview, undo, type Brain, type Change } from "@/lib/brain";
 import { brainCookie, cookieName } from "@/lib/policy";
 import { attachSessionCookies, enforcePermission, readSession, rejectForgedSession } from "@/lib/access/server";
 import { appendAudit, getBrainState, resetBrainVersions, saveBrainVersion } from "@/lib/db/index";
@@ -98,9 +98,9 @@ export async function POST(req: Request) {
 
   if (body.action === "interpret") {
     // Anyone (including agents) may propose a rule change; only the rule owner may approve.
-    const reading = interpret(body.text, state.settings);
+    const { reading, readBy, model } = await readBrainChange(body.text, state.settings);
     if (reading.kind !== "change") {
-      return attachSessionCookies(ok({ state, ...await clarifyWithModel(body.text, reading) }), session.workspaceId, session.actor.id);
+      return attachSessionCookies(ok({ state, ...reading, readBy, model }), session.workspaceId, session.actor.id);
     }
     const { change } = reading;
     const token = sealPolicy({
@@ -111,10 +111,10 @@ export async function POST(req: Request) {
     });
     const entry = appendAudit(
       session.workspaceId,
-      buildEntry(state, session.actor.name, change, "proposed"),
+      { ...buildEntry(state, session.actor.name, change, "proposed"), ...(model ? { model } : {}) },
       { actorId: session.actor.id, actorRole: session.actor.role },
     );
-    return attachSessionCookies(ok({ kind: "change", state, preview: preview(change, state), token, entry }), session.workspaceId, session.actor.id);
+    return attachSessionCookies(ok({ kind: "change", state, preview: preview(change, state), token, entry, readBy, model }), session.workspaceId, session.actor.id);
   }
 
   if (body.action === "undo") {
