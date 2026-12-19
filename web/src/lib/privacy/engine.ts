@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MaskResult, Replacement, PrivacyView, Run, TokenKind } from "./index.ts";
@@ -192,3 +192,16 @@ export function isBlockedContact(value: string): boolean {
   return k.blockP.has(n);
 }
 export const knownLoaded = () => loadKnown().loaded;
+
+/** Block check by hash (the browser never sends the number or address itself). Fails closed if the data list is missing. */
+let hashes: Set<string> | null = null;
+export function isBlockedHash(hash: string): boolean {
+  const k = loadKnown();
+  if (!k.loaded) return true;
+  if (!hashes) {
+    hashes = new Set();
+    for (const e of k.blockE) hashes.add(createHash("sha256").update("kaoly-contact:" + e).digest("hex"));
+    for (const p of k.blockP) hashes.add(createHash("sha256").update("kaoly-contact:" + p).digest("hex"));
+  }
+  return hashes.has(hash.toLowerCase());
+}

@@ -31,3 +31,4 @@ export const isBlockedContact = (value: string): boolean => impl.isBlockedContac
 export { exchanges, knownLoaded } from "./engine.ts";
 export { fill, VARIABLES, listVariables } from "./fill.ts";
 export type { FillResult, FillSegment, VariableName } from "./fill.ts";
+export const isBlockedHash = (hash: string): boolean => impl.isBlockedHash(hash);
