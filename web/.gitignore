@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 /.private/
 /.data/
+
+# recordings of real people never enter git
+/public/pitch/*
