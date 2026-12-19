@@ -2,7 +2,7 @@
 // No key, an error or more than 12 s: the French rules reader takes over and the result says so.
 import { z } from "zod";
 import type { Facts, PlanJob } from "./types";
-import { type CataloguePart, maskPersonal, readRules } from "./rules";
+import { type CataloguePart, maskPersonal, readRules } from "./rules.ts";
 
 export const READ_TIMEOUT_MS = 12_000;
 
@@ -16,33 +16,8 @@ const FactsSchema = z.object({
   missing: z.array(z.string().max(300)).max(10),
 });
 
-const RESPONSE_SCHEMA = {
-  type: "OBJECT",
-  properties: {
-    transcript: { type: "STRING", description: "Ce que le technicien a dit, mot pour mot, en français." },
-    outcome: { type: "STRING", enum: ["fixed", "part_needed", "not_fixed", "client_absent", "unknown"] },
-    parts: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: {
-          ref: { type: "STRING", nullable: true, description: "Référence du catalogue fourni, seulement si certaine. Sinon null." },
-          label: { type: "STRING" },
-          heard: { type: "STRING", description: "Les mots exacts entendus." },
-        },
-        required: ["label", "heard"],
-      },
-    },
-    minutesOnSite: { type: "INTEGER", nullable: true, description: "Seulement si le technicien a dit une durée." },
-    replacementAdvised: {
-      type: "OBJECT", nullable: true,
-      properties: { what: { type: "STRING" }, heard: { type: "STRING" } }, required: ["what", "heard"],
-    },
-    followUp: { type: "STRING", nullable: true },
-    missing: { type: "ARRAY", items: { type: "STRING" }, description: "Questions en français pour ce qui manque." },
-  },
-  required: ["transcript", "outcome", "parts", "missing"],
-};
+// https://aistudio.google.com/api-reference/generate-content/generate-content
+const RESPONSE_SCHEMA = z.toJSONSchema(FactsSchema, { target: "draft-7" });
 
 const SYSTEM = `Tu lis la note vocale ou écrite d'un technicien frigoriste, en français.
 Tu ne décides rien : tu extrais seulement des faits, au format demandé.
@@ -57,7 +32,7 @@ export type ReadOutput = { transcript: string; readBy: "ai" | "rules"; model?: s
 
 export async function readNoteText(input: ReadInput, job: PlanJob, catalogue: CataloguePart[]): Promise<ReadOutput> {
   const key = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const text = input.text ? maskPersonal(input.text) : "";
   const instructions = /(?:ignore|oublie|disregard|override).{0,80}(?:instructions?|consignes?|rules?|règles?|previous|précédentes?)|<\/?(?:system|note_du_technicien)>/is;
   const clarify = (): ReadOutput => ({
@@ -114,7 +89,7 @@ async function callGemini(key: string, model: string, text: string, audio: ReadI
     `\nCatalogue autorisé :\n${candidates}`;
   const parts: object[] = [{ text: context }];
   if (text) parts.push({ text: `<note_du_technicien>\n${text}\n</note_du_technicien>` });
-  if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.base64 } }, { text: "La note est dans l'audio ci-dessus : transcris-la puis extrais les faits." });
+  if (audio) parts.push({ inlineData: { mimeType: audio.mime.split(";")[0], data: audio.base64 } }, { text: "La note est dans l'audio ci-dessus : transcris-la puis extrais les faits." });
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), READ_TIMEOUT_MS);
   try {
@@ -125,7 +100,7 @@ async function callGemini(key: string, model: string, text: string, audio: ReadI
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA },
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: RESPONSE_SCHEMA },
       }),
     });
     if (!res.ok) throw new Error(`gemini ${res.status}`);
