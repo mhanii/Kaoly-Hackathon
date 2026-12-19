@@ -18,7 +18,7 @@ const Body = z.object({
   proposal: Proposal,
   decision: z.enum(["approve", "reject"]),
   actor: z.string().trim().min(1).max(80),
-  seen: z.array(z.string().max(100)).max(1000),
+  seen: z.array(z.string().max(100)).max(2500),
 }).strict();
 
 const check = guard(90);
