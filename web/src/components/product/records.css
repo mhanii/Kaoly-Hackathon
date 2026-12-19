@@ -96,7 +96,8 @@
 .r-sheet > a:last-child {
   border-radius: 0 0 14px 14px;
 }
-.r-sheet > a:target {
+.r-sheet > a:target,
+.r-sheet > a[aria-current="location"] {
   background: var(--tint);
 }
 .r-sheet strong {

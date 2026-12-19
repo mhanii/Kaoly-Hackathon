@@ -434,8 +434,8 @@ function DecisionSlip({
                 <small>
                   {cancel
                     ? t(
-                        "Après confirmation · décision au journal",
-                        "Confirm first · decision logged",
+                        "Après confirmation du client",
+                        "After customer confirmation",
                       )
                     : t(
                         "Décision au journal · aucun envoi",

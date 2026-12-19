@@ -76,10 +76,12 @@ export default function AuditLog({
     invalid_blocked: t("Bloqué", "Blocked"),
   };
   useEffect(() => {
-    if (location.hash)
-      document
-        .getElementById(location.hash.slice(1))
-        ?.scrollIntoView({ block: "center" });
+    // The client router uses pushState; Chrome does not update :target for it.
+    const row = location.hash && document.getElementById(location.hash.slice(1));
+    if (!row || !row.classList.contains("j-row")) return;
+    row.setAttribute("aria-current", "location");
+    row.scrollIntoView({ block: "center" });
+    return () => row.removeAttribute("aria-current");
   }, [journal.length]);
   function download() {
     const url = URL.createObjectURL(
