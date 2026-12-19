@@ -113,10 +113,12 @@ function ModelView({ inputs }: { inputs: ModelInput[] }) {
 function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
   const { t } = useProduct();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(30);
   const dialog = useRef<HTMLDialogElement>(null);
+  const match = normalize(query);
   const options = cases.filter((c) =>
-    normalize([c.clientName, c.id, c.title].join(" ")).includes(
-      normalize(query),
+    normalize([c.clientName, c.id, c.title, c.invoiceId].join(" ")).includes(
+      match,
     ),
   );
   return (
@@ -146,7 +148,12 @@ function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
               <X />
             </button>
           </div>
-          {options.map((c) => (
+          <small>
+            {options.length} {t("dossiers", "cases")} ·{" "}
+            {options.filter((c) => c.category === "email_dispute").length}{" "}
+            {t("courriels", "emails")}
+          </small>
+          {options.slice(0, limit).map((c) => (
             <Link
               href={`/case/${encodeURIComponent(c.id)}?investigate=1`}
               prefetch={false}
@@ -162,6 +169,11 @@ function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
               <ChevronRight size={15} />
             </Link>
           ))}
+          {options.length > limit && (
+            <button className="p-link" onClick={() => setLimit((n) => n + 50)}>
+              {t("Voir plus", "Show more")}
+            </button>
+          )}
           {!options.length && (
             <p className="p-empty">{t("Aucun dossier.", "No matches.")}</p>
           )}
@@ -352,7 +364,12 @@ export default function Investigation({ id, customer, job, email }: Props) {
         if (e.event === "step") setSteps((s) => [...s, e.data]);
         if (e.event === "result") {
           if (e.data.caseId !== id) throw Error();
-          if (humanAnswer && lead && e.data.question?.answered) {
+          if (
+            humanAnswer &&
+            lead &&
+            (e.data.question?.answered ||
+              (e.data.mode === "ai" && e.data.status === "complete"))
+          ) {
             recordBrain({
               id: "B-coverage-" + Date.now().toString(36),
               threadId: "brain",
@@ -360,7 +377,9 @@ export default function Investigation({ id, customer, job, email }: Props) {
               actor: "Management",
               action: "approved",
               ruleId: "B-coverage",
-              summary: "LY25-4997 · " + e.data.question.answered,
+              summary: e.data.question?.answered
+                ? "LY25-4997 · " + e.data.question.answered
+                : "M033418 · " + t("Décision enregistrée", "Decision recorded"),
             });
           }
           setResult(e.data);
@@ -575,7 +594,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
                   </p>
                 ) : (
                   <strong>
-                    {lead
+                    {lead && /encore/i.test(source)
                       ? t("Pourquoi « encore » ?", "Why “again”?")
                       : t("Vérifier les sources", "Check the sources")}
                   </strong>
@@ -613,7 +632,13 @@ export default function Investigation({ id, customer, job, email }: Props) {
               <span role="status">
                 {phase === "preparing"
                   ? t("Préparation…", "Preparing…")
-                  : (mode ?? directory?.modeLabel)}
+                  : (mode ?? directory?.modeLabel)?.replace(
+                      "fixed checklist, no AI",
+                      t(
+                        "Vérification par règles, sans IA",
+                        "fixed checklist, no AI",
+                      ),
+                    )}
               </span>
               {phase === "running" && (
                 <button className="p-link" onClick={stop}>
