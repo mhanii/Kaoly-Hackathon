@@ -164,14 +164,16 @@ export type SliceSiretLink = {
 
 export type SliceClientMeta = {
   name: string;
+  address?: string;
   city: string | null;
+  contact?: string;
   active: boolean;
   status: string;
   source: "clients_idf_sellsy" | "clients_lyon_ebp";
 };
 
 export type InvestigateDataset = {
-  meta: { cutoff: string; caseCount: number; returnsCount: number };
+  meta: { cutoff: string; caseCount: number; returnsCount: number; disputesCount: number };
   cases: InvestigateCaseSummary[];
   plans: SlicePlan[];
   visits: SliceVisit[];
@@ -193,6 +195,8 @@ export const DATA = rawData as unknown as InvestigateDataset;
 export const CASE_IDS = new Set(DATA.cases.map((c) => c.id));
 export const PLAN_BY_ID = new Map(DATA.plans.map((p) => [p.planif_id, p]));
 export const CASE_BY_ID = new Map(DATA.cases.map((c) => [c.id, c]));
+export const EMAIL_BY_ID = new Map(DATA.emails.map((e) => [e.id, e]));
+export const INVOICE_BY_ID = new Map(DATA.invoices.map((i) => [i.id, i]));
 export const PRICE_BY_REF = new Map(DATA.prices.map((p) => [p.ref, p]));
 export const STAFF_BY_ID = new Map(DATA.staff.map((s) => [s.id, s]));
 

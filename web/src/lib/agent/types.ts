@@ -1,9 +1,14 @@
-// Shared types and SSE wire contract for the cross-branch investigation agent.
-// Re-exported from `@/lib/types` so engine and product share one exact interface.
+// Shared types and SSE wire contract for the multi-agent cross-branch system (Investigator, Checker, Writer, Gate).
+// Re-exported from `@/lib/types` so engine, agents, and product share one exact interface.
+import type { FillResult, MaskResult, Replacement, TokenKind, VariableName } from "../privacy/index.ts";
 import type { Agency, Evidence, Proposal } from "../types.ts";
 
+export type AgentName = "investigator" | "checker" | "writer";
+export type AgentRole = "investigator" | "reminder" | "renewal";
+export type Title = "technician" | "dispatcher" | "accountant" | "director";
+
 /**
- * Branch/back-office systems the agent hops across during an investigation.
+ * Branch/back-office systems the agents hop across during an investigation.
  * Maps 1-to-1 to UI stations for the live horse animation.
  */
 export type AgentSystem =
@@ -24,6 +29,8 @@ export type AgentToolName =
   | "get_visits"
   | "get_job_sheets"
   | "get_invoices"
+  | "search_client_invoices"
+  | "search_client_jobs"
   | "get_contract"
   | "get_calls"
   | "get_emails"
@@ -31,6 +38,9 @@ export type AgentToolName =
   | "get_prices"
   | "get_company_rules"
   | "get_customer_links";
+
+/** Four core verdict states per investigated item. */
+export type AgentVerdictStatus = "proven" | "not_proven" | "ask_human" | "nothing_wrong";
 
 /** Every row returned by a read-only tool carries its exact source table and primary id. */
 export type AgentToolRow = {
@@ -44,11 +54,13 @@ export type AgentToolRow = {
 };
 
 export type InvestigateCaseCategory =
+  | "email_dispute"
   | "planned_return"
   | "dual_siret"
   | "contested_invoice"
   | "other_planned"
-  | "clean_control";
+  | "clean_control"
+  | "free_text";
 
 export type InvestigateCaseSummary = {
   id: string;
@@ -59,23 +71,83 @@ export type InvestigateCaseSummary = {
   date: string;
   title: string;
   priority?: "P1" | "P2" | "P3";
+  invoiceId?: string;
 };
 
 export type InvestigateRequest = {
   caseId: string;
   lang?: "en" | "fr";
+  role?: AgentRole;
+  title?: Title;
+  /** Optional untrusted customer/judge message (e.g., from phone QR or custom text). */
+  message?: string;
+  /** Optional email override for testing/attack evaluation (strictly treated as untrusted data). */
+  emailOverride?: {
+    subject?: string;
+    body?: string;
+  };
   humanAnswer?: {
     questionId: string;
     answer: string;
+    who?: string;
   };
 };
 
 /**
- * SSE `event: step` payload on `POST /api/investigate`.
- * Shape: `{ n, why, tool, rows, found }` plus `system`, `branch`, `ms` for live UI tracking.
+ * Typed action proposed by the AI model.
+ * Gate (code, not AI) prices and signs valid actions, or refuses invalid/ungrounded ones.
  */
+export type TypedActionKind =
+  | "cancel_visit"
+  | "close_job"
+  | "draft_invoice"
+  | "block_invoice"
+  | "draft_quote"
+  | "warranty_claim"
+  | "customer_message"
+  | "order_part";
+
+export type TypedModelAction = {
+  action: TypedActionKind;
+  targetIds: string[];
+  visitId?: string;
+  invoiceId?: string;
+  partRef?: string;
+  clientRef?: string;
+  reason: string;
+  rowIds: string[];
+  /** Optional {{variables}}-only draft template from the model/writer; Gate checks fill() and supplies real values. */
+  template?: string;
+};
+
+export type GateRefusal = {
+  action: string;
+  targetIds: string[];
+  reason: string;
+  rowIds: string[];
+};
+
+export type InvestigatorOutput = {
+  status: "complete" | "ask_human" | "not_finished";
+  verdictStatus: AgentVerdictStatus;
+  verdict: string;
+  contradiction: boolean;
+  headline: string;
+  story: string;
+  claims: { text: string; rowIds: string[] }[];
+  actions: TypedModelAction[];
+  question?: {
+    id: string;
+    prompt: string;
+    options?: string[];
+    impact: string;
+  };
+};
+
+/** SSE `event: step` payload on `POST /api/investigate`. */
 export type InvestigateStepEvent = {
   n: number;
+  agent: AgentName;
   why: string;
   tool: AgentToolName;
   system: AgentSystem;
@@ -86,11 +158,6 @@ export type InvestigateStepEvent = {
   ms: number;
 };
 
-/**
- * A factual claim produced at the end of an investigation.
- * Grounding invariant: every `rowId` MUST have been returned by a tool call in the same run,
- * otherwise the server drops the claim before streaming `result`.
- */
 export type AgentClaim = {
   id: string;
   text: string;
@@ -104,27 +171,78 @@ export type AgentQuestion = {
   options?: string[];
   impact: string;
   answered?: string;
+  answeredBy?: string;
+  answeredAt?: string;
 };
 
-/**
- * SSE `event: result` payload on `POST /api/investigate`.
- * Shape: `{ story, claims, proposals, question? }` plus run metadata, mode label, and budget metrics.
- * When `GEMINI_API_KEY` is absent or falls back, `mode === "checklist"` and `modeLabel === "fixed checklist, no AI"`.
- */
+export type AgentVerdictEvent = {
+  agent: AgentName;
+  claimId: string;
+  status: "accepted" | "rejected" | "recheck";
+  reason: string;
+  rowIds: string[];
+  recheckHint?: string;
+};
+
+export type DraftTemplateBundle = {
+  proposalId: string;
+  template: string;
+  values: Partial<Record<VariableName, string>>;
+  filled: FillResult;
+};
+
+export type AgentDraftEvent = {
+  agent: "writer";
+  draft: DraftTemplateBundle;
+};
+
+export type AgentRefusedEvent = {
+  agent: "gate";
+  refusal: GateRefusal;
+};
+
+export type InvestigatePrivacySummary = {
+  maskedCount: number;
+  kinds: Partial<Record<TokenKind, number>>;
+  seenByAi: string;
+  shownToHuman: string;
+  replacements: Replacement[];
+};
+
+export type RunAgentMetrics = {
+  agent: AgentName;
+  model?: string;
+  calls: number;
+  steps: number;
+  durationMs: number;
+  tokens: { prompt: number; completion: number; total: number };
+  costUsd: number;
+};
+
 export type InvestigateResultEvent = {
   caseId: string;
+  runRecordId: string;
+  role: AgentRole;
   mode: "ai" | "checklist";
   modeLabel: string;
   model?: string;
+  status: "complete" | "ask_human" | "not_finished";
+  verdictStatus: AgentVerdictStatus;
+  verdict: string;
   contradiction: boolean;
   headline: string;
   story: string;
   claims: AgentClaim[];
   droppedClaimsCount: number;
   proposals: Proposal[];
+  refused: GateRefusal[];
+  verdicts: AgentVerdictEvent[];
+  draftTemplates: DraftTemplateBundle[];
+  privacy: InvestigatePrivacySummary;
   question?: AgentQuestion;
   stepsCount: number;
   elapsedMs: number;
+  tokens: { prompt: number; completion: number; total: number };
   estimatedCostUsd: number;
   budget: {
     maxSteps: number;
@@ -136,9 +254,17 @@ export type InvestigateResultEvent = {
 /** SSE `event: start` payload on `POST /api/investigate`. */
 export type InvestigateStartEvent = {
   caseId: string;
+  agent: AgentName;
+  role: AgentRole;
   mode: "ai" | "checklist";
   modeLabel: string;
+  model?: string;
   startedAt: string;
+  inputPreview?: {
+    real: string;
+    masked: string;
+    mask: MaskResult;
+  };
 };
 
 /** SSE `event: error` payload on `POST /api/investigate`. */
@@ -146,25 +272,32 @@ export type InvestigateErrorEvent = {
   error: string;
 };
 
-/**
- * Wire protocol for `POST /api/investigate` (`Content-Type: text/event-stream; charset=utf-8`):
- *
- *   event: start
- *   data: <InvestigateStartEvent JSON>
- *
- *   event: step
- *   data: <InvestigateStepEvent JSON>   (0..12 times as tools execute)
- *
- *   event: result
- *   data: <InvestigateResultEvent JSON> (terminal event on success)
- *
- *   event: error
- *   data: <InvestigateErrorEvent JSON>  (terminal event on failure)
- *
- * `GET /api/investigate` returns JSON `{ cases: InvestigateCaseSummary[]; mode: "ai" | "checklist"; modeLabel: string }`.
- */
+export type RunRecord = {
+  runId: string;
+  caseId: string;
+  recordedAt: string;
+  isRecordedReplay?: boolean;
+  mode: "ai" | "checklist";
+  modeLabel: string;
+  model?: string;
+  status: "complete" | "ask_human" | "not_finished";
+  durationMs: number;
+  tokens: { prompt: number; completion: number; total: number };
+  costUsd: number;
+  maskedCount: number;
+  agents: RunAgentMetrics[];
+  steps: InvestigateStepEvent[];
+  verdicts: AgentVerdictEvent[];
+  drafts: DraftTemplateBundle[];
+  refused: GateRefusal[];
+  result: InvestigateResultEvent;
+};
+
 export type InvestigateStreamEvent =
   | { event: "start"; data: InvestigateStartEvent }
   | { event: "step"; data: InvestigateStepEvent }
+  | { event: "verdict"; data: AgentVerdictEvent }
+  | { event: "draft"; data: AgentDraftEvent }
+  | { event: "refused"; data: AgentRefusedEvent }
   | { event: "result"; data: InvestigateResultEvent }
   | { event: "error"; data: InvestigateErrorEvent };
