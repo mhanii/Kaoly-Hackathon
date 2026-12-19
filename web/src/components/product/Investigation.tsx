@@ -518,7 +518,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
   useEffect(() => {
     if (!result && phase !== "running") return;
     const focus = window.document.querySelector(
-      result.question?.answered ? ".i-story" : ".i-trace",
+      result?.question?.answered ? ".i-story" : ".i-trace, .i-await",
     );
     if (focus && focus.getBoundingClientRect().top > 80)
       focus.scrollIntoView({
