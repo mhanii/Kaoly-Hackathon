@@ -1,116 +1,140 @@
 # Bottlenecks found at Brévane
 
-**Version 1, 19 Dec 2026, 10:40. First pass: one analyst's queries. Four independent analyses are running to confirm or correct these numbers.**
+**Version 2, 19 Dec 2026, 10:45.** Cross-checked by three independent analyses (money, customers, root cause). The operations analysis is still running.
+Ideas for what to build: [`solution_ideas.md`](solution_ideas.md).
 
-Source: the Brévane data room, 1 Dec 2024 to 30 Nov 2026 (24 months). Yearly figures are annualised. The data is synthetic.
-The target set by the court process is about **€1M a year of better net result**, with no hiring, no firing and no spend above €10k.
+Source: the Brévane data room, 1 Dec 2024 to 30 Nov 2026. "Last year" means December 2025 to November 2026.
+The goal set for the recovery plan is about **€1M a year of better net result**: no hiring, no layoffs, nothing above €10k without approval.
 
 ## The bigger picture
 
-**Brévane does the work, then loses track of the job at each handoff.** One breakdown becomes a call, a visit, a part, a return
-visit, a quote and an invoice, in up to six tools. Nothing carries the job from one step to the next, so people do it by phone and memory.
+Every department believes its own step works. The losses sit **between** the steps, in three places.
 
-Three facts point to handoffs, not to lack of effort or staff:
+### A. The job gets lost between people
+No tool follows a breakdown from the first call to the payment. What is recorded as a linked field gets done. What stays in a text note does not.
 
-1. **A part already in the warehouse takes as long as a part ordered from a supplier: 5.3 days to the return visit in both cases.**
-   The wait is not for the part. Dispatcher: "I never know when the part arrives."
-2. **When Paris jobs became digital (2 June 2025), unbilled out-of-contract work fell from about 10-12% to about 3% at once.**
-   Time from visit to invoice fell from 17 days to 1.5. Lyon is still on paper, at 17 days.
-3. **A visit that ends with "part to order" is followed by about 4 times more calls from that customer in 14 days** (1.07 against 0.26
-   for a fixed visit; Jan-Mar 2026 sample). One failure upstream becomes work for the phones and the dispatchers.
+- When a technician ticks "quote needed", a linked quote follows **484 times out of 484**. When they only write "old cabinet, plan replacement (quote?)" in a maintenance report, a linked quote follows **0 times out of 340**.
+- **48 of the 95 return visits planned for 1-5 December look already done**: the same part was fitted and the fault closed in late November. The technician's report knows; the plan does not.
+- A part already in the warehouse takes as long as one ordered from a supplier: about 5.3 days to the return visit. No message records that a part has arrived.
+
+### B. The calendar is upside down
+Demand peaks in summer. Staff presence and planned work do the opposite.
+
+| Paris | Winter (Dec-Feb) | August |
+|---|---|---|
+| Technicians at work | 81-96% | **57%** |
+| Field hours logged per technician per day | 3.5 to 4.0 | **8.6** |
+| Typical wait for an urgent (P1) breakdown | 5 to 17 hours | **7 to 9 days** |
+| Preventive visits | **none at all** | about 120 a month |
+
+Winter 2025-26 had roughly 5,000 spare field hours in Paris, counting a 6-hour field day. Logged hours exclude admin and warehouse time, so check this with the operations director.
+
+### C. Promises are not connected to the work
+- Premium customers pay for a 4-hour response to urgent breakdowns. **36% get it. Customers with no contract get 34%.** The contract level has no visible effect on who is served first.
+- Lyon cannot see the contracts managed in Paris, so it charges contract customers by mistake.
+- Contracts signed since 2023 end unless the customer signs again, and often nobody writes to them.
 
 ```mermaid
-flowchart LR
-  A[Breakdown] --> B[Visit without the right part<br/>31% not fixed first time]
-  B --> C[Part ordered or in stock<br/>nobody tells the dispatcher]
-  C --> D[Return visit 5.3 days later]
-  C --> E[Customer calls: when are you coming?]
-  E --> F[Phones saturated<br/>about 1 call in 3 missed Monday 8-10h]
-  F --> E
-  D --> G[Fewer hours for paid work,<br/>preventive visits and checks]
-  B --> H[Quote needed, sent late]
-  D --> I[Report late or lost: not invoiced]
+flowchart TD
+  ROOT["No shared live view of jobs, contracts and capacity"]
+  ROOT --> A["A. Job lost between people"]
+  ROOT --> B["B. Calendar upside down"]
+  ROOT --> C["C. Promises not connected to work"]
+  A --> A1["Arrive without the part:<br/>31% not fixed first time"]
+  A1 --> A2["3 to 4 times more calls<br/>after an unfixed visit"]
+  A2 --> A3["32% of calls missed<br/>Monday 8-10h"]
+  A3 -->|"67% call back within 2 h"| A2
+  A --> A4["Replacement notes<br/>never quoted"]
+  B --> B1["August: urgent jobs<br/>wait 7 to 9 days"]
+  B --> B2["Winter: idle hours,<br/>no preventive visits"]
+  C --> C1["Premium served<br/>like everyone else"]
+  C --> C2["Contracts lapse<br/>without a word"]
+  C --> C3["Lyon bills<br/>contract customers"]
 ```
 
-## The bottlenecks
+## Every bottleneck, with its cost
 
-Do not add this column up: some lines overlap, and they mix revenue, cost and cash.
+**Do not add these up.** They mix revenue, margin, cash and time, and some overlap.
 
 | # | Bottleneck | Cost | Type | Confidence |
 |---|---|---|---|---|
-| 1 | Quotes sent late | about €2.0M a year of quotes that might have been accepted; €0.4-0.6M margin if 20-30% | Revenue, potential | Medium: correlation |
-| 2 | Overdue invoices | **€1.9M overdue incl. VAT**, €0.94M of it over 60 days | Cash, one-off | High |
-| 3 | Repeat visits | about 9,500 hours a year, roughly €270k of wages | Capacity, not cash | High on hours |
-| 4 | Contracts that lapse in silence | €306k a year of contracts lost, about €170k net | Revenue | High on count |
-| 5 | Work done, never invoiced | about €160k a year (Paris €92k, Lyon €67k) | Result | Medium-high |
-| 6 | Legal leak checks never offered | up to €476k a year at list price | Revenue, potential | Medium: upper bound |
-| 7 | Customers chasing for news | at least 7,600 answered calls a year | Capacity | High |
-| 8 | Premium response time not met | risk on about €625k a year of Premium contracts | Risk | Medium-high |
-| 9 | Missed manufacturer warranties | at most about €20k a year in what can be traced | Result | Low: many parts untraceable |
+| 1 | Late invoices and no reminders | **€1.9M overdue** incl. VAT; €668k never reminded | Cash, one-off | High |
+| 2 | Quotes sent late | ceiling of about €2M a year of quotes; €0.4M to €0.6M margin at 20-30% | Potential | Medium |
+| 3 | August collapse of urgent repairs | 679 urgent jobs in two Augusts; euros unknown | Service, churn risk | High on the wait |
+| 4 | Repeat visits | about 7,300 hours a year in Paris, plus Lyon | Time | High |
+| 5 | Contracts that lapse in silence | about €150k of yearly fees lost each year; €306k gone so far | Revenue | High |
+| 6 | Replacement notes never quoted | 173 last year, up to €190k margin (35% assumed) | Potential | Medium, upper end |
+| 7 | Legal leak checks never offered | up to €528k a year at list price | Potential | Medium, upper end |
+| 8 | Work never invoiced | **€69k last year**, mostly Lyon | Result | Medium, cautious |
+| 9 | Customers chasing for news | 11,600 calls last year | Time | High |
+| 10 | Lyon charges contract customers | about €25k a year to refund; 421 disputes in two years | Result, trust | High |
+| 11 | Missed manufacturer warranties | about €16k a year | Result | Medium |
 
-### 1. Quotes sent late
-- **What:** quotes sent within 2 days are accepted 42% of the time. After 12 days, 26%.
-- **How it shows:** the pattern holds for small, medium and large quotes. The sales rep still says "48 hours"; only about 17% go out within 2 days.
-- **Why:** three assistants type every quote. Requests arrive "on a scrap of paper or a note in the report". Delays jump to 11 days in July-August.
-- **Cost method:** bring later quotes to the 0-2 day acceptance rate for the same type of job. Speed may not be the only cause, so treat it as a ceiling.
+### 1. Late invoices and no reminders
+**How:** customers owe €1.9M past the due date. Measured on the ledgers, payment takes about 68 days of sales, not the 50 quoted by the CFO. Schools, hospitals and company canteens pay after about 74 days.
+**Why:** one person chases two sites, one invoice at a time, largest first.
 
-### 2. Overdue invoices
-- **What:** €1.49M overdue in Paris and €0.42M in Lyon at 30 November.
-- **How it shows:** 734 overdue Paris invoices worth €643k have **never had a reminder**.
-- **Why:** one person chases both sites, one invoice at a time, largest first. Public and collective catering pays after about 75 days, others after about 43.
+### 2. Quotes sent late
+**How:** 42% are accepted when sent within 2 days, 28% after two weeks. This holds for small and large quotes. Only 17% leave within 2 days. 34 recent quotes (€528k) have not been sent at all.
+**Why:** three assistants write every quote by hand; delays rise to 11 days in July and August. Speed may not be the only cause, so this is a ceiling.
 
-### 3. Repeat visits
-- **What:** 69% of Paris breakdowns and 68% of Lyon ones are fixed on the first visit.
-- **How it shows:** one visit in five is a return. Only 6% of the missing parts named in reports are in the standard van kit, and 11 of its 36 references are almost never used.
-- **Why:** the kit dates from 2019. Today's failures are control boards, solenoid valves, pumps and compressors.
-- **Cost method:** return hours (travel and work) at about €28 an hour. With no layoffs this is time to sell, not cash saved.
+### 3. August collapse of urgent repairs
+**How:** see table B. Four percent or fewer of urgent August jobs were reached within 24 hours, against about 80% in a normal month.
+**Why:** technician absence peaks in the same month as breakdowns.
 
-### 4. Contracts that lapse in silence
-- **What:** 223 contracts signed since 2023 expired without renewal. 185 of those customers still had visits from us afterwards.
-- **How it shows:** about 75% renew when the renewal email goes out, about 7% when it does not. No timely email was found for 173 of the 223.
-- **Why:** since 2023 the customer must sign again. One person has to remember, and no tool warns them.
-- **Cost method:** lost contract price, minus the extra visits those customers then pay for (about 45%).
+### 4. Repeat visits
+**How:** 69% of breakdowns are fixed first time in Paris, 68% in Lyon. Only 6% of the missing parts named in reports belong to the standard van kit.
+**Why:** the kit dates from 2019; today's missing parts are control boards, valves, pumps and compressors. In 98% of cases a different technician comes back.
 
-### 5. Work done, never invoiced
-- **What:** out-of-contract visits with no invoice after six weeks, which the accounting rule then writes off for good.
-- **How it shows:** the CEO says "I'm sure we bill everything we do". Paris still misses about 3% with the app, and 18% of leak checks over the period.
-- **Why:** lost or late paper in Lyon; in Paris, nothing compares finished visits with invoices.
-- **Trap in the data:** 1,721 Lyon invoices have no job number. Without matching them by customer and date, Lyon's loss looks several times larger than it is.
+### 5. Contracts that lapse in silence
+**How:** 44% of contracts needing a signature were not renewed. 61% of those that lapsed have no renewal email. Many of these customers still call us, and now pay per visit, which offsets part of the loss.
+**Why:** one person must remember each date.
 
-### 6. Legal leak checks never offered
-- **What:** about 3,300 machines without a contract hold enough refrigerant to need a yearly check and show none in date.
-- **Why:** nobody owns the list. The quality manager rebuilds it by hand, two days every quarter. About 1,850 Lyon machines have no refrigerant charge recorded.
-- **Limit:** €145 (Paris) or €135 (Lyon) for each machine. Real sales would be a fraction, and they need technician hours freed by bottleneck 3.
+### 6. Replacement notes never quoted
+**How and why:** see A. The note sits in free text that no one is assigned to read.
 
-### 7. Customers chasing for news
-- **What:** of answered calls with a useful reason, following up on a visit is the largest group. 30% have no reason recorded.
-- **How it shows:** 15% of all calls are missed, about 31% on Monday between 8 and 10.
-- **Why:** agents do not have the arrival time, so they call the dispatcher, who does not have it either.
+### 7. Legal leak checks never offered
+**How:** about 3,300 machines of active customers without a contract are due a check by law, with none in date. In Lyon 37% of machines concerned have no gas quantity on file.
+**Why:** nobody owns the list. Real sales would be a fraction of the ceiling. Winter has the hours to do them.
 
-### 8. Premium response time not met
-- **What:** Premium promises 4 hours on urgent breakdowns. 37% get it. Customers with **no contract** get 34%.
-- **Why:** the dispatcher assigns "by eye". Contract level plays no visible part.
+### 8. Work never invoiced
+**How:** Paris €22k and Lyon €47k last year. This is the story everyone tells, including the CEO, and **it is not the main problem**.
+**Why:** Lyon is on paper. In Paris the June 2025 app cut the invoice delay from 17 days to 2, and the loss fell with it.
+**Traps:** 326 Paris visits are duplicated, and 1,721 Lyon invoices lack a job number. Ignoring either inflates this figure several times.
 
-### 9. Missed manufacturer warranties
-- **What:** 224 parts fitted under warranty could be traced, and 69 were claimed.
-- **Why:** "when I think of it". Small in euros, despite what several people suspect.
+### 9. Customers chasing for news
+**How:** a quarter of calls ask about a visit under way. 15% of all calls are missed.
+**Why:** the agent does not have the arrival time, and neither does the dispatcher.
 
-## Visible this week
+### 10 and 11. Wrong charges and missed warranties
+**How:** 328 of 612 Lyon invoices checked on contract machines charge more than the contract allows. 142 warranty claims were never filed in time.
+**Why:** the contract and installation date are not in front of the person who needs them.
 
-Of 43 live jobs marked "waiting for part" for 1-5 December, **15 have that part in their own warehouse** according to the stock file.
-Example: PLAN-2026-0007, an urgent job waiting for a fan, with 13 in stock in Gennevilliers. Stock may be reserved for other jobs; the file does not say.
-
-## What people believe, and what the data shows
+## What people say, and what the data shows
 
 | Claim | Data |
 |---|---|
-| "80% fixed first time" (operations), "9 out of 10" (dispatcher) | 69% |
-| Lyon: "half as many return visits as Paris" | The same: 34 returns per 100 breakdowns in both |
-| "Our quotes go out in 48 hours" | About 17% do |
-| "We bill everything we do" | No: see bottleneck 5 |
+| "80%" or "9 out of 10" fixed first time | 69% |
+| Lyon has "half as many return visits" | The same: 34 per 100 breakdowns in both |
+| "Our quotes go out in 48 hours" | 17% do |
+| "We bill everything" | Nearly true in Paris, not in Lyon |
+| "Half of calls ask when the technician is coming" | About a quarter, or a third of calls with a reason |
+| "On Mondays we lose one call out of three" | True: 32% |
 
-## Not settled yet
+## Tested and not supported: do not pitch
 
-- Whether Lyon is more profitable than Paris: no cost split by branch exists.
-- Lyon customers under contract billed by mistake: seen, not yet costed.
-- Effect of skipped summer preventive visits on later breakdowns.
+- Skipped preventive visits cause more breakdowns.
+- Late invoices make customers pay later.
+- Return visits make customers drop their contract.
+- Jobs are abandoned. Almost all get finished; the waste is in the chasing.
+
+## Still unknown
+
+- Whether Lyon is more profitable than Paris: no cost split exists.
+- Whether the 48 planned visits are real duplicates or an export artefact. In practice: confirm with the customer before cancelling.
+- How much the August wait costs in lost customers.
+
+## Corrected since version 1
+
+- Paris unbilled work was overstated (€92k a year); duplicates and contract cover are now removed.
+- The example of a part "waiting on the shelf" was a job already done. Of 15 such jobs, 7 still hold.
