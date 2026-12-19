@@ -57,8 +57,41 @@ nav button[aria-current]:after{content:"";position:absolute;top:calc(50% - 5px);
 .controls #offer{border:0;border-radius:0;height:44px}
 #offer[hidden],#hint[hidden]{display:none}
 .controls #offer:hover{color:var(--accent);background:none}
-dialog{padding:30px;max-width:min(540px,90vw);border:1px solid #51504b;border-radius:18px;background:#161412;color:var(--ink);font-size:clamp(17px,2.2vw,24px);letter-spacing:-.035em}
-dialog::backdrop{background:#060504df}dialog button{color:var(--accent)}dialog p:first-child{margin-top:0}
+html:has(dialog[open]){overflow:hidden}
+dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:var(--ink);background:radial-gradient(ellipse 55% 44% at 85% 118%,#ffac4e,#ee480ab0 45%,transparent),radial-gradient(ellipse at 65% 43%,#34190c,transparent 62%),#090908}
+dialog::backdrop{background:#090908}
+.terms{min-height:100%;position:relative;padding:4vh 5vw 6vh;display:flex;flex-direction:column;justify-content:space-between;background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:36px 36px}
+.terms-top,.terms-end{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.terms-top svg{width:clamp(125px,13vw,247px);height:auto}
+.terms-top button{color:#e7d9cf;font-size:clamp(15px,1.25vw,23px);letter-spacing:-.025em}
+.terms-top button:hover{color:var(--accent)}
+.terms h1,.terms h2,.terms p{margin:0;text-wrap:pretty}
+.terms h1{font-size:min(6vw,10vh);line-height:1;letter-spacing:-.07em;font-weight:580}
+.stations{display:grid;grid-template-columns:1fr .93fr 1.13fr;position:relative;padding-top:min(12vw,20vh);margin-bottom:5vh}
+.stations:before,.stations:after{content:"";position:absolute;top:min(12vw,20vh);height:2px;left:0;right:0;background:#a36945}
+.stations:after{background:#ff833d;box-shadow:0 0 13px #ff5b12;transform:scaleX(var(--distance,1));transform-origin:left}
+.stations section{position:relative;padding:3.5vh 3vw 0 0}
+.stations section:last-of-type{padding-right:0}
+.stations section:before{content:"";background:var(--accent);width:14px;height:14px;position:absolute;top:-6px;left:0;box-shadow:0 0 20px #fe5c1980}
+#runner{width:min(15vw,25vh);position:absolute;top:min(12vw,20vh);left:calc(var(--distance,1)*100%);translate:-50% -85%;pointer-events:none}
+.terms h2{font-size:min(3.7vw,6.2vh);letter-spacing:-.056em;line-height:1.07;font-weight:580}
+.terms h2 strong{color:var(--accent);font-weight:inherit}
+.terms p{margin-top:1.8vh;font-size:min(1.82vw,3.3vh);line-height:1.27;color:#e3dcd5;letter-spacing:-.032em;font-weight:440}
+.terms p b{color:white;font-weight:620}
+.terms-end{font-size:min(2.7vw,4.7vh);letter-spacing:-.05em}
+.terms-end a{font-size:.76em;text-decoration:none;border-bottom:2px solid var(--accent)}
+@media(max-width:760px) and (orientation:portrait){
+  .terms{padding:2vh 5vw 4vh;gap:2vh}
+  .terms h1{font-size:12vw}
+  .stations{display:flex;flex-direction:column;gap:3vh;padding:19vw 0 0;margin-bottom:0}
+  .stations:before,.stations:after,#runner{top:16vw}
+  #runner{width:22vw}
+  .stations section{padding:0 0 0 22px}
+  .stations section:before{top:8px;width:9px;height:9px}
+  .terms h2{font-size:6.5vw}
+  .terms p{font-size:clamp(16px,4.25vw,23px);margin-top:.6vh}
+  .terms-end{align-items:start;flex-direction:column;font-size:6vw;gap:1vh}
+}
 @media(max-width:760px){
   header{gap:12px}
   small{font-size:11px;max-width:180px;text-wrap:balance}
@@ -94,6 +127,19 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
 @media(max-width:960px){#hint{display:none}#act{font-size:12px}}
 @media(max-width:760px){header{flex-wrap:wrap}#act{order:3;width:100%;text-align:center}small{max-width:45%}#caption{font-size:14px;min-height:34px}#chapter i{width:3px}#offer{width:clamp(64px,22vw,104px);font-size:12px}nav button{min-width:0}footer{position:relative}#count{margin-top:2px}.controls{gap:6px}.controls button{height:44px;width:44px}#open{top:78%}}
 @media(max-height:520px){#act{display:none}#caption{font-size:12px;min-height:22px}#open{top:76%;min-height:34px}.controls{gap:3px}}
+.jumps{display:flex;align-items:center;gap:1.5vw;font-size:clamp(14px,1.1vw,21px);letter-spacing:-.025em}
+.jumps a{text-decoration:none;color:var(--accent)}
+.jumps a:hover,.jumps button:hover{color:#fff;text-decoration:underline}
+.controls .jumps #offer{width:auto;color:var(--ink);font-size:inherit;white-space:nowrap}
+.jumps a[hidden]{display:none}
+#pitch{color:var(--accent);white-space:nowrap;width:auto;border:none;border-radius:0}
+#pitch[hidden]{display:none}
+@media(max-width:1100px){#hint{display:none}}
+@media(max-width:760px){
+  .jumps{font-size:13px}.jumps a,#pitch{display:none}
+  .controls .jumps #offer{font-size:12px}
+}
+@media(max-width:355px){.controls{gap:2px}.controls button{width:39px}#count{font-size:12px;min-width:44px}}
 </style>
 <main>
   <div id="glow"></div>
@@ -142,7 +188,11 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
     <nav aria-label="Chapters"></nav>
     <div class="controls">
       <span id="hint">Scroll or use arrows</span>
-      <button id="offer" aria-haspopup="dialog" hidden>Our offer ↗</button>
+      <div class="jumps">
+        <button id="pitch" title="Play the 35-second pitch (P)">Pitch · 35s</button>
+        <a id="live" href="/case/M033418" title="Open the live product (L)" aria-keyshortcuts="l">Open the live product</a>
+        <button id="offer" aria-haspopup="dialog" title="Our offer (O)" aria-keyshortcuts="o">Our offer</button>
+      </div>
       <button id="replay" aria-label="Replay act" title="Replay act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg></button>
       <button id="play" aria-pressed="false" aria-label="Play walkthrough" title="Play · 90 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path class="start" d="M6 3 21 12 6 21Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
       <button id="prev" aria-label="Previous beat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
@@ -150,10 +200,22 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
     </div>
   </footer>
 </main>
-<dialog aria-label="Our offer">
-  <p>Yes, you're biting on our €1 lead magnet because it works — plug in your exports, see the exact bottlenecks and rows leaking money.</p>
-  <p>And we charge €7k right after because if we don't fix the agreed bottlenecks in 30 days (verified in your own logs), you get 100% of your €7k back. No-brainer.</p>
-  <form method="dialog"><button>Back to the case</button></form>
+<dialog id="terms" aria-labelledby="terms-title">
+  <div class="terms">
+    <div class="terms-top"><button id="return" autofocus>← Back to the case</button></div>
+    <h1 id="terms-title">Our offer</h1>
+    <div class="stations">
+      <canvas id="runner" aria-hidden="true"></canvas>
+      <section><h2><strong>€1</strong> live check</h2>
+        <p>Give us two exports from two branches. For one euro, we show where they contradict each other, row by row.</p></section>
+      <section><h2>A strict fit</h2>
+        <p>Only companies with several teams or branches. If you are not a fit, we say so.</p></section>
+      <section><h2><strong>€7,000</strong> setup</h2>
+        <p><b>Refunded in full</b> if we don’t fix the agreed bottlenecks in <b>30 days.</b></p>
+        <p>Nobody hired. Nobody fired. No migration.</p></section>
+    </div>
+    <div class="terms-end">It finds the truth, whoever it favours. <a href="https://kaoly.mhanii.com">kaoly.mhanii.com</a></div>
+  </div>
 </dialog>
 <noscript>Enable JavaScript to follow the case. <a href="/">Open the live product</a></noscript>
 <script>
@@ -1073,8 +1135,10 @@ function paint(){
     button.firstElementChild.style.transform=`scaleX(${position===last?1:clamp(position-j)})`;
   });
   const beat=Math.round(position);
-  $("open").hidden=$("offer").hidden=position<last-.08;
-  $("hint").hidden=!$("offer").hidden;
+  $("open").hidden=position<last-.08;
+  $("live").hidden=!$("open").hidden;
+  $("pitch").hidden=beat!==0 || playing;
+  $("hint").hidden=beat===0 || !$("open").hidden;
   if(current===beat) return;
   current=beat;
   const actIndex=actStarts.findLastIndex(n=>beat>=n);
@@ -1128,6 +1192,7 @@ function resize(){
 }
 function setPlayback(on){
   playing=on;
+  $('pitch').hidden=on || current!==0;
   $('play').setAttribute('aria-pressed',String(on));
   $('play').setAttribute('aria-label',on?'Pause walkthrough':'Play walkthrough');
   $('play').title=on?'Pause':'Play · 90 seconds';
@@ -1159,13 +1224,106 @@ function autoplay(start){
   }
   frame=requestAnimationFrame(roll);
 }
-$('play').onclick=()=>playing?interrupt():autoplay(position);
+$('play').onclick=()=>{
+  if(playing)interrupt();
+  else if(resumePitch && Math.abs(position-resumePitch.at)<.01)pitch(resumePitch.elapsed);
+  else autoplay(position);
+};
 $('replay').onclick=()=>autoplay(actStarts.findLast(n=>current>=n));
-$("offer").onclick=()=>document.querySelector("dialog").showModal();
+// The short stage cut holds on the original complaint, the evidence and the
+// remedy. Cut directly from the totals to the draft; don't flash skipped beats.
+let resumePitch;
+function pitch(elapsed=0){
+  interrupt();
+  // Only warm the same-origin investigation for a hosted stage run. The
+  // standalone film never contacts a server. No investigation is submitted.
+  if(/^https?:$/.test(location.protocol) && HTMLScriptElement.supports?.('speculationrules') && !$('warm-case')){
+    const warm=document.createElement('script');
+    warm.id='warm-case';
+    warm.type='speculationrules';
+    warm.textContent=JSON.stringify({prerender:[{urls:[$('open').href]}]});
+    document.head.append(warm);
+  }
+  setPlayback(true);
+  const beats=[0,1,2,3,4,5,6,7,8,9,22,23,24,25];
+  const start=performance.now()-elapsed;
+  function roll(now){
+    if(!playing)return;
+    const t=Math.max(0,(now-start)/2500), i=Math.min(beats.length-1,Math.floor(t));
+    const travel=!reduced.matches && beats[i+1]===beats[i]+1 ? phase(t-i,.52,.99):0;
+    scrollTo(0,(beats[i]+travel)*unit);
+    resumePitch={at:beats[i]+travel,elapsed:t*2500};
+    if(t<beats.length)frame=requestAnimationFrame(roll);
+    else {resumePitch=undefined;setPlayback(false)}
+  }
+  frame=requestAnimationFrame(roll);
+}
+$('pitch').onclick=()=>pitch();
+const terms=$('terms'),runner=$('runner');
+document.querySelector('.terms-top').prepend(document.querySelector('header svg').cloneNode(true));
+runner.width=runner.height=Horse.side;
+let gallopFrame;
+function showTerms(){
+  if(terms.open)return;
+  terms.showModal();
+  terms.scrollTop=0;
+  const start=performance.now();
+  let previous=-100;
+  function gallop(now){
+    if(!terms.open)return;
+    const elapsed=reduced.matches?5500:now-start;
+    if(now-previous>=32){
+      const progress=phase(elapsed,0,4400);
+      runner.parentElement.style.setProperty('--distance',.055+.85*progress);
+      const running=elapsed<4300;
+      Horse.draw(runner,running?'thinking':'listening',running?elapsed:elapsed-4300,elapsed/1000);
+      previous=now;
+    }
+    if(elapsed<5600&&!reduced.matches)gallopFrame=requestAnimationFrame(gallop);
+  }
+  gallop(start);
+}
+// Save the camera in this history entry, not a cross-tab session setting.
+// Browser Back then works both with and without the back/forward cache.
+function bookmark(){
+  interrupt();
+  history.replaceState({beat:position},'');
+}
+for(const link of [$('live'),$('open')]){
+  if(location.protocol==='file:')link.href='https://kaoly.mhanii.com/case/M033418';
+  link.onclick=bookmark;
+}
+$('offer').onclick=()=>{
+  bookmark();
+  history.pushState({beat:position,offer:true},'','#offer');
+  showTerms();
+};
+function leaveTerms(){
+  if(history.state?.offer)history.back();
+  else {
+    history.replaceState({beat:position},'',location.pathname+location.search);
+    terms.close();
+  }
+}
+$('return').onclick=leaveTerms;
+terms.oncancel=e=>{e.preventDefault();leaveTerms()};
+terms.onclose=()=>cancelAnimationFrame(gallopFrame);
+function restore(){
+  interrupt();
+  if(terms.open)terms.close();
+  const saved=history.state?.beat;
+  if(Number.isFinite(saved))scrollTo(0,saved*unit);
+  paint();
+  if(location.hash==='#offer')showTerms();
+}
+addEventListener('popstate',restore);
+addEventListener('pageshow',e=>{if(e.persisted)restore()});
 $("prev").onclick=()=>step(-1);
 $("next").onclick=()=>step(1);
 addEventListener("keydown",e=>{
   if(document.querySelector("dialog").open || e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey) return;
+  const jump=({o:'offer',l:'live',p:'pitch'})[e.key.toLowerCase()];
+  if(jump){e.preventDefault();if(!e.repeat)$(jump).click();return}
   if(e.key===" "&&e.target.closest("button,a")&&e.target.matches(":focus-visible")) return;
   const dir=({ArrowDown:1,ArrowRight:1,PageDown:1," ":e.shiftKey?-1:1,ArrowUp:-1,ArrowLeft:-1,PageUp:-1})[e.key];
   if(!dir&&e.key!=="Home"&&e.key!=="End") return;
@@ -1181,7 +1339,10 @@ reduced.addEventListener("change",resize);
 history.scrollRestoration="manual";
 resize();
 document.fonts.ready.then(()=>{if(destination===undefined)resize()});
-if(new URLSearchParams(location.search).has("autoplay")) autoplay(0);
+const params=new URLSearchParams(location.search);
+if(location.hash==='#offer'||Number.isFinite(history.state?.beat))restore();
+else if(params.has('pitch'))pitch();
+else if(params.has("autoplay")) autoplay(0);
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 
