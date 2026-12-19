@@ -249,6 +249,7 @@
       y0 = Math.floor((h - side) / 2);
     const edges = new Int32Array(size + 1);
     for (let i = 0; i <= size; i++) edges[i] = Math.round((i * side) / size);
+    const rim = Math.round((side / size) * 0.3);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
       const col = i % size, row = Math.floor(i / size);
@@ -261,6 +262,16 @@
         ctx.fillStyle = "rgba(76,20,0,.16)";
         ctx.fillRect(x, y + height - 1, width, 1);
         ctx.fillRect(x + width - 1, y, 1, height - 1);
+      }
+      // Rim light on exposed edges only, so the silhouette stays legible
+      // even as the orange mesh behind the hero crosses the coat colour.
+      if (rim && !compact) {
+        ctx.fillStyle = p[i] < 3 ? "#fc762f" : "#ffcf79";
+        if (!p[i - size]) ctx.fillRect(x, y, width, rim);
+        if (!col || !p[i - 1]) ctx.fillRect(x, y, rim, height);
+        ctx.fillStyle = "#952b0b";
+        if (!p[i + size]) ctx.fillRect(x, y + height - rim, width, rim);
+        if (col === size - 1 || !p[i + 1]) ctx.fillRect(x + width - rim, y, rim, height);
       }
     }
   }
