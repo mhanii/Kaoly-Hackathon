@@ -1,0 +1,30 @@
+.cell {
+  display: inline-block;
+  width: 0.92em;
+  margin-right: 1px;
+  background: var(--orange, #fc762f);
+  color: #321800;
+  font: 600 0.85em/1.18 var(--font-mono, monospace);
+  text-align: center;
+  vertical-align: 0.02em;
+  animation: turn 108ms ease-out;
+}
+.cell:nth-child(3n) {
+  background: #ffab64;
+}
+.settled {
+  background: var(--tint, #fff1e7);
+  color: var(--accent, #ab410a);
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  animation: clear 420ms ease-out;
+}
+@keyframes turn {
+  from { transform: perspective(5em) rotateX(-80deg); }
+}
+@keyframes clear {
+  from { background: #ffb27b; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell, .settled { animation: none; }
+}
