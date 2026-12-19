@@ -14,7 +14,7 @@ import {
   SlidersHorizontal,
   CalendarDays,
   BookOpen,
-  Route,
+  Globe2,
 } from "lucide-react";
 
 type Lang = "en" | "fr";
@@ -35,7 +35,11 @@ function subscribe(listener: () => void) {
 }
 
 function readLanguage(): Lang {
-  return localStorage.getItem("fil-language") === "fr" ? "fr" : "en";
+  try {
+    return localStorage.getItem("fil-language") === "fr" ? "fr" : "en";
+  } catch {
+    return "en";
+  }
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -49,41 +53,61 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [lang]);
   return (
     <Context.Provider value={lang}>
-      <Suspense fallback={<div style={{ height: 65 }} />}>
-        <Header
-          change={() => {
-            const l: Lang = lang === "en" ? "fr" : "en";
-            localStorage.setItem("fil-language", l);
-            window.dispatchEvent(new Event("fil-language"));
-          }}
-        />
+      <Suspense fallback={null}>
+        <Header />
       </Suspense>
       {children}
     </Context.Provider>
   );
 }
 
-function Header({ change }: { change: () => void }) {
+export function LanguageSwitch() {
   const { lang, t } = useLang();
+  const change = () => {
+    try {
+      localStorage.setItem("fil-language", lang === "en" ? "fr" : "en");
+    } catch {
+      return;
+    }
+    window.dispatchEvent(new Event("fil-language"));
+  };
+  return (
+    <button
+      type="button"
+      className="fil-language"
+      onClick={change}
+      aria-label={t("Switch to English", "Passer en français")}
+    >
+      <Globe2 size={16} />
+      <span data-active={lang === "en"}>EN</span>
+      <span aria-hidden="true">/</span>
+      <span data-active={lang === "fr"}>FR</span>
+    </button>
+  );
+}
+
+function Header() {
+  const { t } = useLang();
   const path = usePathname();
+  if (path === "/") return null;
   return (
     <header className="fil-head">
       <div>
         <Link href="/" className="fil-logo">
-          <Route /> Le Fil
+          Le Fil
         </Link>
         <nav aria-label={t("Navigation principale", "Primary navigation")}>
           {(
             [
-              ["/", t("File", "Queue"), Inbox],
+              ["/queue", t("File", "Queue"), Inbox],
               ["/brain", t("Cerveau", "Brain"), SlidersHorizontal],
-              ["/planning", t("Planning", "Plan"), CalendarDays],
-              ["/journal", t("Journal", "Log"), BookOpen],
+              ["/planning", t("Planning", "Schedule"), CalendarDays],
+              ["/journal", t("Journal", "Audit log"), BookOpen],
             ] as const
           ).map(([href, name, Icon]) => {
             const active =
               path === href ||
-              (href === "/" &&
+              (href === "/queue" &&
                 (path.startsWith("/case/") || path.startsWith("/fil/")));
             return (
               <Link
@@ -97,14 +121,7 @@ function Header({ change }: { change: () => void }) {
             );
           })}
         </nav>
-        <button
-          type="button"
-          onClick={change}
-          aria-label={t("Switch to English", "Passer en français")}
-        >
-          <b data-active={lang === "en"}>EN</b> /{" "}
-          <b data-active={lang === "fr"}>FR</b>
-        </button>
+        <LanguageSwitch />
       </div>
     </header>
   );
