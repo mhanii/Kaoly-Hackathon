@@ -23,6 +23,7 @@ import { equipment, part, fieldRule } from "./language";
 import "./case.css";
 
 type Props = {
+  investigable?: boolean;
   thread: Thread | null;
   item?: QueueCase;
   conflicts: { id: string; client: string }[];
@@ -467,6 +468,7 @@ function DecisionSlip({
   );
 }
 export default function Case({
+  investigable,
   thread,
   item,
   initial,
@@ -531,6 +533,16 @@ export default function Case({
           {job ? " · " + job.slot : ""}
         </p>
       </header>
+      {investigable && (
+        <Link
+          className="p-link c-investigate"
+          href={`/case/${encodeURIComponent((job ?? item)!.id)}?investigate=1`}
+        >
+          <PixelIcon name="source" />
+          {t("Enquêter avec Churro", "Investigate with Churro")}
+          <ArrowRight size={16} />
+        </Link>
+      )}
       {job && !removedJobs.includes(job.id) && collisions.length > 0 && (
         <aside className="c-note">
           <strong>

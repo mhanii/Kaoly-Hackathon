@@ -7,7 +7,10 @@ import styles from "./Scramble.module.css";
 export type ScramblePart = { from: string; to: string };
 
 /** No name inference here: only the gateway's actual replacements change. */
-export function maskParts(original: string, result: MaskResult): ScramblePart[] {
+export function maskParts(
+  original: string,
+  result: MaskResult,
+): ScramblePart[] {
   const parts: ScramblePart[] = [];
   let pos = 0;
   for (const r of result.replacements) {
@@ -52,12 +55,17 @@ export function Scramble({
   const finish = useEffectEvent(() => onDone?.());
   const changes = parts.some(({ from, to }) => from !== to);
   useEffect(() => {
-    const immediate = skip || !changes || duration <= 0 ||
+    const immediate =
+      skip ||
+      !changes ||
+      duration <= 0 ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now();
     let timer: number;
     const tick = () => {
-      const t = immediate ? 1 : Math.min(1, (performance.now() - start) / duration);
+      const t = immediate
+        ? 1
+        : Math.min(1, (performance.now() - start) / duration);
       setFrame(t);
       if (t === 1) finish();
       else timer = window.setTimeout(tick, 54);
@@ -71,7 +79,12 @@ export function Scramble({
     <span className={className}>
       {parts.map(({ from, to }, index) => {
         if (from === to) return from;
-        if (done) return <span className={styles.settled} key={index}>{to}</span>;
+        if (done)
+          return (
+            <span className={styles.settled} key={index}>
+              {to}
+            </span>
+          );
         const before = Array.from(from);
         const after = Array.from(to);
         const width = Math.max(before.length, after.length);
@@ -81,8 +94,13 @@ export function Scramble({
               const offset = (i / width) * 0.54 + (index % 4) * 0.034;
               if (frame < offset) return before[i];
               if (frame > offset + 0.32) return after[i];
-              const char = (i * 17 + Math.floor(frame * 130) + index) % alphabet.length;
-              return <span key={i} className={styles.cell}>{alphabet[char]}</span>;
+              const char =
+                (i * 17 + Math.floor(frame * 130) + index) % alphabet.length;
+              return (
+                <span key={i} className={styles.cell}>
+                  {alphabet[char]}
+                </span>
+              );
             })}
           </span>
         );
