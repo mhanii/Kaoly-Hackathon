@@ -102,7 +102,9 @@ export function Wordmark({ light = false }: { light?: boolean }) {
 function Header() {
   const { t } = useLang();
   const path = usePathname();
-  if (path === "/") return null;
+  // The customer joins from a QR code, outside the operator workspace.
+  if (path === "/" || (path.startsWith("/me/") && path !== "/me/host"))
+    return null;
   return (
     <header className="fil-head">
       <div>

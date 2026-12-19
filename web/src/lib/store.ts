@@ -2,6 +2,7 @@
 // Browser session: what happened during the demo. localStorage + BroadcastChannel keep two tabs in step.
 import { useCallback, useSyncExternalStore } from "react";
 import type { AuditEntry, NoteResult, Proposal, ThreadEvent } from "./types";
+import type { ApprovedDocument } from "./reply-document";
 
 export type Decision = "approve" | "reject";
 export type SessionState = {
@@ -92,18 +93,24 @@ export function addNote(threadId: string, result: NoteResult, actor = "Technicie
   return { duplicate: false };
 }
 
-export async function decide(proposal: Proposal, decision: Decision, actor: string): Promise<AuditEntry> {
+type Destination = {room?: string; invoice?: string};
+export async function decide(proposal: Proposal, decision: Decision, actor: string, destination?: Destination): Promise<AuditEntry & { document?: ApprovedDocument; invoice?: string }> {
   const s = snapshot();
   let entry: AuditEntry;
+  let document: ApprovedDocument | undefined;
+  let invoice: string | undefined;
   try {
     const res = await fetch("/api/decide", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ proposal, decision, actor, seen: Object.keys(s.decided) }),
+      body: JSON.stringify({ proposal, decision, actor, ...destination, seen: Object.keys(s.decided) }),
     });
     const body = await res.json();
     if (!res.ok) throw new Error(body?.error ?? "Décision impossible pour le moment.");
-    entry = body as AuditEntry;
+    const { document: released, invoice: attachment, ...audit } = body;
+    invoice = attachment;
+    entry = audit as AuditEntry;
+    document = released;
   } catch (e) {
     throw e instanceof Error ? e : new Error("Décision impossible pour le moment.");
   }
@@ -123,7 +130,7 @@ export async function decide(proposal: Proposal, decision: Decision, actor: stri
     }
   }
   set(next);
-  return entry;
+  return { ...entry, document, invoice };
 }
 
 function notifyBrain() {
@@ -149,7 +156,7 @@ export function useSession() {
   return {
     ...s,
     addNote: useCallback((threadId: string, result: NoteResult, actor?: string) => addNote(threadId, result, actor), []),
-    decide: useCallback((p: Proposal, d: Decision, actor: string) => decide(p, d, actor), []),
+    decide: useCallback((p: Proposal, d: Decision, actor: string, destination?: Destination) => decide(p, d, actor, destination), []),
     isDuplicateNote: useCallback((threadId: string, text: string) => isDuplicateNote(threadId, text), []),
     reset: useCallback(() => reset(), []),
   };

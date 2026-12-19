@@ -23,6 +23,7 @@ import { equipment, part, fieldRule } from "./language";
 import "./case.css";
 
 type Props = {
+  investigable?: boolean;
   thread: Thread | null;
   item?: QueueCase;
   conflicts: { id: string; client: string }[];
@@ -225,6 +226,7 @@ function DecisionSlip({
 }: Omit<Props, "initial" | "conflicts"> & { p: Proposal }) {
   const { t, eur, date, time, owner, router } = useProduct();
   const { decided, decide, journal } = useSession();
+  const [invoice, setInvoice] = useState<string>();
   const [pending, setPending] = useState<Decision | null>(null);
   const [error, setError] = useState("");
   const done = decided[p.id];
@@ -259,6 +261,7 @@ function DecisionSlip({
     setPending(d);
     try {
       const entry = await decide(p, d, p.owner.name);
+      if (entry.invoice) setInvoice(entry.invoice);
       if (entry.action === "invalid_blocked") {
         setError(
           t(
@@ -408,6 +411,16 @@ function DecisionSlip({
               </small>
             </div>
             <div className="p-row">
+              {invoice && (
+                <a
+                  href={"/api/invoices/" + invoice}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-link"
+                >
+                  {t("Projet · PDF", "Draft · PDF")}
+                </a>
+              )}
               <Link className="p-link" href={"/journal#" + entry?.id}>
                 <PixelIcon name="log" />
                 {t("Journal", "Audit log")}
@@ -467,6 +480,7 @@ function DecisionSlip({
   );
 }
 export default function Case({
+  investigable,
   thread,
   item,
   initial,
@@ -531,6 +545,16 @@ export default function Case({
           {job ? " · " + job.slot : ""}
         </p>
       </header>
+      {investigable && (
+        <Link
+          className="p-link c-investigate"
+          href={`/case/${encodeURIComponent((job ?? item)!.id)}?investigate=1`}
+        >
+          <PixelIcon name="source" />
+          {t("Enquêter avec Churro", "Investigate with Churro")}
+          <ArrowRight size={16} />
+        </Link>
+      )}
       {job && !removedJobs.includes(job.id) && collisions.length > 0 && (
         <aside className="c-note">
           <strong>

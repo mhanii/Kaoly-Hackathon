@@ -165,6 +165,15 @@ export default function Queue({
               )}
               {caption}
             </p>
+            {id === "billing" && (
+              <Link href="/case/M033418" className="p-link">
+                {t(
+                  "Enquêter sur le courriel « Encore »",
+                  "Investigate the “Encore” email",
+                )}{" "}
+                <ArrowRight size={16} />
+              </Link>
+            )}
           </header>
           {(history || done > 0) && (
             <button
