@@ -1,0 +1,325 @@
+.product.b-brain {
+  max-width: 922px;
+}
+.b-composer {
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px #17171005;
+}
+.b-composer:focus-within {
+  border-color: #e7c5ad;
+}
+.b-composer form,
+.b-success {
+  padding: var(--pad);
+}
+.b-sentence {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+.b-sentence canvas,
+.b-success canvas {
+  flex: none;
+}
+.b-composer textarea {
+  display: block;
+  width: 100%;
+  font-size: clamp(22px, 2.3vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.22;
+  resize: none;
+  field-sizing: content;
+  min-height: 1.4em;
+  max-height: 7.4em;
+  outline: 0;
+  caret-color: var(--accent);
+}
+.b-composer textarea::placeholder {
+  color: var(--muted);
+}
+.b-composer textarea:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: #edcbb2;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.b-submit {
+  margin-top: 24px;
+}
+.b-submit .p-link {
+  color: var(--accent);
+  text-align: left;
+}
+.b-submit .fil-btn {
+  flex: none;
+}
+.b-head {
+  margin: 42px 0 18px;
+}
+.b-head h2 {
+  font-size: 22px;
+}
+.b-head span {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-weight: 450;
+}
+.b-rules button {
+  display: grid;
+  grid-template-columns: 1fr auto 22px;
+  gap: 16px;
+  align-items: center;
+  min-height: 57px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+  color: var(--secondary);
+  padding: 8px 0;
+}
+.b-rules button:hover,
+.b-rules button:hover strong {
+  color: var(--accent);
+}
+.b-rules svg {
+  color: var(--muted);
+}
+.b-source,
+.b-locked {
+  font-size: 13px;
+  padding: 12px 0;
+}
+.b-locked {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.b-locked svg {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.b-history > div {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.b-question {
+  background: var(--tint);
+  padding: 16px var(--pad);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.b-composer .b-question {
+  color: var(--accent);
+}
+.b-impact,
+.b-success {
+  animation: arrive 0.25s ease-out;
+}
+.b-impact > p {
+  padding-inline: var(--pad);
+}
+.b-success .p-link {
+  margin-left: auto;
+}
+.b-diff,
+.b-actions {
+  padding: 20px var(--pad);
+  border-top: 1px solid var(--line);
+}
+.b-diff {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--canvas);
+  font-size: 17px;
+}
+.b-diff span {
+  margin-right: auto;
+}
+.b-diff del {
+  color: var(--muted);
+}
+.b-diff strong {
+  color: var(--accent);
+}
+.b-routes {
+  padding: 12px var(--pad);
+}
+.b-route + .b-route {
+  border-top: 1px solid var(--line);
+}
+.b-route summary {
+  display: block;
+  list-style: none;
+  text-align: center;
+  padding: 14px 0;
+}
+.b-route summary::-webkit-details-marker {
+  display: none;
+}
+.b-flow {
+  display: grid;
+  grid-template-columns: 1fr minmax(100px, 44%) 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.b-flow strong {
+  font-size: clamp(16px, 1.5vw, 20px);
+  letter-spacing: -0.03em;
+}
+.b-flow svg {
+  width: 100%;
+  color: #cececa;
+}
+.b-flow rect {
+  fill: var(--orange);
+  animation: transfer 0.65s cubic-bezier(0.18, 0.7, 0.2, 1) both;
+}
+.b-composer[data-state="applied"] .b-flow rect {
+  fill: var(--approved);
+  animation-name: settle;
+}
+.b-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 550;
+}
+.b-route[open] .b-count svg {
+  transform: rotate(180deg);
+}
+.b-route summary:hover .b-count {
+  color: var(--accent);
+}
+.b-samples {
+  overflow: auto;
+  max-height: 220px;
+  margin-block: 6px 14px;
+}
+.b-samples > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.b-samples a:hover {
+  background: var(--tint);
+}
+.b-samples span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.b-samples small {
+  margin-top: 4px;
+  font-size: 12px;
+}
+@keyframes transfer {
+  from {
+    opacity: 0;
+    transform: translateX(-105px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes settle {
+  0% {
+    transform: translateX(0);
+    fill: var(--orange);
+  }
+  60% {
+    transform: translateX(45px);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (max-width: 720px) {
+  .b-brain .p-heading {
+    gap: 4px 16px;
+  }
+  .b-sentence {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .b-sentence canvas,
+  .b-success canvas {
+    width: 46px !important;
+    height: 46px !important;
+  }
+  .b-submit {
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .b-submit .p-link {
+    font-size: 13px;
+  }
+  .b-submit .fil-btn {
+    flex: auto;
+  }
+  .b-composer textarea {
+    font-size: 20px;
+  }
+  .b-diff {
+    display: grid;
+    grid-template-columns: 1fr 18px 1fr;
+    gap: 8px;
+    font-size: 14px;
+    text-align: center;
+  }
+  .b-diff span {
+    grid-column: 1/-1;
+    margin: auto;
+    font-weight: 570;
+  }
+  .b-flow {
+    grid-template-columns: 1fr 32% 1fr;
+    gap: 6px;
+  }
+  .b-flow strong {
+    font-size: 14px;
+  }
+  .b-flow svg {
+    min-height: 64px;
+  }
+  .b-count {
+    font-size: 13px;
+  }
+  .b-rules button {
+    font-size: 14px;
+    gap: 10px;
+  }
+  .b-rules button span {
+    text-align: right;
+  }
+  .b-success h2 {
+    font-size: 18px;
+  }
+  .b-head {
+    margin: 30px 0 12px;
+  }
+  .b-actions .fil-btn {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}

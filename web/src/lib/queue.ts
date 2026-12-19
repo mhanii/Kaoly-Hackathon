@@ -61,16 +61,14 @@ function draft(r:Row, owner:Proposal["owner"], s:Settings):ProposalDraft {
 const agents = {quotes:"Quote drafter",billing:"Billing guard",renewals:"Renewal agent",reminders:"Reminder agent"};
 export function groups(dispatch:QueueCase[], sign:(id:string,d:ProposalDraft)=>Proposal, s=defaults):QueueGroup[] {
   const cases:Record<QueueId,QueueCase[]>={dispatch,quotes:[],billing:[],renewals:[],reminders:[]};
-  const totals=new Map<string,number>();
   for (const r of data) {
     const owner=routing(r,s);
     if (!owner) continue;
     const proposal=sign(r.id,draft(r,owner,s));
     cases[r.group].push({id:r.id,groupId:r.group,client:r.client,agency:r.agency,agent:agents[r.group],date:r.date,
       amount:r.amount,title:proposal.title,detail:proposal.why,proposal});
-    if (r.group==="reminders") totals.set(r.client,(totals.get(r.client)??0)+r.amount!);
   }
-  cases.reminders.sort((a,b)=>totals.get(b.client)!-totals.get(a.client)! || a.client.localeCompare(b.client) || b.amount!-a.amount! || a.date.localeCompare(b.date));
+  cases.reminders.sort((a,b)=>b.amount!-a.amount! || a.date.localeCompare(b.date));
   cases.renewals.sort((a,b)=>a.date.localeCompare(b.date));
   cases.billing.sort((a,b)=>b.amount!-a.amount!);
   cases.quotes.sort((a,b)=>b.date.localeCompare(a.date));
