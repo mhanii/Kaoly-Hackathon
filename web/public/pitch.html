@@ -11,7 +11,7 @@
 ::-webkit-scrollbar{display:none}
 body{margin:0;background:#090908;color:#fcfaf5;font:500 16px/1.1 Geist,Arial,sans-serif;letter-spacing:-.045em}
 [hidden]{display:none!important}
-main{--L:0%;--paper:color-mix(in oklab,#fcfaf5,#17110d var(--L));--soft:color-mix(in oklab,#cfc9c2,#62584f var(--L));--price:color-mix(in oklab,#ff9c56,#e44a06 var(--L));color:var(--paper);position:fixed;inset:0;overflow:hidden;isolation:isolate}
+main{--L:0%;--paper:color-mix(in oklab,#fcfaf5,#17110d var(--L));--soft:color-mix(in oklab,#cfc9c2,#62584f var(--L));--price:color-mix(in oklab,#ff9c56,#e44a06 var(--L));color:var(--paper);position:fixed;inset:0;overflow:clip;isolation:isolate}
 main:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffeac40e 1px,transparent 1px),linear-gradient(90deg,#ffeac40e 1px,transparent 1px);background-size:clamp(28px,3vw,65px) clamp(28px,3vw,65px);background-position:var(--pan,0px) 0;mask-image:linear-gradient(#0008,#0004 70%,transparent 76%)}
 #world{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 h1,h2,p,ol,ul{margin:0;padding:0;list-style:none}
@@ -38,22 +38,29 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 .board{--k:calc(var(--u)*.2);background:#1b110b;border:calc(var(--u)*.2) solid #ff8a48;box-shadow:var(--k) calc(var(--k)*-1) #a83c0d,calc(var(--k)*2) calc(var(--k)*-2) #a83c0d,calc(var(--k)*3) calc(var(--k)*-3) #8f310a,calc(var(--k)*4) calc(var(--k)*-4) #7c2908,calc(var(--k)*5) calc(var(--k)*-5) #7c2908,0 0 calc(var(--u)*6) #ff5c1926}
 .on-floor{position:absolute;bottom:var(--floor);transform-origin:50% 100%}
 
+/* Why */
+#loss .line{font-size:calc(var(--u)*5);top:calc(var(--u)*7)}
+.sum{position:absolute;left:0;right:0;top:calc(var(--u)*13.6);text-align:center;font-weight:630;font-size:calc(var(--u)*15.5);line-height:1;letter-spacing:-.083em;white-space:nowrap}
+.sum small{font-size:.2em;font-weight:500;letter-spacing:-.045em;margin-left:.6em;color:#e2d4c9}
+#red{color:#ff9c56;transform-origin:50% 0}
+#loss .spot{--s:calc(var(--u)*18);left:calc(var(--u)*41)}#loss .b{--s:calc(var(--u)*17);left:calc(var(--u)*1)}
+
 /* 1 */
 .sign{position:absolute;width:calc(var(--u)*19);top:calc(var(--u)*11);transform-origin:50% 100%}
 .sign:before,.sign:after{content:"";position:absolute;bottom:100%;height:calc(var(--u)*14);width:calc(var(--u)*.3);background:#b8460f;left:18%;opacity:var(--rope,1)}
 .sign:after{left:auto;right:18%}
-.sign span{display:grid;place-items:center;text-align:center;height:calc(var(--u)*11.5);font-size:calc(var(--u)*3.7);font-weight:600;line-height:1;color:#fcfaf5}
-#s1{left:calc(var(--u)*5)}#s2{left:calc(var(--u)*28)}#s3{left:calc(var(--u)*51)}
-#say{position:absolute;left:calc(var(--u)*42);right:calc(var(--u)*2);top:calc(var(--u)*7)}
-#say h1{font-size:calc(var(--u)*6.7);line-height:1;font-weight:600;letter-spacing:-.066em}
-#say p{font-size:calc(var(--u)*3);line-height:1.15;color:#ffb27d;margin-top:calc(var(--u)*2)}
+.sign span{display:grid;place-items:center;text-align:center;height:calc(var(--u)*11.5);font-size:calc(var(--u)*3.45);font-weight:600;line-height:1.04;color:#fcfaf5}
+#s1{left:calc(var(--u)*16.5)}#s2{left:calc(var(--u)*39)}#s3{left:calc(var(--u)*61.5)}
+#say{position:absolute;left:calc(var(--u)*43);right:calc(var(--u)*3);top:calc(var(--u)*6.4)}#say span{display:block;text-wrap:balance}
+#say h1{font-size:calc(var(--u)*6.5);line-height:1;font-weight:600;letter-spacing:-.066em}
+#say p{font-size:calc(var(--u)*2.75);line-height:1.15;color:#ffb27d;margin-top:calc(var(--u)*1.4)}
 #what .spot{--s:calc(var(--u)*24);left:calc(var(--u)*3)}#what .b{--s:calc(var(--u)*30);left:calc(var(--u)*7)}
 
 /* 2 */
-.fact{width:calc(var(--u)*22);height:calc(var(--u)*15);padding:calc(var(--u)*1.5) calc(var(--u)*1.7);color:#fcfaf5}
-.fact small{display:block;font-size:calc(var(--u)*2.3);color:#ffb27d;margin-bottom:.5em}
-.fact b{display:block;font-size:calc(var(--u)*4);line-height:1.02;font-weight:600;white-space:nowrap}
-#f1{left:calc(var(--u)*17.4)}#f2{left:calc(var(--u)*62)}
+.fact{width:calc(var(--u)*23);height:calc(var(--u)*15);padding:calc(var(--u)*1.5) calc(var(--u)*1.5);color:#fcfaf5}
+.fact small{display:block;white-space:nowrap;font-size:calc(var(--u)*2.3);color:#ffb27d;margin-bottom:.5em}
+.fact b{display:block;font-size:calc(var(--u)*3.85);line-height:1.02;font-weight:600;white-space:nowrap}
+#f1{left:calc(var(--u)*16.2)}#f2{left:calc(var(--u)*62)}
 #clash .spot{--s:calc(var(--u)*18);left:0}#clash .b{--s:calc(var(--u)*22);left:calc(var(--u)*3)}
 #rule{top:calc(var(--u)*15.6);font-size:calc(var(--u)*2.7);font-weight:500;color:#ffb27d;letter-spacing:-.04em}
 #approve{position:absolute;left:50%;translate:-50%;bottom:calc(var(--u)*4.3);font-size:calc(var(--u)*3.3);padding:.45em 1.5em .53em}
@@ -75,14 +82,14 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 
 /* 3 */
 .offer{text-align:center}
-.offer h2{position:absolute;left:0;right:0;font-weight:640;letter-spacing:-.07em;line-height:1;color:var(--price);white-space:nowrap}
+.offer h2{position:absolute;left:0;right:0;font-weight:640;letter-spacing:-.07em;line-height:1;color:var(--price);white-space:nowrap;text-wrap-style:balance}
 .offer p{position:absolute;left:0;right:0;font-size:calc(var(--u)*3.5);letter-spacing:-.05em}
-.offer .note{font-size:calc(var(--u)*2.2);color:var(--soft);top:auto;bottom:calc(var(--u)*6.4)}
+.offer .note{font-size:calc(var(--u)*2.5);color:var(--soft);top:auto;bottom:calc(var(--u)*6.4)}
 .offer .spot{--s:calc(var(--u)*23);left:calc(var(--u)*38.5)}
 #o1 h2{font-size:calc(var(--u)*15.5);line-height:.9;letter-spacing:-.085em;top:calc(var(--u)*4.4)}#o1 p:not(.note){top:calc(var(--u)*19.4)}
 #o2 h2{font-size:calc(var(--u)*10.5);top:calc(var(--u)*6.6)}#o2 p{top:calc(var(--u)*18.4)}
 #o3 h2{font-size:calc(var(--u)*7.8);top:calc(var(--u)*6.2);line-height:1.04}#o3 h2 span{color:var(--paper);display:block}
-#o3 .note{bottom:calc(var(--u)*10)}#o3 .under{bottom:calc(var(--u)*4.2)}#o3 .under>*{font-size:calc(var(--u)*1.8)}
+#o3 .note{bottom:calc(var(--u)*9.3)}#o3 .under{bottom:calc(var(--u)*4.2)}#o3 .under>*{font-size:calc(var(--u)*1.8)}
 
 /* 4 */
 #today .line{font-size:calc(var(--u)*7.4);top:calc(var(--u)*7)}#today.has .line{font-size:calc(var(--u)*5);top:calc(var(--u)*6.4)}
@@ -123,14 +130,17 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   #brand{font-size:calc(var(--u)*6.2)}nav{bottom:calc(var(--u)*2)}
   .line{font-size:calc(var(--u)*12.4);top:calc(var(--u)*24);padding:0 calc(var(--u)*4)}
   .board{--k:calc(var(--u)*.4);border-width:calc(var(--u)*.5)}
+  #loss .line{font-size:calc(var(--u)*9.6);top:calc(var(--u)*24)}
+  .sum{font-size:calc(var(--u)*21);top:calc(var(--u)*56)}#sales{font-size:calc(var(--u)*29)}.sum small{display:block;margin:.3em 0 0}
+  #loss .spot{--s:calc(var(--u)*50);left:calc(var(--u)*25)}#loss .b{--s:calc(var(--u)*28);left:calc(var(--u)*-3)}
   .sign{width:calc(var(--u)*62)}.sign:before,.sign:after{width:calc(var(--u)*.8)}
   .sign span{height:calc(var(--u)*19);font-size:calc(var(--u)*7.6)}.sign br{display:none}
-  #s1{left:calc(var(--u)*6);top:calc(var(--u)*26)}#s2{left:calc(var(--u)*18);top:calc(var(--u)*54)}#s3{left:calc(var(--u)*30);top:calc(var(--u)*82)}
+  #s1{left:calc(var(--u)*30);top:calc(var(--u)*26)}#s2{left:calc(var(--u)*18);top:calc(var(--u)*54)}#s3{left:calc(var(--u)*6);top:calc(var(--u)*82)}#s1:after{right:36%}
   .sign:before,.sign:after{height:calc(var(--u)*9)}#s1:before,#s1:after{height:calc(var(--u)*30)}
   #say{left:calc(var(--u)*6);right:calc(var(--u)*4);top:calc(var(--u)*23)}
   #say h1{font-size:calc(var(--u)*12.6)}#say p{font-size:calc(var(--u)*6);margin-top:calc(var(--u)*5)}
   #what .spot{--s:calc(var(--u)*46);left:calc(var(--u)*5)}#what .b{--s:calc(var(--u)*60);left:calc(var(--u)*20)}
-  .fact{width:calc(var(--u)*36);height:calc(var(--u)*33);padding:calc(var(--u)*3)}.fact small{font-size:calc(var(--u)*4.8)}.fact b{font-size:calc(var(--u)*6.3);line-height:1.1}
+  .fact{width:calc(var(--u)*36);height:calc(var(--u)*33);padding:calc(var(--u)*3)}.fact small{font-size:calc(var(--u)*4.2)}.fact b{font-size:calc(var(--u)*5.8);line-height:1.1}
   #f1{left:calc(var(--u)*3)}#f2{left:calc(var(--u)*60)}
   #clash .spot{--s:calc(var(--u)*36);left:calc(var(--u)*3);bottom:calc(var(--floor) + var(--u)*27.9)}#clash .b{--s:calc(var(--u)*44);left:calc(var(--u)*28);bottom:calc(var(--floor) + var(--u)*26.7)}
   #rule{font-size:calc(var(--u)*5.8);top:calc(var(--u)*40);line-height:1.2}
@@ -151,13 +161,13 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   #o1 h2{font-size:calc(var(--u)*44);top:calc(var(--u)*23)}#o1 p:not(.note){top:calc(var(--u)*67)}
   #o2 h2{font-size:calc(var(--u)*19);top:calc(var(--u)*28);white-space:normal}#o2 p{top:calc(var(--u)*72)}
   #o3 h2{font-size:calc(var(--u)*15);top:calc(var(--u)*27);white-space:normal}#o3 h2 span{margin-bottom:.15em}
-  #today .line{font-size:calc(var(--u)*13)}#today.has .line{font-size:calc(var(--u)*8.6);top:calc(var(--u)*18)}
-  #today #media,#today.has:not(.three) #media{flex-direction:column;align-items:center;gap:calc(var(--u)*13);left:0;right:0}
-  #today.three #media{bottom:calc(var(--u)*26);gap:calc(var(--u)*12)}
+  #today .line{font-size:calc(var(--u)*13);top:calc(var(--u)*24)}#today.has .line{font-size:calc(var(--u)*8.6);top:calc(var(--u)*18)}
+  #today #media,#today.has:not(.three) #media{flex-direction:column;align-items:center;gap:calc(var(--u)*16.5);left:0;right:0}
+  #today.three #media{bottom:calc(var(--u)*23);gap:calc(var(--u)*15.5)}#today.two .line,#today.three .line{text-align:left;font-size:calc(var(--u)*7.9);padding:0 calc(var(--u)*18) 0 calc(var(--u)*5.5)}
   #media .slot{width:calc(var(--u)*var(--wp,74));padding:0;transform:none}.slot:before,.slot:after{display:none}
   .frame.vid:after{width:calc(var(--u)*14);height:calc(var(--u)*14)}
   .cap{font-size:calc(var(--u)*3.8);top:calc(100% + var(--u)*1.2);line-height:1.15}
-  #today.has .spot{--s:calc(var(--u)*40);left:calc(var(--u)*30);bottom:calc(var(--u)*12)}#today.two .spot,#today.three .spot{--s:calc(var(--u)*20);left:calc(var(--u)*78);top:calc(var(--u)*21);bottom:auto}
+  #today.has .spot{--s:calc(var(--u)*56);left:calc(var(--u)*22);bottom:calc(var(--floor) + var(--u)*41.5)}#today.two .spot,#today.three .spot{--s:calc(var(--u)*20);left:calc(var(--u)*79);top:calc(var(--u)*16);bottom:auto}
   #end .line{font-size:calc(var(--u)*13.6);top:calc(var(--u)*24)}#end .site{font-size:calc(var(--u)*7);bottom:calc(var(--u)*24)}
   .card{padding:calc(var(--u)*7) calc(var(--u)*6);border-top-width:6px}.card h2{font-size:calc(var(--u)*8)}.card li{font-size:calc(var(--u)*6)}
   .card dl{display:block}.card dt{padding-bottom:0}.card dd{border:0;padding-top:.1em}
@@ -167,11 +177,18 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 <main>
   <canvas id="world" aria-hidden="true"></canvas>
   <header><div id="brand"><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 16 16"><path fill="#bb400f" d="M14 8h1v1H14Z"/><path fill="#de470c" d="M7 1h1v1H7ZM7 2h2v1H7ZM9 7h1v1H9ZM8 8h1v1H8ZM7 9h1v1H7ZM7 10h1v1H7ZM7 11h1v1H7ZM8 12h1v1H8ZM9 13h1v1H9ZM1 14h10v1H1Z"/><path fill="#ff6719" d="M8 3h4v1H8ZM6 4h4v1H6ZM6 5h6v1H6ZM5 6h8v1H5ZM4 7h5v1H4ZM10 7h4v1H10ZM4 8h4v1H4ZM11 8h2v1H11ZM3 9h4v1H3ZM3 10h4v1H3ZM2 11h5v1H2ZM1 12h7v1H1ZM1 13h8v1H1Z"/><path fill="#fc762f" d="M10 1h1v1H10ZM9 2h2v1H9ZM7 3h1v1H7ZM5 4h1v1H5ZM5 5h1v1H5ZM4 6h1v1H4ZM2 7h2v1H2ZM14 7h1v1H14ZM3 8h1v1H3ZM13 8h1v1H13ZM2 9h1v1H2ZM12 9h2v1H12ZM2 10h1v1H2ZM1 11h1v1H1Z"/><path fill="#ffc361" d="M4 3h3v1H4ZM3 4h2v1H3ZM2 6h2v1H2ZM1 7h1v1H1ZM1 9h1v1H1Z"/><path fill="#fff1d2" d="M11 4h1v1H11ZM12 5h1v1H12ZM13 6h1v1H13Z"/><path fill="#160e0c" d="M10 4h1v1H10Z"/></svg>churro.ai</div><small>Synthetic data</small></header>
+  <section id="loss">
+    <h2 class="line" id="sells">Brévane fixes commercial fridges.</h2>
+    <p class="sum" id="sales">€14.2M<small>in sales</small></p>
+    <h2 class="line" id="yet">Yet Brévane made a loss.</h2>
+    <p class="sum" id="red">€410,000</p>
+    <i class="spot"></i><i class="spot b"></i>
+  </section>
   <section id="what">
     <div class="sign" id="s1"><span class="board">Not consulting.</span></div>
     <div class="sign" id="s2"><span class="board">Not a<br> new CRM.</span></div>
     <div class="sign" id="s3"><span class="board">Not a<br> chatbot.</span></div>
-    <div id="say"><h1>Every team does its job. The money falls between them.</h1>
+    <div id="say"><h1><span>Every team does its job.</span> <span>The money falls between them.</span></h1>
     <p>Churro puts AI agents with hard rules on top of the CRM you already have.</p></div>
     <i class="spot"></i><i class="spot b"></i>
   </section>
@@ -386,16 +403,6 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
     dot(4, nose - 1, low - 1, 4, 3);
     dot(1, nose + 1, low - 1);
     dot(7, poll + 1, top, 2, !run && ms % 3700 > 3550 ? 1 : 2);
-    if (listen) {
-      for (let k = 0; k < 3; k++)
-        dot(4 + (k % 2), 49 + 2 * k, 5 - k, 1, 2 + Math.round(1.5 + 1.5 * Math.sin(ms / 120 + k)));
-    }
-    if (alert) {
-      const y = 7 + 3 * (1 - alert);
-      dot(5, 52, y - 2, 1, 5);
-      dot(5, 50, y, 5);
-      dot(6, 52, y);
-    }
     if (state === "approved" && ms > 240) {
       const x = 21,
         y = 7;
@@ -477,7 +484,7 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
     const dx=away/across,dy=(-rise*across-dx*along)/down;
     ctx.save();
     ctx.scale(cell,cell);
-    ctx.fillStyle='#05030275';
+    ctx.fillStyle=Horse.shade||'#05030275';
     ctx.beginPath();ctx.ellipse(28,48,20,1.5,0,0,2*Math.PI);ctx.fill();
     ctx.translate(27,47.75);
     ctx.transform(across,along,0,down,0,0);
@@ -552,16 +559,18 @@ function drawBrain(c,time,state){
 }
 
 const $=id=>document.getElementById(id);
-// One road, four places. Everything below is sampled from the scroll position,
+// One road: the loss, then four places. Everything below is sampled from the scroll position,
 // so running backwards puts the signs up again and closes the gate.
 // place: section, stop: where Churro stands in it, ms: travel time to this beat.
 const beats=[
-  {place:0,stop:0,key:0},{place:0,stop:1,key:0,ms:2200},
-  {place:1,stop:0,key:1},{place:1,stop:1,key:1,ms:2000},{place:2,stop:0,key:1,ms:3000},
-  {place:3,stop:0,key:2},{place:4,stop:0,key:2},{place:5,stop:0,key:2},
-  {place:6,stop:0,key:3},{place:7,stop:0,key:3}
+  {place:0,stop:0,key:0},{place:0,stop:1,key:0,ms:4300},
+  {place:1,stop:0,key:0},{place:1,stop:1,key:0,ms:2200},
+  {place:2,stop:0,key:1},{place:2,stop:1,key:1,ms:2000},{place:3,stop:0,key:1,ms:3000},
+  {place:4,stop:0,key:2},{place:5,stop:0,key:2},{place:6,stop:0,key:2},
+  {place:7,stop:0,key:3},{place:8,stop:0,key:3}
 ];
-const starts=[0,2,5,8],CLASH=3,SEE=4;
+// Beat where each numbered place begins, and the beats the choreography hangs on.
+const starts=[2,4,7,10],LOSS=1,SIGNS=2,TWO=4,CLASH=5,SEE=6,DEAL=9,TODAY=10;
 const last=beats.length-1;
 const clamp=n=>Math.min(1,Math.max(0,n)),ease=n=>n*n*(3-2*n);
 const phase=(n,a,b)=>ease(clamp((n-a)/(b-a))),mix=(a,b,t)=>a+(b-a)*t;
@@ -605,8 +614,8 @@ function landscape(P,camera,gap,trail,time){
     c.fillRect(x,y*(.1+.87*((i*37%46)/46))+Math.sin(time*.0006+i)*4,size,size);
   }
   c.globalAlpha=1;
-  const gapX=cx+(1-camera)*span;
-  const half=Math.abs(1-camera)<1?gap*w*(portrait?.1:.102):0,flare=x=>cx+(x-cx)*1.8;
+  const at=camera<1?0:2,gapX=cx+(at-camera)*span;
+  const half=Math.abs(at-camera)<1?gap*w*(at?portrait?.1:.102:portrait?.29:.305):0,flare=x=>cx+(x-cx)*1.8;
   const floor=c.createLinearGradient(0,y,0,h),grid=c.createLinearGradient(0,y,0,h);
   P.floor.forEach((ink,i)=>floor.addColorStop([0,.12,.85][i],ink));
   P.grid.forEach((ink,i)=>grid.addColorStop(i/2,ink));
@@ -666,7 +675,7 @@ function paint(now=performance.now()){
   const t=position,a=Math.min(last,Math.floor(t)),b=Math.min(last,a+1),u=t-a,time=reduced.matches?0:now;
   const A=beats[a],B=beats[b];
   // After the approval he leaps first, then the road moves on.
-  const pan=b===SEE&&a!==b?phase(u,.27,.64):ease(u);
+  const pan=b===SEE&&a!==b?phase(u,.27,.64):b===LOSS&&a!==b?phase(u,.04,.34):ease(u);
   const camera=mix(A.place,B.place,pan);
   places.forEach((el,p)=>{
     const x=(p-camera)*span,near=Math.abs(x)<span*.995;
@@ -676,17 +685,17 @@ function paint(now=performance.now()){
   const from=spots[A.place][A.stop],to=spots[B.place][B.stop];
   const at={x:mix(from.x,to.x,pan),y:mix(from.y,to.y,pan),s:mix(from.s,to.s,pan)};
   let lift=0;
-  if(b===1&&u)lift=Math.sin(Math.PI*clamp(u/.42))*height*.13;
+  if(b===SIGNS+1&&u)lift=Math.sin(Math.PI*clamp(u/.42))*height*.13;
 
   // The answer spreads daylight from where he stands.
   const dawn=phase(t,SEE-.82,SEE-.42),tone=phase(t,SEE-.76,SEE-.52);
   main.style.setProperty('--L',tone*100+'%');
   let trail;
-  if(camera>2.02&&camera<6){
-    const stops=[3,4,5].map(p=>spots[p][0].x+spots[p][0].s/2+(p-camera)*span);
-    trail=[stops[0],t>=7?stops[2]:at.x+at.s/2,stops];
+  if(camera>3.02&&camera<7){
+    const stops=[4,5,6].map(p=>spots[p][0].x+spots[p][0].s/2+(p-camera)*span);
+    trail=[stops[0],t>=DEAL?stops[2]:at.x+at.s/2,stops];
   }
-  const gap=1-phase(t,2.12,2.5);
+  const gap=camera<1?phase(t,.6,.72):1-phase(t,TWO+.12,TWO+.5);
   ctx.clearRect(0,0,width,height);
   if(dawn<1)landscape(DARK,camera,gap,null,time);
   if(dawn>0){
@@ -699,49 +708,63 @@ function paint(now=performance.now()){
     }
   }
 
+  // 0. The loss is said, hangs there for two seconds, and drops into the gap.
+  if(camera<1){
+    const gone=phase(t,0,.1),come=phase(t,.1,.2),n=clamp((t-.7)/.17),down=n*n;
+    const jolt=t>.87&&t<1?Math.sin((t-.87)*150)*(1-t)*height*.07:0;
+    $('sells').style.opacity=$('sales').style.opacity=1-gone;
+    $('yet').style.opacity=$('red').style.opacity=come;
+    const size=portrait?.66:.76,el=$('red');
+    const to=portrait?height*.79-el.offsetTop:height*.775-el.offsetTop;
+    el.style.transform='translateY('+(down*to+jolt)+'px) scale('+(1-(1-size)*down)+') rotate('+down*-2.5+'deg)';
+    debris(width/2-camera*span,ground+height*.05,(t-.86)/.14,2,1.7);
+  }
+
   // 1. He jumps; the signs come off their ropes.
-  const run=clamp(t);
-  if(camera<1)signs.forEach((el,k)=>{
+  const run=clamp(t-SIGNS);
+  if(camera<2)signs.forEach((el,k)=>{
     const n=run-.2-k*.1,fall=clamp(n/.24),down=fall*fall,tip=phase(n,.14,.34),q=homes[k];
     const sway=run?0:Math.sin(time*.0011+k)*1.1;
     el.style.transform='translateY('+down*q.drop+'px) rotateX('+tip*76+'deg) rotateZ('+(sway+fall*(k%2?-7:8))+'deg)';
     el.style.opacity=1-.55*phase(run,.62,.9);
     el.style.setProperty('--rope',fall?0:1);
-    debris(q.x-camera*span,ground,(n-.23)/.3,k);
+    debris(q.x+(1-camera)*span,ground,(n-.23)/.3,k);
   });
   const said=phase(run,.62,.95);
   $('say').style.opacity=said;$('say').style.transform='translateY('+(1-said)*height*.05+'px)';
 
   // 2. Two facts run into each other where the branches never met.
-  const meet=t-2,hit=.46,push=clamp(meet/hit)**2,kick=Math.sin(Math.PI*clamp((meet-hit)/.22))*.12;
+  const meet=t-TWO,hit=.46,push=clamp(meet/hit)**2,kick=Math.sin(Math.PI*clamp((meet-hit)/.22))*.12;
   const slide=push-kick;
   $('f1').style.transform='translateX('+slide*gather+'px) rotate('+kick*-40+'deg)';
   $('f2').style.transform='translateX('+-slide*gather+'px) rotate('+kick*40+'deg)';
-  debris(width/2+(1-camera)*span,ground-height*.1,(meet-hit)/.42,1,1.6);
+  debris(width/2+(2-camera)*span,ground-height*.1,(meet-hit)/.42,1,1.6);
   $('two').style.opacity=1-phase(meet,.12,.4);
   const asked=phase(meet,.66,.9);
   for(const id of ['ask','rule'])$(id).style.opacity=asked;
   const yes=$('approve');yes.style.opacity=phase(meet,.78,1);yes.style.visibility=meet>.78?'inherit':'hidden';
-  const done=t>3.004;
+  const done=t>CLASH+.004;
   if(yes.done!==done){yes.done=done;yes.textContent=done?'Approved ✓':'Approve'}
   // 3. The gate opens on what the customer sees.
   const open=phase(t,SEE-.4,SEE-.04);
   doors[0].style.transform='rotateY('+-108*open+'deg)';doors[1].style.transform='rotateY('+108*open+'deg)';
-  doors.forEach(el=>el.style.opacity=1-phase(open,.55,1));
+  doors.forEach(el=>el.style.opacity=1-phase(open,.82,1));
 
   let state='idle',ms=time;
   const going=u>.004&&u<.996,moving=going&&pan>.01&&pan<.985;
   if(going&&b===SEE&&u<.29){state='approved';ms=u/.29*720}
+  else if(t>.7&&t<1){state='blocked';ms=Math.min(1,(1-t)/.12)*460}
   else if(going&&b===CLASH&&u>.4){state='blocked';ms=(1-u)*900}
   else if(moving){state='thinking';ms=t*2600}
-  else if(t===0||t===2||t===SEE||t>=8)state='listening';
+  else if(t===0||t===SIGNS||t===TWO||t===SEE||t>=TODAY)state='listening';
   else if(t===CLASH)state='found';
+  Horse.shade=tone>.5?'#8a340c3d':'#05030275';
   Horse.draw(horse,state,ms,time*.00055);
   const k=at.s/Horse.side;
   // He walks in behind the gate and is there when it opens.
   horse.style.opacity=b===SEE&&going?(u<.6?1-phase(u,.46,.58):phase(u,.84,1)):1;
   horse.style.transform='translate('+at.x+'px,'+(at.y-lift)+'px) scale('+k+')';
-  if(Math.abs(t-SEE)<.7)drawBrain(ink,time*.0003,'listening');
+  if(t>SEE-.4&&t<SEE+.95)drawBrain(ink,time*.0003,'listening');
   $('progress').style.transform='scaleX('+t/last+')';
   const key=beats[Math.round(t)].key;
   dots.forEach((el,i)=>i===key?el.setAttribute('aria-current','true'):el.removeAttribute('aria-current'));
@@ -774,8 +797,9 @@ function resize(){
 let glide,target,touching=false,settle,rest=0;
 function go(to){
   to=Math.max(0,Math.min(last,to));
+  if(to===position&&target===undefined)return;
   cancelAnimationFrame(glide);clearTimeout(settle);
-  const from=position,then=performance.now(),ms=reduced.matches||Math.abs(to-from)>1.5?0:(beats[Math.max(Math.ceil(from),to)]?.ms||1150)*Math.max(.35,Math.abs(to-from));
+  const from=position,then=performance.now(),ms=reduced.matches||Math.abs(to-from)>1.5?0:Math.min(to<from?1500:9999,beats[Math.max(Math.ceil(from),to)]?.ms||1150)*Math.max(.35,Math.abs(to-from));
   target=to;
   (function move(now){
     const f=ms?clamp((now-then)/ms):1;
@@ -816,6 +840,7 @@ addEventListener('keydown',e=>{
   if((e.key===' '||e.key==='Enter')&&e.target.matches('a,button'))return;
   const d={ArrowRight:1,ArrowDown:1,PageDown:1,' ':1,Enter:1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[e.key];
   if(d){if(!e.repeat)step(d)}
+  else if(e.key==='0')go(0);
   else if(/^[1-4]$/.test(e.key))go(starts[e.key-1]);
   else if(e.key==='Home'||e.key==='End')go(e.key==='Home'?0:last);
   else return;
