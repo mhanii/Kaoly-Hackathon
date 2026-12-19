@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useInView } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useLang } from "@/components/ui";
+import { useLang, Wordmark } from "@/components/ui";
 import { useGraphics } from "./Scene";
 import type { GalleryControls } from "./FlexCarousel";
 import dispatch from "./dispatch.webp";
@@ -93,16 +93,16 @@ export function Agents() {
         {near && graphics ? (
           <FlexCarousel
             ref={controls}
-            label={t("Agents", "Agents")}
+            label="Agents"
             items={items}
             onChange={setActive}
             gap={18}
-            cardHeight={0.88}
+            cardHeight={0.79}
             intro="bloom"
             radius={10}
             liquid={0.55}
             dispersion={0.18}
-            lensWidth={0.65}
+            lensWidth={0.69}
             lensHeight={0.99}
             tilt={55}
           />
@@ -143,7 +143,7 @@ export function Agents() {
       </div>
       <footer className="foyer-width">
         <a href="#top" className="foyer-logo">
-          Le Fil
+          <Wordmark light />
         </a>
         <Link href="/brain">
           {t("Modifier une règle", "Change a company rule")}{" "}

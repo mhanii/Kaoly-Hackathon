@@ -87,6 +87,18 @@ export function LanguageSwitch() {
   );
 }
 
+export function Wordmark({ light = false }: { light?: boolean }) {
+  return (
+    <Image
+      src={light ? "/brand/wordmark-light.svg" : "/brand/wordmark.svg"}
+      unoptimized
+      alt="churro.ai"
+      width={light ? 143 : 110}
+      height={light ? 26 : 20}
+    />
+  );
+}
+
 function Header() {
   const { t } = useLang();
   const path = usePathname();
@@ -95,7 +107,7 @@ function Header() {
     <header className="fil-head">
       <div>
         <Link href="/" className="fil-logo">
-          <Image src="/brand/wordmark.svg" unoptimized alt="Le Fil" width={91} height={24} />
+          <Wordmark />
         </Link>
         <nav aria-label={t("Navigation principale", "Primary navigation")}>
           {(
