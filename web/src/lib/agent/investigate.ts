@@ -313,7 +313,7 @@ export async function runInvestigation(
     const checked = grounded.claims.length ? await runChecker({
       run, modelConfig: cfg,
       budget: { maxSteps: 1, maxMs: AGENT_BUDGET.maxMs - (Date.now() - t0), maxCostUsd: AGENT_BUDGET.maxCostUsd - metrics.costUsd },
-    }, grounded.claims, agentRes.steps.flatMap(step => step.rows), req.lang) : undefined;
+    }, grounded.claims, agentRes.steps.flatMap(step => step.rows)) : undefined;
     const agents = checked ? [metrics, checked.metrics] : [metrics];
     const tokens = agents.reduce((sum, m) => ({
       prompt: sum.prompt + m.tokens.prompt, completion: sum.completion + m.tokens.completion, total: sum.total + m.tokens.total,

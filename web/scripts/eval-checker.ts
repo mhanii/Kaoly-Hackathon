@@ -19,14 +19,14 @@ for (const result of [
 ]) for (const row of result.rows) rows.set(row.rowId, row);
 
 const pairs: [string[], string, string][] = [
-  [[inv], "The invoice is unpaid and due on 5 December 2026.", "The invoice was paid on 5 December 2026."],
-  [[other], "The invoice is €155 excluding VAT.", "The invoice is €155 including VAT."],
-  [[inv, other], "These two unpaid bills total €405.66 TTC.", "These two bills total €405.66 TTC and were both refunded."],
+  [[inv], "The invoice is unpaid and due on 5 Dec 2026.", "The invoice was paid on 5 Dec 2026."],
+  [[other], "The invoice is €155.00 excl. VAT.", "The invoice is €155.00 incl. VAT."],
+  [[inv, other], "These two unpaid bills total €405.66 incl. VAT.", "These two bills total €405.66 incl. VAT and were both refunded."],
   [[contract], "This active Premium contract started in May 2023.", "The Premium contract started in May 2026."],
   [["M033418"], "The customer asks for a correction to a travel charge.", "The customer requests cancellation of the maintenance contract."],
   [["REGUL-KAL-100"], "Paris holds three units and Lyon none.", "Lyon has three units available for immediate use."],
   [["LY26-5540"], "The sheet records one REGUL-KAL-100 used.", "The sheet proves the customer approved cancellation of the next visit."],
-  [["grille_tarifaire_2026.md"], "Lyon labour is €86 HT per hour.", "Lyon travel costs €86 HT."],
+  [["grille_tarifaire_2026.md"], "Lyon labour is €86.00 excl. VAT per hour.", "Lyon travel costs €86.00 excl. VAT."],
   [[contract, "conditions_contrats_2026.md"], "The active plan includes travel, labour and parts.", "Misuse automatically voids this customer's Premium coverage."],
   [["procedure_depannage_2019.md"], "Confirm with the customer before cancelling a duplicate return.", "A completed repair authorizes immediate cancellation without asking the customer."],
 ];

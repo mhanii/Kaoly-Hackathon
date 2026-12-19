@@ -37,12 +37,14 @@ test("one verdict per claim; malformed or incomplete checks fail closed", () => 
   assert.deepEqual(matchVerdicts(claims, verdicts).map(v => v.verdict), ["accept", "reject"]);
 });
 
-test("French replies contain only locally supplied variable values", () => {
-  const names = { "contact.name": "Direction", "company.name": "SAV" };
+test("English replies contain only locally supplied variable values", () => {
+  const names = { "contact.name": "Customer", "company.name": "Service" };
   assert.equal(fill(replyTemplate("invoice"), names).ok, false);
   assert.equal(fill(replyTemplate("invoice"), { ...names, "invoice.number": "A" }).ok, true);
-  assert.match(replyTemplate("visit"), /confirmer par téléphone/);
+  assert.match(replyTemplate("invoice"), /invoice \{\{invoice.number\}\}/);
+  assert.match(replyTemplate("visit"), /confirm by phone/);
   for (const kind of ["visit", "general"] as const) {
+    assert.match(replyTemplate(kind), /^Hello \{\{contact.name\}\},/);
     assert.ok(fill(replyTemplate(kind), names).ok);
     assert.doesNotMatch(replyTemplate(kind), /invoice|[0-9€]/);
   }
@@ -93,6 +95,7 @@ for (const scenario of ["accepted", "rejected", "invalid verdict", "bad coverage
       onDraft: () => events.push("draft"), onRefused: () => events.push("refused"),
     });
     assert.equal(requests[2].tools.length, 1);
+    assert.match(requests[2].messages[0].content, /Write only in English/);
     assert.doesNotMatch(JSON.stringify(requests[2]), /Private investigator|Bad draft/);
     assert.equal(result.tokens.total, (requests.length - Number(scenario === "model failure")) * 400);
     assert.equal(requests.length, 3);
@@ -100,7 +103,7 @@ for (const scenario of ["accepted", "rejected", "invalid verdict", "bad coverage
       assert.deepEqual(events, ["read-1", "accepted", "draft"]);
       assert.equal(result.proposals.length, 1);
       assert.ok(verifyProposal(result.proposals[0]));
-      assert.match(result.proposals[0].message!, /Bonjour/);
+      assert.match(result.proposals[0].message!, /^Hello /);
       assert.equal(result.draftTemplates[0].template, replyTemplate("invoice"));
       assert.deepEqual(Object.keys(result.draftTemplates[0].values).sort(), ["company.name", "contact.name", "invoice.number"]);
     } else {
