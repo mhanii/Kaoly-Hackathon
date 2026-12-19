@@ -11,6 +11,7 @@ import type { ApprovedDocument } from "@/lib/reply-document";
 import { Scramble, fillParts } from "./Scramble";
 import { replyTemplate } from "./template";
 import { useProduct } from "./common";
+import { OdooDraftButton } from "./OdooDraftButton";
 
 type Host = ReturnType<typeof useHostRoom>;
 export function Fixes({
@@ -251,6 +252,7 @@ function Fix({
                 )}
               </div>
             </div>
+            <OdooDraftButton proposal={p} auditEntry={log} />
             {log && (
               <Link href={"/journal#" + log.id} className="p-link">
                 {t("Journal", "Audit log")}
