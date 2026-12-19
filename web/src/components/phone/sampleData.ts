@@ -18,7 +18,7 @@ export type SampleNote = {
 
 /**
  * 1-tap realistic French field notes mapped to the 4 demo scenarios.
- * All equipment, parts and wording reflect real Brévane data.
+ * Every part reference and job ID comes from data/brevane.db.
  */
 export const SAMPLE_NOTES: SampleNote[] = [
   {
@@ -27,7 +27,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Fixed + cabinet replacement quote",
     hintFr: "Déclenche un brouillon de devis le jour même",
     hintEn: "Drafts a same-day replacement quote",
-    text: "Dépannage fini sur l'armoire réfrigérée Glacéo, j'ai changé le thermostat THERM-UNI-100 en 45 minutes. Par contre le caisson est très vieux et givre tout le temps, prévoir le remplacement de l'armoire, il faut faire un devis.",
+    text: "Dépannage terminé sur l'armoire réfrigérée Glacéo, j'ai remplacé le thermostat THERM-UNI-100 en 45 minutes, tout est ok. Par contre le meuble est trop vieux, il faut remplacer l'armoire, prévoir un devis de remplacement.",
     recommendedJobId: "PLAN-2026-0145",
   },
   {
@@ -36,195 +36,26 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Missing part (unnamed)",
     hintFr: "Pose une question au lieu d'inventer une pièce",
     hintEn: "Asks a question instead of guessing a part",
-    text: "Je suis passé voir la machine à glaçons, elle fuit toujours à l'arrivée d'eau. Il manque une pièce à commander pour revenir, mais je n'ai pas la référence sur moi.",
+    text: "Je suis passé voir la machine à glaçons, elle fuit toujours. Il manque une pièce à commander pour revenir mais je n'ai pas la référence sur moi.",
     recommendedJobId: "PLAN-2026-0150",
   },
   {
     id: "lyon-contract-check",
     labelFr: "Dépannage sous contrat (Lyon)",
     labelEn: "Lyon contract visit (billing guard)",
-    hintFr: "Vérifie la couverture contrat avant facturation",
-    hintEn: "Checks contract cover before invoicing",
-    text: "Intervention terminée sur la machine à glaçons sous contrat, électrovanne ELECV-POL-107 remplacée en 40 minutes, tout tourne correctement.",
+    hintFr: "Bloque la surfacturation grâce aux règles du contrat",
+    hintEn: "Blocks overcharging using contract rules",
+    text: "Intervention terminée sur la machine à glaçons sous contrat, électrovanne ELECV-POL-107 remplacée en 40 minutes, tout fonctionne.",
     recommendedJobId: "PLAN-2026-0097",
   },
   {
-    id: "already-fixed-site",
-    labelFr: "Client indique que c'est déjà réparé",
-    labelEn: "Customer says already fixed",
+    id: "client-absent",
+    labelFr: "Client absent sur place",
+    labelEn: "Customer absent on arrival",
     hintFr: "Prépare un message client sans rien envoyer seul",
-    hintEn: "Drafts a customer check without sending automatically",
-    text: "Je viens d'arriver chez le client, il me dit que le compresseur COMP-KAL-114 a déjà été changé la semaine dernière et que la chambre froide tourne bien. Je repars sans toucher.",
-    recommendedJobId: "PLAN-2026-0008",
-  },
-];
-
-/**
- * Subset of real 1 Dec 2026 planned jobs from data/brevane.db.
- * Used only while /api/plan is not yet merged; replaced automatically by real plan data.
- */
-export const FALLBACK_JOBS: PlanJob[] = [
-  {
-    id: "PLAN-2026-0145",
-    date: "2026-12-01",
-    slot: "08:00-10:00",
-    agency: "Gennevilliers",
-    client: { ref: "CLI-13008", name: "Le Bistrot Saigon Nord 9", city: "Paris" },
-    equipment: {
-      id: "EQ-139705",
-      label: "Armoire réfrigérée",
-      brand: "Glacéo",
-    },
-    technician: { id: "E058", name: "Sandrine Henry" },
-    kind: "depannage",
-    priority: "P2",
-    status: "en_cours",
-    checks: [],
-  },
-  {
-    id: "PLAN-2026-0008",
-    date: "2026-12-01",
-    slot: "08:00-10:00",
-    agency: "Gennevilliers",
-    client: {
-      ref: "CLI-10644",
-      name: "Pizzeria Fratelli Paris-15e",
-      city: "Paris 15e",
-    },
-    equipment: {
-      id: "EQ-110282",
-      label: "Chambre froide positive",
-      brand: "Kalda",
-    },
-    technician: { id: "E059", name: "Stéphane Paris" },
-    kind: "revisite",
-    priority: "P1",
-    status: "planifiee",
-    part: {
-      ref: "COMP-KAL-114",
-      label: "Compresseur hermétique Kalda 114",
-    },
-    contract: { id: "CT-IDF-0155", plan: "Confort", active: true },
-    checks: [
-      {
-        kind: "already_done",
-        severity: "block",
-        title: "Pièce déjà posée le 26 nov. — à confirmer avec le client",
-        detail:
-          "Le compresseur COMP-KAL-114 a été posé (INT-IDF-2026-18135) et facturé 718,11 € (FA2026-013806). Confirmer avec le client avant de partir.",
-        evidence: [
-          {
-            file: "interventions_idf.csv",
-            rowId: "INT-IDF-2026-18135",
-            date: "2026-11-26",
-            quote: "Pose COMP-KAL-114, panne close",
-          },
-          {
-            file: "factures_idf_sage.csv",
-            rowId: "FA2026-013806",
-            date: "2026-11-27",
-            quote: "Facture émise 718,11 € TTC",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "PLAN-2026-0150",
-    date: "2026-12-01",
-    slot: "08:00-10:00",
-    agency: "Gennevilliers",
-    client: {
-      ref: "CLI-12487",
-      name: "Le Kebab Istanbul Nord 21",
-      city: "Saint-Denis",
-    },
-    equipment: {
-      id: "EQ-133534",
-      label: "Machine à glaçons",
-      brand: "Inoxa",
-    },
-    technician: { id: "E061", name: "Thomas Huet" },
-    kind: "depannage",
-    priority: "P1",
-    status: "en_cours",
-    checks: [],
-  },
-  {
-    id: "PLAN-2026-0097",
-    date: "2026-12-01",
-    slot: "15:30-17:30",
-    agency: "Vénissieux",
-    client: {
-      ref: "411LY0912",
-      name: "L'Auberge Sauvage Bis 3",
-      city: "Lyon",
-    },
-    equipment: {
-      id: "EQ-258114",
-      label: "Machine à glaçons",
-      brand: "Frigonord",
-    },
-    technician: { id: "E097", name: "Laurent Maillard" },
-    kind: "preventive",
-    priority: "P3",
-    status: "planifiee",
-    contract: { id: "CT-LY-1501", plan: "Premium", active: true },
-    checks: [],
-  },
-  {
-    id: "PLAN-2026-0010",
-    date: "2026-12-01",
-    slot: "13:30-15:30",
-    agency: "Vénissieux",
-    client: { ref: "411LY0318", name: "La du Port Bis 20", city: "Lyon" },
-    equipment: { id: "EQ-245990", label: "Four mixte", brand: "Inoxa" },
-    technician: { id: "E093", name: "Hélène Dumas" },
-    kind: "revisite",
-    priority: "P1",
-    status: "planifiee",
-    part: {
-      ref: "REGUL-INO-100",
-      label: "Régulateur électronique Inoxa 100",
-    },
-    contract: { id: "CT-LY-1275", plan: "Confort", active: true },
-    checks: [],
-  },
-  {
-    id: "PLAN-2026-0151",
-    date: "2026-12-01",
-    slot: "08:00-10:00",
-    agency: "Gennevilliers",
-    client: {
-      ref: "CLI-21595",
-      name: "Café du Commerce Centre 73",
-      city: "Paris",
-    },
-    equipment: {
-      id: "EQ-240662",
-      label: "Chambre froide négative",
-      brand: "Inoxa",
-    },
-    technician: { id: "E072", name: "Julien Dufour" },
-    kind: "depannage",
-    priority: "P2",
-    status: "en_cours",
-    contract: { id: "CT-IDF-1135", plan: "Premium", active: false },
-    checks: [
-      {
-        kind: "contract_expired",
-        severity: "warn",
-        title: "Contrat échu non renouvelé",
-        detail: "Le contrat Premium n'est plus actif ; à confirmer au bureau.",
-        evidence: [
-          {
-            file: "contrats_maintenance.csv",
-            rowId: "CT-IDF-1135",
-            quote: "Statut : échu non renouvelé",
-          },
-        ],
-      },
-    ],
+    hintEn: "Drafts a customer message without sending it",
+    text: "Client absent à mon arrivée sur place, porte close, personne ne répond.",
+    recommendedJobId: "PLAN-2026-0146",
   },
 ];
 

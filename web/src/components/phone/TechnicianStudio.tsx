@@ -21,7 +21,13 @@ import {
   WifiOff,
   Zap,
 } from "lucide-react";
-import type { NoteResult, PlanJob, Thread, ThreadEvent } from "@/lib/types";
+import type {
+  NoteResult,
+  PlanJob,
+  Proposal,
+  Thread,
+  ThreadEvent,
+} from "@/lib/types";
 import { useLang } from "@/components/ui";
 import { JobPickerSheet } from "./JobPickerSheet";
 import { NoteFeedbackPanel } from "./NoteFeedbackPanel";
@@ -35,12 +41,11 @@ import {
   subscribeOutbox,
   type PendingNote,
 } from "./outbox";
-import { FALLBACK_JOBS, SAMPLE_NOTES, type SampleNote } from "./sampleData";
-import { submitNoteToApi, usePhoneSession } from "./sessionBridge";
+import { SAMPLE_NOTES, type SampleNote } from "./sampleData";
+import { submitNoteToApi, useSession } from "./sessionBridge";
 
 type Props = {
-  initialJobs?: PlanJob[];
-  initialJobId?: string;
+  initialJobs: PlanJob[];
 };
 
 type JobOutcomeView = {
@@ -48,6 +53,8 @@ type JobOutcomeView = {
   duplicateDetected: boolean;
   sentAt: string;
 };
+
+type ThreadApiPayload = Thread & { proposals?: Proposal[] };
 
 function subscribeOnlineStatus(cb: () => void) {
   window.addEventListener("online", cb);
@@ -66,35 +73,30 @@ function getServerOnlineSnapshot() {
   return false;
 }
 
-export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
+export function TechnicianStudio({ initialJobs }: Props) {
   const { t } = useLang();
   const reduced = useReducedMotion();
-  const session = usePhoneSession();
+  const session = useSession();
 
-  const [jobs, setJobs] = useState<PlanJob[]>(
-    initialJobs && initialJobs.length > 0 ? initialJobs : FALLBACK_JOBS,
-  );
+  const [jobs] = useState<PlanJob[]>(initialJobs);
   const [selectedId, setSelectedId] = useState<string>(() => {
-    const list =
-      initialJobs && initialJobs.length > 0 ? initialJobs : FALLBACK_JOBS;
     const fromUrl =
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("job")
         : null;
-    const wanted = fromUrl ?? initialJobId;
-    if (wanted && list.some((j) => j.id === wanted)) {
-      return wanted;
+    if (fromUrl && initialJobs.some((j) => j.id === fromUrl)) {
+      return fromUrl;
     }
     return (
-      list.find((j) => j.id === "PLAN-2026-0145")?.id ??
-      list.find((j) => j.status === "en_cours")?.id ??
-      list[0]?.id ??
-      "PLAN-2026-0145"
+      initialJobs.find((j) => j.id === "PLAN-2026-0145")?.id ??
+      initialJobs.find((j) => j.status === "en_cours")?.id ??
+      initialJobs[0]?.id ??
+      ""
     );
   });
 
-  const [baseEventsByJob, setBaseEventsByJob] = useState<
-    Record<string, ThreadEvent[]>
+  const [baseThreadsByJob, setBaseThreadsByJob] = useState<
+    Record<string, { events: ThreadEvent[]; proposals: Proposal[] }>
   >({});
   const [lastOutcomeByJob, setLastOutcomeByJob] = useState<
     Record<string, JobOutcomeView>
@@ -124,62 +126,36 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
     [jobs, selectedId],
   );
 
-  // Sync outbox ref
+  // Keep outboxRef current
   useEffect(() => {
     outboxRef.current = outbox;
   }, [outbox]);
 
-  // Load live plan from /api/plan if initialJobs were not SSR-provided
-  useEffect(() => {
-    if (initialJobs && initialJobs.length > 0) return;
-    let cancelled = false;
-    fetch("/api/plan")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { jobs?: PlanJob[] } | null) => {
-        if (!cancelled && data?.jobs && data.jobs.length > 0) {
-          setJobs(data.jobs);
-          const qJob = new URLSearchParams(window.location.search).get("job");
-          setSelectedId((prev) => {
-            if (qJob && data.jobs!.some((j) => j.id === qJob)) return qJob;
-            if (data.jobs!.some((j) => j.id === prev)) return prev;
-            return (
-              data.jobs!.find((j) => j.id === "PLAN-2026-0145")?.id ??
-              data.jobs!.find((j) => j.status === "en_cours")?.id ??
-              data.jobs![0].id
-            );
-          });
-        }
-      })
-      .catch(() => {
-        // Keep real Dec 1 fallback subset if API is offline or not yet merged
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialJobs]);
-
-  // Fetch base thread events for the selected job (powers the desktop live office pane)
+  // Fetch base thread events + plan-check proposals for the selected job
   useEffect(() => {
     if (!selectedJob?.id) return;
-    if (baseEventsByJob[selectedJob.id]) return;
+    if (baseThreadsByJob[selectedJob.id]) return;
     let cancelled = false;
     fetch(`/api/thread/${encodeURIComponent(selectedJob.id)}`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((thread: Thread | null) => {
+      .then((thread: ThreadApiPayload | null) => {
         if (!cancelled && thread?.events) {
-          setBaseEventsByJob((prev) => ({
+          setBaseThreadsByJob((prev) => ({
             ...prev,
-            [selectedJob.id]: thread.events,
+            [selectedJob.id]: {
+              events: thread.events,
+              proposals: thread.proposals ?? [],
+            },
           }));
         }
       })
       .catch(() => {
-        // Thread API not available yet or offline
+        // Offline — base thread will load when back online
       });
     return () => {
       cancelled = true;
     };
-  }, [selectedJob?.id, baseEventsByJob]);
+  }, [selectedJob?.id, baseThreadsByJob]);
 
   const startWaitClock = useCallback(() => {
     setElapsedWaitingSec(0);
@@ -247,19 +223,23 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
             ? { base64: input.audio.base64, mime: input.audio.mime }
             : undefined,
         },
-        { simulateOffline, job: targetJob },
+        { simulateOffline },
       );
 
       stopWaitClock();
       setBusy(false);
 
       if (resp.ok) {
-        const added = session.addNote(targetJob.id, resp.result);
+        const added = session.addNote(
+          targetJob.id,
+          resp.result,
+          targetJob.technician.name,
+        );
         setLastOutcomeByJob((prev) => ({
           ...prev,
           [targetJob.id]: {
             result: resp.result,
-            duplicateDetected: added.duplicateDetected,
+            duplicateDetected: added.duplicate,
             sentAt: new Date().toISOString(),
           },
         }));
@@ -320,7 +300,7 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
         { text: item.text, audio: item.audio },
         { fromOutboxId: item.id },
       );
-      if (!ok) break; // stop flushing if still offline / error
+      if (!ok) break;
     }
   }, [busy, isOffline, jobs, selectedJob, sendPayload]);
 
@@ -357,10 +337,18 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
     return null;
   }
 
-  const currentOutcome = lastOutcomeByJob[selectedJob.id];
+  const storedNote = session.notes[selectedJob.id];
+  const currentOutcome: JobOutcomeView | undefined =
+    lastOutcomeByJob[selectedJob.id] ??
+    (storedNote
+      ? { result: storedNote, duplicateDetected: false, sentAt: "" }
+      : undefined);
+
   const liveEvents = session.events[selectedJob.id] ?? [];
   const liveProposals = session.proposals[selectedJob.id] ?? [];
-  const baseEvents = baseEventsByJob[selectedJob.id] ?? [];
+  const baseThread = baseThreadsByJob[selectedJob.id];
+  const baseEvents = baseThread?.events ?? [];
+  const baseProposals = baseThread?.proposals ?? [];
 
   return (
     <main className="mx-auto w-full max-w-[1248px] px-0 sm:px-6 py-0 sm:py-6 flex-1">
@@ -516,7 +504,9 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
                 duplicateDetected={currentOutcome.duplicateDetected}
                 busy={busy}
                 onReplyMissing={async (answer) => {
-                  const combined = `${currentOutcome.result.transcript} — Précision technicien : ${answer}`;
+                  const combined = currentOutcome.result.transcript.trim()
+                    ? `${currentOutcome.result.transcript} — Précision : ${answer}`
+                    : answer;
                   await sendPayload(selectedJob, { text: combined });
                 }}
               />
@@ -615,8 +605,10 @@ export function TechnicianStudio({ initialJobs, initialJobId }: Props) {
           <OfficeLivePane
             job={selectedJob}
             baseEvents={baseEvents}
+            baseProposals={baseProposals}
             liveEvents={liveEvents}
             liveProposals={liveProposals}
+            decided={session.decided}
             journal={session.journal}
             pendingCount={outbox.length}
             simulateOffline={simulateOffline}

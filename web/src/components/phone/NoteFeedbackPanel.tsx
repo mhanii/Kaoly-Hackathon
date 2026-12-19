@@ -91,9 +91,18 @@ export function NoteFeedbackPanel({
         </div>
 
         {/* Quoted transcript */}
-        <blockquote className="rounded-xl bg-[#FAFAFA] border border-black/[0.06] px-3 py-2.5 text-[13.5px] text-[var(--ink)] leading-relaxed">
-          « {result.transcript} »
-        </blockquote>
+        {result.transcript.trim() ? (
+          <blockquote className="rounded-xl bg-[#FAFAFA] border border-black/[0.06] px-3 py-2.5 text-[13.5px] text-[var(--ink)] leading-relaxed">
+            « {result.transcript} »
+          </blockquote>
+        ) : (
+          <p className="rounded-xl bg-[#FAFAFA] border border-black/[0.06] px-3 py-2.5 text-[13px] text-[var(--secondary)] leading-relaxed">
+            {t(
+              "Audio reçu, mais la transcription vocale IA n'est pas active sur ce poste. Complétez par écrit ci-dessous ou choisissez un exemple.",
+              "Audio received, but AI speech transcription is unavailable here. Type the note below or tap a sample.",
+            )}
+          </p>
+        )}
 
         {/* Extracted facts */}
         <dl className="space-y-2 text-[13.5px]">
