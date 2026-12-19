@@ -4,8 +4,9 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import "../../../public/brand/horse.js";
 
 export type HorseState = "idle" | "listening" | "thinking" | "found" | "blocked" | "approved";
+type Scene = HorseState | "stampede";
 type Playback = {
-  setState(state: HorseState): void;
+  setState(state: Scene): void;
   play(): void;
   pause(): void;
   destroy(): void;
@@ -13,14 +14,14 @@ type Playback = {
 declare global {
   interface Window {
     Horse: {
-      draw(canvas: HTMLCanvasElement, state: HorseState, elapsedMs: number): void;
-      mount(canvas: HTMLCanvasElement, options?: { state?: HorseState; paused?: boolean }): Playback;
+      draw(canvas: HTMLCanvasElement, state: Scene, elapsedMs: number): void;
+      mount(canvas: HTMLCanvasElement, options?: { state?: Scene; paused?: boolean }): Playback;
     };
   }
 }
 
 type HorseProps = {
-  state?: HorseState;
+  state?: Scene;
   size?: CSSProperties["width"];
   paused?: boolean;
   /** Render a still instead of attaching playback. */
@@ -71,6 +72,11 @@ export function Horse({
       style={{ width: size, height: size, ...style }}
     />
   );
+}
+
+/** One transparent canvas. Give its parent a width and height. */
+export function Stampede(props: Omit<HorseProps, "state" | "size">) {
+  return <Horse {...props} size="100%" state="stampede" />;
 }
 
 export default Horse;

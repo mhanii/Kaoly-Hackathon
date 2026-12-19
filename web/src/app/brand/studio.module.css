@@ -123,7 +123,7 @@
 }
 .row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 .row span {
@@ -153,6 +153,23 @@
 }
 .strip button[aria-pressed="true"] {
   background: #100d0b;
+}
+.playback {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #100d0b;
+  color: white;
+}
+.playback:hover {
+  color: #ffc361;
+}
+.stampede {
+  margin-top: 16px;
+  height: clamp(176px, 25vw, 328px);
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(#21130c, #0d0c0b);
 }
 .herd {
   grid-template-columns: repeat(6, 1fr);

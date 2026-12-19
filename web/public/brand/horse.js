@@ -124,7 +124,8 @@
     const chest = 35 - rise * 4,
       shoulder = back - 12 * rise - 2 * leap + breath;
     const poll = 42 + 3 * Number(run) - 6 * rise + 2 * leap;
-    const top = 12 + pose[0] + pose[1] + 2 * leap + 3 * Number(run) - 6 * rise - 2 * alert - listen * 2 + breath;
+    const top =
+      12 + pose[0] + pose[1] + 2 * leap + 3 * Number(run) - 6 * rise - 2 * alert - listen * 2 + breath;
     const pixels = new Uint8Array(N * N);
     function dot(c, x, y, w = 1, h = 1) {
       x = Math.round(x);
@@ -154,7 +155,8 @@
       const t = k / 11,
         u = run ? 1 : Math.max(rise, leap);
       const x = run ? hip - 4 - k : hip - 4 - k * (0.64 + 0.26 * u) + Math.sin(5 * t + ms / 360) * t;
-      const y = run ? back - 3 - 3 * t + Math.sin(phase - 4 * t) * (1 + t)
+      const y = run
+        ? back - 3 - 3 * t + Math.sin(phase - 4 * t) * (1 + t)
         : back - 3 + 15 * t * (1 - u) + Math.sin(5 * t - wave) * t * 2;
       if (run) dot(2, x - 2, y + 4 + t * (1 + 2 * Math.sin(phase - 5 * t)), 2, 2);
       dot(2, x - 1, y, 2, Math.round(6 - 4 * t));
@@ -243,7 +245,8 @@
       ctx.fillRect(
         x0 + Math.round(x * (side - size)),
         y0 + Math.round((near ? 52 : 49 + (i % 2)) * unit),
-        size, size,
+        size,
+        size,
       );
     }
   }
@@ -279,6 +282,73 @@
       ctx.fillRect(x0 + Math.round(x * unit), y0 + Math.round(y * unit), size, size);
     }
   }
+
+  // All horses share one 30-frame atlas. Bake depth into four palettes
+  // once, so no per-runner filters, geometry or timers are needed.
+  const poses = 30;
+  const layers = [
+    // size, ground level, brightness, stride duration (ms)
+    [0.26, 0.25, 0.48, 640],
+    [0.34, 0.43, 0.66, 565],
+    [0.41, 0.65, 0.82, 520],
+    [0.52, 0.94, 1, 470],
+  ];
+  let atlas;
+  function makeAtlas() {
+    const strip = document.createElement("canvas");
+    strip.width = poses * N;
+    strip.height = layers.length * N;
+    const ctx = strip.getContext("2d");
+    const image = ctx.createImageData(strip.width, strip.height);
+    // Pack the palettes once in the host byte order; no per-pixel arrays.
+    const data = new Uint32Array(image.data.buffer);
+    const rows = layers.map(([, , light]) => {
+      const rgba = new Uint8ClampedArray(colors.length * 4);
+      for (let i = 1; i < colors.length; i++) {
+        const rgb = parseInt(colors[i].slice(1), 16);
+        rgba[i * 4] = (rgb >> 16) * light;
+        rgba[i * 4 + 1] = ((rgb >> 8) & 255) * light;
+        rgba[i * 4 + 2] = (rgb & 255) * light;
+        rgba[i * 4 + 3] = 255;
+      }
+      return new Uint32Array(rgba.buffer);
+    });
+    for (let frame = 0; frame < poses; frame++) {
+      const cells = art("thinking", (frame * cycle) / poses);
+      for (let i = 0; i < cells.length; i++) {
+        if (!cells[i]) continue;
+        const x = frame * N + (i % N);
+        const y = Math.floor(i / N);
+        for (let row = 0; row < rows.length; row++) {
+          data[(row * N + y) * strip.width + x] = rows[row][cells[i]];
+        }
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    return strip;
+  }
+  function stampede(ctx, w, h, ms) {
+    atlas ??= makeAtlas();
+    ctx.imageSmoothingEnabled = false;
+    for (let row = 0; row < layers.length; row++) {
+      const [scale, baseline, , duration] = layers[row];
+      const size = Math.min(h * scale, w * 0.4);
+      const count = Math.max(3, Math.min(40, Math.ceil(w / (size * 1.32))));
+      const spacing = w / count;
+      const strideTime = ms / duration;
+      const distance = strideTime * size * 1.1;
+      for (let i = 0; i < count; i++) {
+        const seed = (i * 0.618 + row * 0.37) % 1;
+        const length = Math.round(size * (0.9 + 0.15 * seed));
+        const x = Math.round((distance + spacing * (i + 0.25 * seed + row * 0.48)) % w) - length;
+        const y = Math.round(h * baseline - length * (0.81 + 0.08 * seed));
+        const frame = Math.floor(((strideTime + seed) % 1) * poses);
+        ctx.drawImage(atlas, frame * N, row * N, N, N, x, y, length, length);
+        // Wrap the same runner continuously, without popping in at the edge.
+        if (x < 0) ctx.drawImage(atlas, frame * N, row * N, N, N, x + w, y, length, length);
+      }
+    }
+  }
   function draw(canvas, state = "idle", ms = 0) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -298,6 +368,7 @@
         canvas.style.height = cssHeight + "px";
     }
     ctx.clearRect(0, 0, w, h);
+    if (state === "stampede") return stampede(ctx, w, h, Math.max(0, ms));
     const compact = Math.min(cssWidth, cssHeight) < 28;
     const p = (compact ? small : art)(state, Math.max(0, ms));
     const size = compact ? 16 : N;
@@ -314,8 +385,10 @@
     if (state === "blocked" && side >= 56) skid(ctx, ms, x0, y0, side);
     for (let i = 0; i < p.length; i++) {
       if (!p[i]) continue;
-      const col = i % size, row = Math.floor(i / size);
-      const x = x0 + edges[col], y = y0 + edges[row];
+      const col = i % size,
+        row = Math.floor(i / size);
+      const x = x0 + edges[col],
+        y = y0 + edges[row];
       const width = Math.max(1, edges[col + 1] - edges[col]);
       const height = Math.max(1, edges[row + 1] - edges[row]);
       ctx.fillStyle = colors[p[i]];
@@ -365,7 +438,12 @@
       visible = entry.isIntersecting;
       refresh();
     });
-    const resize = new ResizeObserver(refresh);
+    const resize = new ResizeObserver(() => {
+      // Prepare a single still at layout time, before the herd scrolls into
+      // view. Only the intersection observer starts continuous playback.
+      if (!visible && !document.hidden && state === "stampede") draw(canvas, state, elapsed);
+      else refresh();
+    });
     intersection.observe(canvas);
     resize.observe(canvas);
     media.addEventListener("change", refresh);

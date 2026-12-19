@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useLang } from "@/components/ui";
-import { Horse, type HorseState } from "@/components/brand/Horse";
+import { Horse, Stampede, type HorseState } from "@/components/brand/Horse";
 import { AgentMark, agents, iconNames, PixelIcon } from "@/components/brand/Icons";
 import s from "./studio.module.css";
 
@@ -23,6 +23,7 @@ export default function Studio() {
   const [state, setState] = useState<HorseState>("thinking");
   const [still, setStill] = useState<number>();
   const [paused, setPaused] = useState(false);
+  const [herdPaused, setHerdPaused] = useState(false);
   const [take, setTake] = useState(0);
   const reduced = useSyncExternalStore(
     subscribe,
@@ -67,7 +68,13 @@ export default function Studio() {
         <div className={s.stage}>
           <div className={s.caption}>
             <h1>
-              <Image src="/brand/wordmark-light.svg" alt="churro.ai" width={154} height={28} unoptimized />
+              <Image
+                src="/brand/wordmark-light.svg"
+                alt="churro.ai"
+                width={154}
+                height={28}
+                unoptimized
+              />
               <span>/ {t("Mouvement", "Motion")}</span>
             </h1>
             <p aria-live="polite">{labels[state]}</p>
@@ -132,6 +139,31 @@ export default function Studio() {
         </div>
       </section>
       <section>
+        <div className={s.row}>
+          <h2>{t("La cavalcade", "Stampede")}</h2>
+          {!reduced && (
+            <button
+              type="button"
+              className={s.playback}
+              aria-label={
+                herdPaused
+                  ? t("Lancer la cavalcade", "Play stampede")
+                  : t("Suspendre la cavalcade", "Pause stampede")
+              }
+              onClick={() => setHerdPaused(!herdPaused)}
+            >
+              {herdPaused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
+          )}
+        </div>
+        <div className={s.stampede}>
+          <Stampede
+            paused={herdPaused}
+            label={t("Churro et les chevaux au galop", "Churro and the herd at full gallop")}
+          />
+        </div>
+      </section>
+      <section>
         <h2>{t("Les agents", "The agents")}</h2>
         <div className={s.herd}>
           {agents.map((agent, i) => (
@@ -159,11 +191,22 @@ export default function Studio() {
           {assets.map((asset, i) => (
             <div key={asset}>
               <figure data-dark={asset === "wordmark-light"}>
-                <Image src={`/brand/${asset}.svg`} unoptimized alt={`churro.ai · ${files[i]}`} width={200} height={100} />
+                <Image
+                  src={`/brand/${asset}.svg`}
+                  unoptimized
+                  alt={`churro.ai · ${files[i]}`}
+                  width={200}
+                  height={100}
+                />
               </figure>
               <strong>{files[i]}</strong>
               {["svg", "png"].map((ext) => (
-                <a key={ext} download={`churro.ai-${asset}.${ext}`} href={`/brand/${asset}.${ext}`} aria-label={`churro.ai · ${files[i]} ${ext}`}>
+                <a
+                  key={ext}
+                  download={`churro.ai-${asset}.${ext}`}
+                  href={`/brand/${asset}.${ext}`}
+                  aria-label={`churro.ai · ${files[i]} ${ext}`}
+                >
                   {ext.toUpperCase()}
                 </a>
               ))}
