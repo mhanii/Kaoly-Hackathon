@@ -1,0 +1,347 @@
+.product.c-case {
+  max-width: 910px;
+  padding-top: clamp(12px, 2.5vw, 34px);
+}
+.c-heading {
+  margin: 16px 0 26px;
+}
+.c-heading p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.c-slip {
+  position: relative;
+  border-radius: 20px;
+  box-shadow:
+    0 2px 3px #00000004,
+    0 10px 30px #00000003;
+}
+.c-proof {
+  padding: 10px var(--pad) 26px;
+}
+.c-proof summary,
+.c-more > summary {
+  list-style: none;
+}
+.c-proof summary::-webkit-details-marker,
+.c-more > summary::-webkit-details-marker {
+  display: none;
+}
+.c-proof[open] summary svg:last-child,
+.c-more[open] > summary svg {
+  transform: rotate(180deg);
+}
+.c-source {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.c-source code {
+  display: block;
+  margin-block: 4px;
+}
+.c-proof[open] > div {
+  margin-top: 20px;
+}
+.c-excerpt {
+  display: block;
+  font-size: 18px;
+  color: var(--ink);
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.c-timeline {
+  display: grid;
+
+  gap: 0;
+  position: relative;
+  margin-top: 10px;
+}
+.c-timeline > span {
+  position: relative;
+  padding-right: 8px;
+}
+.c-timeline small {
+  padding-bottom: 24px;
+}
+.c-timeline > span::before,
+.c-timeline > span::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+.c-timeline > span::after {
+  top: 26px;
+  height: 9px;
+  width: 9px;
+  box-shadow: 0 0 0 4px white;
+  background: var(--ink);
+}
+.c-timeline > span:nth-last-child(2)::before {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--blocked) 0 4px,
+    transparent 4px 9px
+  );
+}
+.c-timeline > span:last-child::before {
+  display: none;
+}
+.c-timeline > span:last-child::after {
+  background: var(--blocked);
+}
+.c-timeline > span:last-child strong {
+  color: var(--blocked);
+}
+.c-timeline strong {
+  font-size: 14px;
+}
+.c-rule {
+  padding: 18px var(--pad);
+  background: #f5f6f5;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  color: var(--approved);
+  font-size: 14px;
+  align-items: baseline;
+}
+.c-rule-title {
+  font-weight: 620;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-rule[data-block="true"] {
+  color: var(--blocked);
+  background:
+    repeating-linear-gradient(-45deg, #ffd9d3 0px 4px, transparent 4px 9px)
+      left/8px 100% no-repeat,
+    #fff3f1;
+}
+.c-rule[data-block="true"] p {
+  color: #73241e;
+}
+.c-draft {
+  display: flex;
+  align-items: flex-start;
+  padding: 22px var(--pad) 30px;
+  gap: 22px;
+}
+.c-draft > div {
+  flex: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.c-prepared {
+  font-size: 14px;
+  color: var(--muted);
+  gap: 5px;
+}
+.c-prepared .p-link svg {
+  display: none;
+}
+.c-prepared .p-link {
+  color: var(--accent);
+}
+.c-prepared .p-link:hover {
+  text-decoration: underline;
+}
+.c-draft > canvas {
+  flex: none;
+  margin-top: 10px;
+}
+.c-draft h2 {
+  margin: 0 0 8px;
+}
+.c-draft blockquote {
+  color: var(--secondary);
+  line-height: 1.65;
+  max-width: 65ch;
+  margin-top: 12px;
+}
+.c-price {
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+  padding-top: 10px;
+}
+.c-slip footer {
+  padding: 24px var(--pad);
+  position: relative;
+  border-top: 1px dashed #cececa;
+}
+.c-slip footer:before,
+.c-slip footer:after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 10px;
+  height: 20px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 100px 0 0 100px;
+  border-right: 0;
+  right: -1px;
+}
+.c-slip footer:before {
+  left: -1px;
+  transform: rotate(180deg);
+}
+.c-slip footer strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.c-slip footer small {
+  margin-top: 4px;
+}
+.c-slip footer .fil-btn {
+  min-height: 48px;
+}
+.c-slip footer .primary {
+  box-shadow:
+    inset 0 -3px #0004,
+    0 2px 4px #0001;
+}
+.c-slip[data-done="approve"] footer {
+  background: #f2fbf6;
+  border-radius: 0 0 20px 20px;
+}
+.c-slip[data-done="approve"] footer strong {
+  color: var(--approved);
+}
+.c-receipt {
+  animation: receipt 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+.c-receipt .p-row {
+  gap: 20px;
+}
+@keyframes receipt {
+  from {
+    transform: translateY(-9px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.c-more {
+  margin-top: 12px;
+}
+.c-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--secondary);
+  font-weight: 520;
+}
+.c-note {
+  margin: 12px 0;
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+@media (max-width: 720px) {
+  .c-case .p-link,
+  .c-more > summary {
+    font-size: 13px;
+  }
+  .c-heading {
+    margin: 10px 0 20px;
+  }
+  .c-heading p {
+    font-size: 13px;
+  }
+  .c-timeline {
+    display: block;
+    margin-top: 4px;
+  }
+  .c-timeline > span {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 4px 22px;
+  }
+  .c-timeline small {
+    padding: 0;
+  }
+  .c-timeline > span::before {
+    top: 50%;
+    width: 1px;
+    height: 100%;
+    left: 4px;
+  }
+  .c-timeline > span:nth-last-child(2)::before {
+    background: repeating-linear-gradient(
+      var(--blocked) 0 4px,
+      transparent 4px 9px
+    );
+  }
+  .c-timeline > span::after {
+    top: calc(50% - 4px);
+  }
+  .c-proof {
+    padding-block: 4px 15px;
+  }
+  .c-rule {
+    display: block;
+    padding-block: 14px;
+  }
+  .c-rule p {
+    margin-top: 4px;
+  }
+  .c-draft {
+    display: block;
+    position: relative;
+    padding-block: 12px 20px;
+  }
+  .c-draft h2 {
+    font-size: 21px;
+    margin-top: 6px;
+  }
+  .c-draft canvas {
+    position: absolute;
+    width: 48px !important;
+    height: 48px !important;
+    right: 14px;
+    top: 0;
+  }
+  .c-decide,
+  .c-receipt {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .c-slip footer {
+    padding-block: 18px;
+  }
+  .c-slip footer .p-row {
+    justify-content: space-between;
+  }
+  .c-decide .primary {
+    flex: auto;
+  }
+  .c-slip footer .fil-btn {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .c-slip footer .primary svg {
+    display: none;
+  }
+  .c-draft blockquote {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .c-draft p {
+    font-size: 14px;
+  }
+}

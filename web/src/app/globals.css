@@ -15,18 +15,29 @@
   --font-mono: JetBrains, monospace;
 }
 :root {
-  --accent: #006451;
-  --ink: #0a0a0a;
-  --secondary: #525252;
-  --muted: #8a8a8a;
-  --surface: white;
+  --ink: #191918;
+  --secondary: #51514f;
+  --muted: #696964;
+  --surface: #fff;
   --canvas: #fafafa;
-  --line: rgba(0, 0, 0, 0.06);
+  --line: #e7e7e4;
+  --orange: #fc762f;
+  --accent: #ab410a;
+  --tint: #fff1e7;
+  --approved: #14643f;
+  --waiting: #884900;
+  --blocked: #ae3123;
+  --header-height: 64px;
 }
 body {
   background: var(--canvas);
   color: var(--ink);
   font: 15px/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  color: #171717;
+  background: #ffbf92;
 }
 button,
 a,
@@ -40,33 +51,39 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--orange);
   outline-offset: 3px;
 }
 svg.lucide {
-  stroke-width: 1.5;
+  stroke-width: 1.6;
+  flex: none;
 }
 .fil-head {
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .fil-head > div,
 .fil-head nav,
 .fil-head a,
 .fil-btn,
-.fil-badge {
+.fil-badge,
+.fil-language {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .fil-head > div {
-  max-width: 1248px;
+  max-width: 1440px;
+  min-height: calc(var(--header-height) - 1px);
   margin: auto;
-  padding: 10px 24px;
+  padding: 0 clamp(20px, 3vw, 48px);
   justify-content: space-between;
 }
+.fil-head nav {
+  align-self: stretch;
+  gap: clamp(12px, 2.5vw, 36px);
+}
 .fil-head a,
-.fil-head button,
 .fil-btn {
   min-height: 44px;
   font-weight: 550;
@@ -74,85 +91,118 @@ svg.lucide {
   color: var(--secondary);
 }
 .fil-head .fil-logo {
-  font-size: 23px;
-  letter-spacing: -0.05em;
-  color: black;
-  font-weight: 710;
+  font-size: 24px;
+  letter-spacing: -0.065em;
+  color: var(--ink);
+  font-weight: 680;
 }
-.fil-logo svg {
-  background: var(--accent);
-  color: white;
-  padding: 6px;
-  border-radius: 10px;
-  width: 34px;
-  height: 34px;
-}
-.fil-head nav a,
-.fil-btn {
-  padding: 0 18px;
-  border-radius: 99px;
+.fil-head nav a {
+  position: relative;
+  height: 100%;
   justify-content: center;
+  letter-spacing: -0.02em;
 }
 .fil-head nav a:hover,
-.fil-btn.secondary:hover {
-  background: #eee;
+.fil-head nav a[aria-current] {
+  color: var(--ink);
 }
-.fil-head a[aria-current] {
-  background: #e8f4ef;
+.fil-head nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--orange);
+}
+.fil-head nav a[aria-current] svg {
   color: var(--accent);
 }
-.fil-head b {
-  font-weight: 400;
+.fil-language {
+  min-height: 44px;
+  font-size: 13px;
+  gap: 5px;
+  letter-spacing: -0.02em;
 }
-.fil-head b[data-active="true"] {
-  font-weight: 750;
-  color: black;
+.fil-language svg {
+  margin-right: 4px;
+}
+.fil-language span {
+  opacity: 0.65;
+}
+.fil-language span[data-active="true"],
+.fil-language:hover span {
+  opacity: 1;
+}
+.fil-language span[data-active="true"] {
+  font-weight: 650;
+}
+.fil-btn,
+.fil-badge {
+  display: inline-flex;
+  justify-content: center;
+}
+.fil-btn {
+  border-radius: 10px;
+  padding: 0 17px;
+  letter-spacing: -0.015em;
+  transition:
+    background-color 0.16s,
+    transform 0.16s;
+}
+.fil-btn:not(:disabled):active {
+  transform: scale(0.98);
 }
 .fil-card,
 .fil-btn.secondary {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 0 2px 3px #00000005;
+  box-shadow: 0 1px 2px #00000005;
 }
 .fil-card {
-  border-radius: 18px;
+  border-radius: 14px;
 }
-.fil-btn {
-  display: inline-flex;
+.fil-btn.secondary {
+  color: var(--ink);
+  border-color: #d9d9d5;
+}
+.fil-btn.secondary:not(:disabled):hover {
+  background: #f5f5f3;
 }
 .fil-btn.primary {
-  background: var(--accent);
+  background: var(--ink);
   color: white;
 }
-.fil-btn.primary:hover {
-  background: #00483a;
+.fil-btn.primary:not(:disabled):hover {
+  background: #383835;
 }
 .fil-badge {
-  display: inline-flex;
-  border-radius: 99px;
-  padding: 4px 10px;
-  font-size: 13px;
+  gap: 5px;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
   font-weight: 550;
-  background: #f4f4f4;
-  color: #525252;
+  background: #f3f3f2;
+  color: var(--secondary);
 }
 .fil-badge.warn {
-  background: #fff3d8;
-  color: #874800;
+  background: #fff2d6;
+  color: var(--waiting);
 }
 .fil-badge.block {
   background: #ffedeb;
-  color: #ad3024;
+  color: var(--blocked);
 }
 .fil-badge.success {
   background: #e8f4ef;
-  color: var(--accent);
+  color: var(--approved);
 }
 @media (max-width: 720px) {
+  :root {
+    --header-height: 97px;
+  }
   .fil-head > div {
-    padding: 4px 16px 8px;
+    padding: 4px 16px 0;
     flex-wrap: wrap;
-    gap: 2px;
+    gap: 0;
   }
   .fil-head nav {
     order: 3;
@@ -161,9 +211,13 @@ svg.lucide {
     justify-content: space-between;
   }
   .fil-head nav a {
-    padding: 0 9px;
     font-size: 13px;
-    gap: 4px;
+    gap: 5px;
+  }
+}
+@media (max-width: 375px) {
+  .fil-head nav a svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -172,5 +226,6 @@ svg.lucide {
   *::after {
     transition: none !important;
     animation: none !important;
+    scroll-behavior: auto !important;
   }
 }

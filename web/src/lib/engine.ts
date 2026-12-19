@@ -119,7 +119,19 @@ export { RULES };
 import { groups, queueIds, queueDraft } from "./queue";
 import { defaults, invoiceOwner } from "./settings";
 import { CASE_BY_ID, CASE_IDS } from "./agent/data";
+// Building and signing every case costs about a second of CPU, so keep the last few settings.
+const queues = new Map<string, ReturnType<typeof buildQueue>>();
 export function getQueue(settings=defaults) {
+  const key = canonical(settings);
+  const hit = queues.get(key);
+  if (hit) return hit;
+  const made = buildQueue(settings);
+  if (queues.size >= 8) queues.delete(queues.keys().next().value!);
+  queues.set(key, made);
+  return made;
+}
+
+function buildQueue(settings=defaults) {
   const dispatch = getPlan().jobs.flatMap(job=>{
     if(!job.checks.some(c=>c.kind==="already_done")) return [];
     const proposal=getProposals(job.id).find(p=>p.kind==="cancel_visit")!;
