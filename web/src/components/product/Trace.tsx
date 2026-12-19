@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ArrowUpRight,
@@ -86,8 +86,27 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
   const stations: AgentSystem[] = Array.from(
     new Set(steps.map((step) => step.system)),
   );
-  const active = steps.find((s) => s.n === selected) ?? steps.at(-1);
+  const stop = result?.question && !result.question.answered;
+  const issue =
+    lead &&
+    stop &&
+    steps.find((s) => s.rows.some((r) => r.rowId === "LY25-4997"));
+  const active = steps.find((s) => s.n === selected) ?? (issue || steps.at(-1));
   const at = active ? stations.indexOf(active.system) : 0;
+  const track = useRef<HTMLDivElement>(null);
+  const focus = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focus.current || !track.current) return;
+    const box = track.current.parentElement!;
+    box.scrollTo({
+      left:
+        focus.current.offsetLeft -
+        (box.clientWidth - focus.current.offsetWidth) / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }, [at, stations.length]);
   if (!active)
     return running ? (
       <div className="i-await">
@@ -96,45 +115,50 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
       </div>
     ) : null;
   const chosen = selected !== null;
-  const stop = result?.question && !result.question.answered;
   return (
     <section className="i-trace">
-      <div
-        className="i-track"
-        style={{
-          gridTemplateColumns: `repeat(${stations.length},minmax(0,1fr))`,
-        }}
-      >
+      <div className="i-stations">
         <div
-          className="i-runner"
-          style={{ left: `${((at + 0.5) * 100) / stations.length}%` }}
+          ref={track}
+          className="i-track"
+          style={{
+            gridTemplateColumns: `repeat(${stations.length},minmax(0,1fr))`,
+            minWidth: `${stations.length * 58}px`,
+          }}
         >
-          <Horse
-            size={68}
-            state={stop ? "blocked" : running ? "thinking" : "found"}
-          />
+          <div
+            className="i-runner"
+            style={{ left: `${((at + 0.5) * 100) / stations.length}%` }}
+          >
+            <Horse
+              size={68}
+              state={stop ? "blocked" : running ? "thinking" : "found"}
+            />
+          </div>
+          {stations.map((system, index) => {
+            const [Icon, title] = mapping[system] ?? mapping.crm;
+            const events = steps.filter((step) => step.system === system);
+            return (
+              <button
+                key={system}
+                ref={system === active.system ? focus : undefined}
+                style={{ animationDelay: index * 80 + "ms" }}
+                aria-current={system === active.system ? "step" : undefined}
+                title={title}
+                onClick={() => setSelected(events.at(-1)!.n)}
+              >
+                <Icon size={19} />
+                <span>{title}</span>
+                <b>
+                  {
+                    new Set(events.flatMap((e) => e.rows.map((r) => r.rowId)))
+                      .size
+                  }
+                </b>
+              </button>
+            );
+          })}
         </div>
-        {stations.map((system) => {
-          const [Icon, title] = mapping[system] ?? mapping.crm;
-          const events = steps.filter((step) => step.system === system);
-          return (
-            <button
-              key={system}
-              aria-current={system === active.system ? "step" : undefined}
-              title={title}
-              onClick={() => setSelected(events.at(-1)!.n)}
-            >
-              <Icon size={19} />
-              <span>{title}</span>
-              <b>
-                {
-                  new Set(events.flatMap((e) => e.rows.map((r) => r.rowId)))
-                    .size
-                }
-              </b>
-            </button>
-          );
-        })}
       </div>
       {lead && <InvoiceClash steps={steps} result={result} />}
       {(running || chosen || !result) && (
@@ -148,9 +172,14 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
             )}
           </div>
           <p>{active.found}</p>
-          {active.rows.map((row, i) => (
+          {active.rows.slice(0, chosen ? undefined : 3).map((row, i) => (
             <SourceRow row={row} key={row.rowId + i} />
           ))}
+          {!chosen && active.rows.length > 3 && (
+            <button className="p-link" onClick={() => setSelected(active.n)}>
+              {t("Voir les lignes", "Show all rows")} · {active.rows.length}
+            </button>
+          )}
         </div>
       )}
       <details className="i-log">
@@ -208,14 +237,18 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
         <small>{t("TTC", "Incl. VAT")}</small>
       </div>
       <div className="i-sheets">
-        {charges.map((row) => {
+        {charges.map((row, i) => {
           const question =
             !!result?.question &&
             !result.question.answered &&
             row.sheet === "LY25-4997" &&
             seen.has(row.sheet);
           return (
-            <details key={row.id} data-warning={question}>
+            <details
+              key={row.id}
+              data-warning={question}
+              style={{ animationDelay: `${i * 140}ms` }}
+            >
               <summary>
                 <span>
                   {row.id}
@@ -233,6 +266,11 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
               <small>
                 {date(row.date, true)} · {row.sheet}
               </small>
+              {question && (
+                <small>
+                  {t("« Problème d’utilisation »", "“Usage problem”")}
+                </small>
+              )}
               <small>
                 {row.paid
                   ? t("Réglée le ", "Paid ") + date(row.paid, true)

@@ -50,15 +50,17 @@ export async function POST(req: Request) {
         controller.enqueue(encoder.encode(frame));
       };
       try {
+        const inputs: {seen: string; masked: number}[] = [];
         const result = await runInvestigation(
           parsed.data,
           {
             onStart: (ev) => send("start", ev),
             onStep: (ev) => send("step", ev),
+            onMasked: (ev) => inputs.push(ev),
           },
           settings,
         );
-        send("result", result);
+        send("result", inputs.length ? { ...result, inputs } : result);
       } catch {
         send("error", { error: "L'enquête a été interrompue. Réessayez." });
       } finally {

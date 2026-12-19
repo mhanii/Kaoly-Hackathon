@@ -92,11 +92,37 @@
 .i-guard {
   padding: 4px var(--pad) 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   color: var(--muted);
   font-size: 13px;
   min-height: 56px;
+}
+.i-guard button + button {
+  margin-left: auto;
+}
+.i-model {
+  width: min(700px, 94vw);
+}
+.i-model h2 {
+  font-size: 24px;
+}
+.i-model p {
+  margin: 14px 0;
+}
+.i-model pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  background: var(--canvas);
+  border-radius: 10px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.i-model mark {
+  background: #ffdfbc;
 }
 .i-guard .p-link {
   font-size: 13px;
@@ -247,10 +273,14 @@
   align-items: center;
   gap: 10px;
 }
+.i-stations {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin-inline: var(--pad);
+}
 .i-track {
   display: grid;
   position: relative;
-  margin: 0 var(--pad);
   padding: 74px 0 14px;
 }
 .i-track:before {
@@ -281,6 +311,7 @@
   font-size: 13px;
   color: var(--muted);
   min-width: 0;
+  min-height: 52px;
   letter-spacing: -0.02em;
 }
 .i-track button > svg {
@@ -423,6 +454,40 @@
   color: var(--blocked);
   background: #fff1ee;
   animation: clash 0.52s ease-out;
+}
+.i-sheets details {
+  animation-fill-mode: backwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .i-track button {
+    animation: station-flash 0.58s ease-out;
+  }
+  .i-case[data-phase="done"] .i-runner {
+    animation: arrive 1.05s cubic-bezier(0.24, 0.68, 0.22, 1);
+  }
+  .i-story {
+    animation: lookup 0.42s ease-out;
+  }
+  @keyframes station-flash {
+    from {
+      color: var(--accent);
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes arrive {
+    from {
+      left: 5%;
+    }
+    65% {
+      left: 94%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .i-case * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 .i-sheets details[data-warning="true"] summary,
 .i-sheets details[data-warning="true"] strong {
@@ -589,6 +654,25 @@
   padding-block: 0;
   min-height: 44px;
 }
+.i-case:is([data-phase="done"], [data-phase="running"]) > h1 {
+  font-size: clamp(26px, 2.4vw, 36px);
+  margin: 8px 0 18px;
+}
+.i-case[data-phase="done"] .i-bills {
+  padding-block: 16px 6px;
+}
+.i-case[data-phase="done"] .i-sheets {
+  margin-top: 12px;
+}
+.i-story details > p {
+  font-size: 15px;
+}
+.i-case .i-question {
+  padding-block: 20px;
+}
+.i-case .i-question h2 {
+  text-wrap: pretty;
+}
 @media (max-width: 960px) {
   .i-with-phone {
     grid-template-columns: minmax(0, 1fr) 195px;
@@ -652,7 +736,7 @@
   .i-guard {
     padding-block: 4px 14px;
   }
-  .i-track {
+  .i-stations {
     margin-inline: 10px;
   }
   .i-track button span {
@@ -667,9 +751,6 @@
   .i-track button b {
     left: calc(50% + 5px);
     top: -10px;
-  }
-  .i-track:has(button:nth-child(8)) button:not([aria-current]) span {
-    display: none;
   }
   .i-sheets {
     gap: 6px;

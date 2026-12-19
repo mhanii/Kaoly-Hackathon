@@ -44,6 +44,70 @@ type Directory = {
 };
 type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
 type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
+type ModelInput = { seen: string; masked: number };
+
+function ModelView({ inputs }: { inputs: ModelInput[] }) {
+  const { t } = useProduct();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  if (!inputs.length) return null;
+  return (
+    <>
+      <button
+        className="p-link"
+        role="switch"
+        aria-checked={open}
+        onClick={() => {
+          setOpen(true);
+          ref.current?.showModal();
+        }}
+      >
+        {t("Ce que l’IA a vu", "What the AI saw")}
+        <span className="i-switch" />
+      </button>
+      <dialog
+        className="p-dialog i-model"
+        ref={ref}
+        onClose={() => setOpen(false)}
+      >
+        <div>
+          <div className="p-between">
+            <h2>{t("Ce que l’IA a vu", "What the AI saw")}</h2>
+            <button
+              className="p-icon"
+              aria-label={t("Fermer", "Close")}
+              onClick={() => ref.current?.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <p>
+            {t(
+              "Entrées exactes envoyées au modèle. Un nom dans du texte libre peut échapper au filtre.",
+              "Exact inputs sent to the model. Names in free text can slip through the filter.",
+            )}
+          </p>
+          {inputs.map(({ seen, masked }, i) => (
+            <details key={i} open={i === 0}>
+              <summary>
+                <ChevronDown size={16} />
+                {t("Appel", "Call")} {i + 1} · {masked}{" "}
+                {t("éléments masqués", "masked")}
+              </summary>
+              <pre>
+                {seen
+                  .split(
+                    /(\b(?:CLIENT|PERSON|EMAIL|PHONE|ADDRESS|IBAN|SIRET)_\d+\b)/g,
+                  )
+                  .map((s, k) => (k % 2 ? <mark key={k}>{s}</mark> : s))}
+              </pre>
+            </details>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
   const { t } = useProduct();
@@ -191,7 +255,9 @@ export default function Investigation({ id, customer, job }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [mask, setMask] = useState<Prepared>();
   const [showMask, setShowMask] = useState(false);
-  const [result, setResult] = useState<InvestigateResultEvent>();
+  const [result, setResult] = useState<
+    InvestigateResultEvent & { inputs?: ModelInput[] }
+  >();
   const [steps, setSteps] = useState<InvestigateStepEvent[]>([]);
   const [mode, setMode] = useState<string>();
   const [answer, setAnswer] = useState("");
@@ -310,7 +376,8 @@ export default function Investigation({ id, customer, job }: Props) {
     void investigate();
   }
   const available = !!current;
-  const showRaw = mask && showMask;
+  const showMasked = mask && showMask;
+  const inputs = result?.inputs ?? [];
   const title = lead
     ? t("Encore des frais de déplacement ?", "Another travel charge?")
     : t("Enquête", "Investigation");
@@ -351,7 +418,7 @@ export default function Investigation({ id, customer, job }: Props) {
                   parts={[{ from: sender, to: mask.sender }]}
                   onDone={mask.body.masked ? undefined : startMasked}
                 />
-              ) : showRaw ? (
+              ) : showMasked ? (
                 mask.sender
               ) : (
                 sender
@@ -364,7 +431,7 @@ export default function Investigation({ id, customer, job }: Props) {
                   parts={maskParts(source, mask.body)}
                   onDone={mask.body.masked ? startMasked : undefined}
                 />
-              ) : showRaw ? (
+              ) : showMasked ? (
                 mask.body.text
               ) : lead ? (
                 <>
@@ -423,6 +490,7 @@ export default function Investigation({ id, customer, job }: Props) {
                 "Names are masked before the AI reads.",
               )
             )}
+            <ModelView inputs={inputs} />
           </div>
           {ready && (
             <div className="i-start">
@@ -451,7 +519,16 @@ export default function Investigation({ id, customer, job }: Props) {
                       : t("Vérifier les sources", "Check the sources")}
                   </strong>
                 )}
-                {directory && <small>{directory.modeLabel}</small>}
+                {directory && (
+                  <small>
+                    {directory.mode === "checklist"
+                      ? t(
+                          "Vérification par règles, sans IA",
+                          directory.modeLabel,
+                        )
+                      : directory.modeLabel}
+                  </small>
+                )}
               </div>
               {failed ? (
                 <Button
@@ -492,6 +569,7 @@ export default function Investigation({ id, customer, job }: Props) {
             </div>
           )}
           <Trace
+            key={steps.length ? "active" : "empty"}
             steps={steps}
             result={result}
             running={phase === "running"}

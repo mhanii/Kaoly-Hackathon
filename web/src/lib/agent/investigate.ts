@@ -1,5 +1,6 @@
 // Tool-using cross-branch investigation loop (Gemini with strict schema & row-id grounding, or fixed checklist fallback).
 import { z } from "zod";
+import { knownLoaded, mask, newRun, throughGateway } from "../privacy/index.ts";
 import { CASE_BY_ID, DATA, linkedClientRefs, PLAN_BY_ID } from "./data.ts";
 import { getHumanAnswersForCase, saveHumanAnswer } from "./memory.ts";
 import { analyzeCaseDeterministic } from "./proposals.ts";
@@ -79,11 +80,12 @@ Rules:
 export type InvestigateHooks = {
   onStart?: (ev: InvestigateStartEvent) => void;
   onStep?: (ev: InvestigateStepEvent) => void;
+  onMasked?: (input: {seen: string; masked: number}) => void;
 };
 
 export function currentInvestigateMode(): { mode: "ai" | "checklist"; modeLabel: string; model?: string } {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { mode: "checklist", modeLabel: CHECKLIST_LABEL };
+  if (!key || !knownLoaded()) return { mode: "checklist", modeLabel: CHECKLIST_LABEL };
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
   return { mode: "ai", modeLabel: `${model} · autonomous tool loop`, model };
 }
@@ -272,7 +274,9 @@ export async function runInvestigation(
     for (const r of rows) returnedRows.set(r.rowId, r);
   };
 
-  if (key) {
+  if (key && knownLoaded()) {
+    const privacy = newRun();
+    const name = mask(summary.clientName, privacy);
     hooks.onStart?.({
       caseId: req.caseId,
       mode: "ai",
@@ -304,7 +308,19 @@ export async function runInvestigation(
           })),
         });
 
-        const { parsed, costUsd } = await callGeminiStep(key, model, prompt, AGENT_BUDGET.maxMs - elapsed);
+        // Fail closed even on a partial dictionary match for the structured sender.
+        if (summary.clientName && !/^CLIENT_\d+$/.test(name.text)) throw Error("Unknown sender");
+        let costUsd = 0;
+        let seen = "";
+        const exchange = await throughGateway(prompt, privacy, async (masked) => {
+          if (masked.includes(summary.clientName)) throw Error("Unmasked sender");
+          const step = await callGeminiStep(key, model, masked, AGENT_BUDGET.maxMs - elapsed);
+          costUsd = step.costUsd;
+          seen = masked;
+          return JSON.stringify(step.parsed);
+        });
+        hooks.onMasked?.({seen, masked: exchange.masked});
+        const parsed = ModelStepSchema.parse(JSON.parse(exchange.answer));
         estimatedCostUsd += costUsd;
 
         if (parsed.action === "finish" && parsed.final) {
