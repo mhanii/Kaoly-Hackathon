@@ -1,0 +1,138 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readInvestigation } from "../components/product/stream.ts";
+import {
+  getDelivery,
+  getInvoice,
+  issueDelivery,
+  issueInvoice,
+} from "./approved-files.ts";
+import { cap, previewAutonomy } from "./autonomy.ts";
+import { groups } from "./queue.ts";
+import { signProposal, verifyProposal } from "./sign.ts";
+import { runInvestigation } from "./agent/investigate.ts";
+import { reviewHistory } from "./lead-review.ts";
+import { fill } from "./privacy/fill.ts";
+import type { InvestigateStepEvent, Proposal } from "./types.ts";
+
+test("SSE framing survives split accents and CRLF; missing results fail closed", async () => {
+  const data =
+    'event: step\r\ndata: {"why":"déjà","rows":[]}\r\n\r\nevent: result\r\ndata: {"claims":[],"proposals":[]}';
+  const bytes = new TextEncoder().encode(data);
+  const body = new ReadableStream({
+    start(controller) {
+      for (const b of bytes) controller.enqueue(Uint8Array.of(b));
+      controller.close();
+    },
+  });
+  const headers = { "content-type": "text/event-stream" };
+  const seen: string[] = [];
+  await readInvestigation(new Response(body, { headers }), (event) => {
+    if (event.event === "step") assert.equal(event.data.why, "déjà");
+    seen.push(event.event);
+  });
+  assert.deepEqual(seen, ["step", "result"]);
+  await assert.rejects(
+    readInvestigation(
+      new Response(data.split("event: result")[0], { headers }),
+      () => {},
+    ),
+  );
+});
+
+test("a covered disputed charge opens its source history, asks once and requires signed decisions", async () => {
+  const key = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "";
+  try {
+    const steps: InvestigateStepEvent[] = [];
+    const result = await runInvestigation(
+      { caseId: "LY-F2026-03811" },
+      { onStep: (step) => steps.push(step) },
+    );
+    const extra: InvestigateStepEvent[] = [];
+    const review = reviewHistory(result, steps, "en", (s) => extra.push(s));
+    assert.equal(review.mode, "checklist");
+    assert.ok(review.question);
+    assert.equal(review.proposals.length, 0);
+    const ids = new Set(
+      [...steps, ...extra].flatMap((s) => s.rows.map((r) => r.rowId)),
+    );
+    for (const id of [
+      "LY-F2026-03811",
+      "LY-F2026-04205",
+      "LY-F2025-01279",
+      "LY-F2025-03662",
+      "LY25-4997",
+    ])
+      assert.ok(ids.has(id));
+    for (const claim of review.claims)
+      assert.ok(claim.rowIds.every((id) => ids.has(id)));
+    const approved = reviewHistory(result, steps, "fr", () => {}, 0);
+    assert.ok(approved.question?.answered);
+    assert.equal(approved.proposals.length, 3);
+    assert.ok(approved.proposals.every(verifyProposal));
+    assert.equal(approved.proposals[0].amountHt, 0);
+    const message = approved.proposals[2].message!;
+    assert.equal(fill(message, {}).ok, false);
+    assert.equal(fill("{{invoice.ammount}}", {}).ok, false);
+  } finally {
+    if (key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = key;
+  }
+});
+
+const queue = groups([], (threadId, draft) =>
+  signProposal({ ...draft, id: threadId, threadId }),
+);
+test("a PDF is scoped to its case and a release to the intended judge room", () => {
+  const invoice = queue.find((g) => g.id === "billing")!.cases[0].proposal;
+  const at = new Date().toISOString();
+  const receipt = issueInvoice(invoice, at)!;
+  assert.ok(receipt && getInvoice(receipt));
+  const reply = {
+    ...invoice,
+    kind: "customer_message",
+    message: "Bonjour",
+  } as Proposal;
+  assert.equal(issueInvoice(reply, at), undefined);
+  assert.throws(() =>
+    issueDelivery({ ...reply, threadId: "other" }, at, "room", receipt),
+  );
+  const delivery = issueDelivery(reply, at, "room", receipt);
+  assert.equal(getDelivery(delivery, "other"), undefined);
+  assert.equal(getDelivery(delivery, "room")?.invoice, receipt);
+  assert.equal(getInvoice(delivery), undefined);
+});
+
+test("first contacts, cancellations, disputes, uncertain data, duplicates and caps always require review", () => {
+  const grant = { mode: "auto" as const, limit: 1000000 };
+  for (const g of queue.filter((g) => g.id !== "reminders")) {
+    assert.equal(
+      previewAutonomy(g.cases, grant, new Set(), 0).automatic.length,
+      0,
+    );
+  }
+  const reminders = queue.find((g) => g.id === "reminders")!.cases;
+  const eligible = previewAutonomy(reminders, grant, new Set(), 0);
+  assert.ok(eligible.automatic.length > 0 && eligible.manual.length > 0);
+  const item = reminders.find((c) => c.id === eligible.automatic[0])!;
+  assert.equal(
+    previewAutonomy([item], { ...grant, limit: item.amount! }, new Set(), 0)
+      .automatic.length,
+    0,
+  );
+  assert.equal(
+    previewAutonomy(reminders, grant, new Set(), cap).automatic.length,
+    0,
+  );
+  assert.equal(
+    previewAutonomy([item], grant, new Set([item.proposal.id]), 0).automatic
+      .length,
+    0,
+  );
+  assert.equal(
+    previewAutonomy(reminders, { ...grant, mode: "off" }, new Set(), 0)
+      .automatic.length,
+    0,
+  );
+});

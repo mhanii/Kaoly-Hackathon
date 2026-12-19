@@ -138,6 +138,13 @@ function notifyBrain() {
   try { localStorage.setItem("lefil:brain:updated",rid("B")); } catch { /* local tab only */ }
 }
 
+export function recordAutonomy(entries:AuditEntry[]) {
+  const s=snapshot();
+  const decided={...s.decided};
+  for(const e of entries) if(e.action==="approved" && e.proposalId) decided[e.proposalId]="approve";
+  set({...s,decided,journal:[...s.journal,...entries]});
+}
+
 export function recordBrain(entry:AuditEntry) {
   const s=snapshot();
   set({...s,journal:[...s.journal,entry]});

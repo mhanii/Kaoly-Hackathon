@@ -18,6 +18,7 @@ import { recordBrain, useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
 import type { Brain, Setting, Preview, Guidance } from "@/lib/brain";
 import { Agent, useProduct, useRuleRefresh } from "./common";
+import Autonomy, { parseAutonomy, type Request } from "./Autonomy";
 import "./brain.css";
 
 type Offer = { kind: "change"; token: string; preview: Preview };
@@ -204,6 +205,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   useRuleRefresh();
   const { t, lang, date, time, owner, router } = useProduct();
   const { label, value } = useLabels();
+  const [autonomy, setAutonomy] = useState<Request>();
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -267,6 +269,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
   }
   async function submit(body: Action) {
     if (pending) return;
+    if (body.action === "interpret") {
+      const request = parseAutonomy(body.text);
+      if (request) {
+        setAutonomy(request);
+        edit("");
+        return;
+      }
+    }
     setPending(body.action);
     setError("");
     setQuestion(null);
@@ -498,6 +508,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
           )}
         </div>
       </section>
+      <Autonomy request={autonomy} />
       <div className="p-between b-head">
         <h2>
           {t("Règles actives", "Active rules")} <span>v{version}</span>
