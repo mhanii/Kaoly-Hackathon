@@ -225,7 +225,9 @@ export function analyzeCaseDeterministic(
 
   // 1. Dual-SIRET mismatch check
   const siretLink = DATA.siretLinks.find((s) => refs.includes(s.idfClient) || refs.includes(s.lyonClient));
-  const siretMismatch = siretLink ? siretLink.idfStatus !== (siretLink.lyonActive === "Oui" ? "actif" : "inactif") : false;
+  const lyonActiveBool = /^(?:oui|yes|active|actif)$/i.test(siretLink?.lyonActive ?? "");
+  const idfActiveBool = /^(?:oui|yes|active|actif)$/i.test(siretLink?.idfStatus ?? "");
+  const siretMismatch = siretLink ? idfActiveBool !== lyonActiveBool : false;
   if (siretLink && (c?.category === "dual_siret" || siretMismatch)) {
     const siretRowId = refs.includes(siretLink.idfClient) ? siretLink.idfClient : siretLink.lyonClient;
     if (siretMismatch) {
@@ -275,7 +277,7 @@ export function analyzeCaseDeterministic(
         contract: scopedCt ? { plan: scopedCt.formule, active: scopedCt.statut === "actif" } : null,
         minutes,
         parts,
-        clientAbsent: Boolean(sheet?.observations.toLowerCase().includes("absent")),
+        clientAbsent: Boolean(/\babsent\b|no one there|nobody/i.test(sheet?.observations ?? "")),
       });
       const charged = inv.totalHt ?? 0;
       const delta = Math.round((charged - expected.totalHt) * 100) / 100;
@@ -291,12 +293,13 @@ export function analyzeCaseDeterministic(
       ...(emailObj ? [makeEvidence(emailObj.id, returnedRows, "courriels", translateSourceText(emailObj.body))] : []),
     ];
 
-    // Check if "encore" / multi-invoice applies (e.g. M033418 -> 411LY2474)
-    const checkMulti = Boolean(emailObj && /again|encore/i.test(bodyText)) && serviceInvs.length > 1;
+    // Check if "encore" / "again" multi-invoice pattern applies (e.g. M033418 -> 411LY2474)
+    const checkMulti = Boolean(emailObj && /encore|again/i.test(bodyText)) && serviceInvs.length > 1;
     const allComputed = checkMulti ? serviceInvs.map(computeExpected) : [primary];
     const unpaidOver = allComputed.filter((x) => !x.inv.paidDate && x.delta > 0.01);
     const paidOver = allComputed.filter((x) => x.inv.paidDate && x.delta > 0.01);
-    const misuseItem = allComputed.find((x) => /usage problem|utilisation|surcharge|porte mal ferm/i.test(x.sheet?.observations ?? ""));
+    const MISUSE_RE = /usage problem|user misuse|misuse|utilisation|surcharge|overload|porte mal ferm|door (?:poorly|left|improperly|not) closed/i;
+    const misuseItem = allComputed.find((x) => MISUSE_RE.test(x.sheet?.observations ?? ""));
 
     if (checkMulti && unpaidOver.length > 1) {
       const unpaidHt = Math.round(unpaidOver.reduce((s, x) => s + x.delta, 0) * 100) / 100;
@@ -306,7 +309,7 @@ export function analyzeCaseDeterministic(
       verdict = "overcharged_multi";
 
       for (const item of allComputed) {
-        const isMisuse = /utilisation|surcharge|porte mal ferm/i.test(item.sheet?.observations ?? "");
+        const isMisuse = MISUSE_RE.test(item.sheet?.observations ?? "");
         const invV = isMisuse ? "ask_human" : item.delta > 0.01 ? "proven_wrong" : "correct";
         invoiceVerdicts.push({
           invoiceId: item.inv.id,
@@ -375,7 +378,7 @@ export function analyzeCaseDeterministic(
         { replyMulti: invTarget.id },
       );
     } else if (primary.delta > 0.01) {
-      const essentielPartial = primary.contract?.formule === "Essentiel" && /main d['’]?oeuvre|labour/i.test(bodyText) && primary.sheet?.type !== "RETOUR";
+      const essentielPartial = primary.contract?.formule === "Essentiel" && /main[- ]d['’]?oeuvre|labour|labor/i.test(bodyText) && primary.sheet?.type !== "RETOUR";
       verdictStatus = "proven";
       verdict = essentielPartial ? "customer_partially_wrong" : "overcharged";
       storyParts.push(
