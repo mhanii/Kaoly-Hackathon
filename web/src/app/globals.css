@@ -1,26 +1,176 @@
 @import "tailwindcss";
-
+@font-face {
+  font-family: Geist;
+  src: url(../components/ui/geist.woff2);
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: JetBrains;
+  src: url(../components/ui/mono.woff2);
+  font-display: swap;
+}
+@theme {
+  --font-sans: Geist, Arial, sans-serif;
+  --font-mono: JetBrains, monospace;
+}
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --accent: #006451;
+  --ink: #0a0a0a;
+  --secondary: #525252;
+  --muted: #8a8a8a;
+  --surface: white;
+  --canvas: #fafafa;
+  --line: rgba(0, 0, 0, 0.06);
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font: 15px/1.5 var(--font-sans);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+button,
+a,
+select,
+summary {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+svg.lucide {
+  stroke-width: 1.5;
+}
+.fil-head {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.fil-head > div,
+.fil-head nav,
+.fil-head a,
+.fil-btn,
+.fil-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fil-head > div {
+  max-width: 1248px;
+  margin: auto;
+  padding: 10px 24px;
+  justify-content: space-between;
+}
+.fil-head a,
+.fil-head button,
+.fil-btn {
+  min-height: 44px;
+  font-weight: 550;
+  font-size: 14px;
+  color: var(--secondary);
+}
+.fil-head .fil-logo {
+  font-size: 23px;
+  letter-spacing: -0.05em;
+  color: black;
+  font-weight: 710;
+}
+.fil-logo svg {
+  background: var(--accent);
+  color: white;
+  padding: 6px;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+}
+.fil-head nav a,
+.fil-btn {
+  padding: 0 18px;
+  border-radius: 99px;
+  justify-content: center;
+}
+.fil-head nav a:hover,
+.fil-btn.secondary:hover {
+  background: #eee;
+}
+.fil-head a[aria-current] {
+  background: #e8f4ef;
+  color: var(--accent);
+}
+.fil-head b {
+  font-weight: 400;
+}
+.fil-head b[data-active="true"] {
+  font-weight: 750;
+  color: black;
+}
+.fil-card,
+.fil-btn.secondary {
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 3px #00000005;
+}
+.fil-card {
+  border-radius: 18px;
+}
+.fil-btn {
+  display: inline-flex;
+}
+.fil-btn.primary {
+  background: var(--accent);
+  color: white;
+}
+.fil-btn.primary:hover {
+  background: #00483a;
+}
+.fil-badge {
+  display: inline-flex;
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 550;
+  background: #f4f4f4;
+  color: #525252;
+}
+.fil-badge.warn {
+  background: #fff3d8;
+  color: #874800;
+}
+.fil-badge.block {
+  background: #ffedeb;
+  color: #ad3024;
+}
+.fil-badge.success {
+  background: #e8f4ef;
+  color: var(--accent);
+}
+@media (max-width: 720px) {
+  .fil-head > div {
+    padding: 4px 16px 8px;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .fil-head nav {
+    order: 3;
+    width: 100%;
+    gap: 0;
+    justify-content: space-between;
+  }
+  .fil-head nav a {
+    padding: 0 9px;
+    font-size: 13px;
+    gap: 4px;
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
