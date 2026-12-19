@@ -1,6 +1,10 @@
 import { currentBrain } from "@/lib/policy";
 import { z } from "zod";
 import { decide } from "@/lib/engine";
+import { CASE_IDS } from "@/lib/agent/data";
+import { getInvoice, issueInvoice, issueDelivery } from "@/lib/approved-files";
+import { verifyProposal } from "@/lib/sign";
+import { releaseReply, resolveReply } from "@/lib/reply-document";
 import { guard, fail, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
@@ -19,6 +23,8 @@ const Body = z.object({
   proposal: Proposal,
   decision: z.enum(["approve", "reject"]),
   actor: z.string().trim().min(1).max(80),
+  room: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  invoice: z.string().regex(/^[0-9a-f]{48}$/).optional(),
   seen: z.array(z.string().max(100)).max(2500),
 }).strict();
 
@@ -30,5 +36,21 @@ export async function POST(req: Request) {
   try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
-  return ok(decide(p.data,currentBrain(req).settings));
+  const draft = p.data.proposal;
+  const document = p.data.decision === "approve" && draft.kind === "customer_message"
+    && draft.message && CASE_IDS.has(draft.threadId) && verifyProposal(draft)
+    ? resolveReply(draft) : null;
+  if (document && !document.ok) return fail(document.message,422);
+  const { room, invoice } = p.data;
+  if (invoice && (!document || getInvoice(invoice)?.proposal.threadId !== draft.threadId)) {
+    return fail("Facture expirée ou sans rapport avec le dossier.", 422);
+  }
+  const entry = decide(p.data,currentBrain(req).settings);
+  if (entry.action !== "approved") return ok(entry);
+  if (document?.ok) {
+    const approved = releaseReply(draft,document);
+    if (room) approved.delivery = issueDelivery(approved.release, entry.at, room, invoice);
+    return ok({ ...entry, document: approved });
+  }
+  return ok({ ...entry, invoice: issueInvoice(draft, entry.at) });
 }

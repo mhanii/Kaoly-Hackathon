@@ -1,0 +1,260 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ChevronDown,
+  ArrowUpRight,
+  Mail,
+  ReceiptText,
+  ShieldCheck,
+  Phone,
+  Wrench,
+  Package,
+  BookOpen,
+  ScrollText,
+  CalendarDays,
+  Users,
+} from "lucide-react";
+import Horse from "@/components/brand/Horse";
+import type {
+  AgentSystem,
+  AgentToolRow,
+  InvestigateResultEvent,
+  InvestigateStepEvent,
+} from "@/lib/agent/types";
+import mail from "@/brevane/dispute.json";
+import { useProduct, type T } from "./common";
+
+function systems(t: T) {
+  return {
+    emails: [Mail, t("Courriels", "Inbox")],
+    planning: [CalendarDays, t("Planning", "Schedule")],
+    paris_field: [Wrench, t("Terrain Paris", "Paris field")],
+    lyon_sheets: [ScrollText, t("Bons Lyon", "Lyon sheets")],
+    finance: [ReceiptText, t("Factures", "Invoices")],
+    contracts: [ShieldCheck, t("Contrats", "Contracts")],
+    aircall: [Phone, t("Appels", "Calls")],
+    stock: [Package, t("Stock", "Stock")],
+    catalogue: [BookOpen, t("Prix", "Prices")],
+    rules: [BookOpen, t("Règles", "Rules")],
+    crm: [Users, "CRM"],
+  } as const satisfies Record<AgentSystem, readonly [typeof Mail, string]>;
+}
+
+export function SourceRow({ row }: { row: AgentToolRow }) {
+  const { date } = useProduct();
+  return (
+    <details className="i-source">
+      <summary>
+        <ChevronDown size={15} />
+        <span>{row.label || row.rowId}</span>
+        <code>{row.rowId}</code>
+      </summary>
+      <small>
+        {row.file} · {row.branch}
+        {row.date && /^\d{4}-\d\d-\d\d/.test(row.date)
+          ? " · " + date(row.date, true)
+          : ""}
+      </small>
+      {row.quote && <blockquote>{row.quote}</blockquote>}
+      {row.fields && (
+        <dl>
+          {Object.entries(row.fields).map(([key, value]) => (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{value == null ? "—" : String(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </details>
+  );
+}
+
+type TraceProps = {
+  steps: InvestigateStepEvent[];
+  result?: InvestigateResultEvent;
+  running: boolean;
+  lead: boolean;
+};
+
+/** Every stop, including an empty lookup, corresponds to one tool event. */
+export function Trace({ steps, result, running, lead }: TraceProps) {
+  const { t } = useProduct();
+  const [selected, setSelected] = useState<number | null>(null);
+  const mapping = systems(t);
+  const stations: AgentSystem[] = Array.from(
+    new Set(steps.map((step) => step.system)),
+  );
+  const active = steps.find((s) => s.n === selected) ?? steps.at(-1);
+  const at = active ? stations.indexOf(active.system) : 0;
+  if (!active)
+    return running ? (
+      <div className="i-await">
+        <Horse size={64} state="thinking" />
+        <p>{t("Recherche des sources…", "Looking up sources…")}</p>
+      </div>
+    ) : null;
+  const chosen = selected !== null;
+  const stop = result?.question && !result.question.answered;
+  return (
+    <section className="i-trace">
+      <div
+        className="i-track"
+        style={{
+          gridTemplateColumns: `repeat(${stations.length},minmax(0,1fr))`,
+        }}
+      >
+        <div
+          className="i-runner"
+          style={{ left: `${((at + 0.5) * 100) / stations.length}%` }}
+        >
+          <Horse
+            size={68}
+            state={stop ? "blocked" : running ? "thinking" : "found"}
+          />
+        </div>
+        {stations.map((system) => {
+          const [Icon, title] = mapping[system] ?? mapping.crm;
+          const events = steps.filter((step) => step.system === system);
+          return (
+            <button
+              key={system}
+              aria-current={system === active.system ? "step" : undefined}
+              title={title}
+              onClick={() => setSelected(events.at(-1)!.n)}
+            >
+              <Icon size={19} />
+              <span>{title}</span>
+              <b>
+                {
+                  new Set(events.flatMap((e) => e.rows.map((r) => r.rowId)))
+                    .size
+                }
+              </b>
+            </button>
+          );
+        })}
+      </div>
+      {lead && <InvoiceClash steps={steps} result={result} />}
+      {(running || chosen || !result) && (
+        <div className="i-lookup" key={active.n}>
+          <div className="p-between">
+            <strong>{active.why}</strong>
+            {chosen && (
+              <button className="p-link" onClick={() => setSelected(null)}>
+                {running ? t("Direct", "Live") : t("Fermer", "Close")}
+              </button>
+            )}
+          </div>
+          <p>{active.found}</p>
+          {active.rows.map((row, i) => (
+            <SourceRow row={row} key={row.rowId + i} />
+          ))}
+        </div>
+      )}
+      <details className="i-log">
+        <summary>
+          <ChevronDown size={16} />
+          {steps.length} {t("recherches", "lookups")} ·{" "}
+          {
+            new Set(
+              steps.flatMap((s) => s.rows.map((r) => r.file + ":" + r.rowId)),
+            ).size
+          }{" "}
+          {t("lignes sources", "source rows")}
+        </summary>
+        {steps.map((step) => (
+          <details key={step.n}>
+            <summary>
+              <code>{step.n}</code>
+              <span>
+                {mapping[step.system]?.[1]} · {step.why}
+              </span>
+              <ChevronDown size={15} />
+            </summary>
+            <p>{step.found}</p>
+            {step.rows.map((row, i) => (
+              <SourceRow row={row} key={row.rowId + i} />
+            ))}
+          </details>
+        ))}
+      </details>
+    </section>
+  );
+}
+
+function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
+  const { t, eur, date } = useProduct();
+  const rows = steps.flatMap((s) => s.rows);
+  // Only join exact returned rows to the original accounting export.
+  const seen = new Set(rows.map((r) => r.rowId));
+  const charges = mail.invoices.filter((r) => seen.has(r.id));
+  if (!charges.length) return null;
+  const sum = (paid: boolean) =>
+    charges
+      .filter((r) => !!r.paid === paid)
+      .reduce((n, r) => n + Math.round(r.gross * 100), 0) / 100;
+  return (
+    <div className="i-bills">
+      <div className="p-between">
+        <h2>
+          {charges.length === 1
+            ? t("La facture contestée", "Disputed invoice")
+            : t("Une facture signalée. ", "One reported. ") +
+              charges.length +
+              t(" trouvées.", " found.")}
+        </h2>
+        <small>{t("TTC", "Incl. VAT")}</small>
+      </div>
+      <div className="i-sheets">
+        {charges.map((row) => {
+          const question =
+            !!result?.question &&
+            !result.question.answered &&
+            row.sheet === "LY25-4997" &&
+            seen.has(row.sheet);
+          return (
+            <details key={row.id} data-warning={question}>
+              <summary>
+                <span>
+                  {row.id}
+                  <ArrowUpRight size={14} />
+                </span>
+                <strong>{eur(row.gross)}</strong>
+                <span>
+                  {question
+                    ? t("À trancher", "Needs review")
+                    : row.paid
+                      ? t("Réglée", "Paid")
+                      : t("Impayée", "Unpaid")}
+                </span>
+              </summary>
+              <small>
+                {date(row.date, true)} · {row.sheet}
+              </small>
+              <small>
+                {row.paid
+                  ? t("Réglée le ", "Paid ") + date(row.paid, true)
+                  : t("Échéance ", "Due ") + date(row.due, true)}
+              </small>
+              <small>
+                {eur(row.net)} {t("HT", "before tax")}
+              </small>
+            </details>
+          );
+        })}
+      </div>
+      {charges.length > 1 && (
+        <div className="i-totals">
+          <span>
+            {t("Impayé", "Unpaid")} <strong>{eur(sum(false))}</strong>
+          </span>
+          <span>
+            {t("Déjà payé", "Already paid")} <strong>{eur(sum(true))}</strong>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

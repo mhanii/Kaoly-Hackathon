@@ -83,7 +83,14 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
 
   try {
     const maxTurns = opts.name === "checker" ? 1 : Math.max(opts.budget.maxSteps + 4, opts.budget.maxSteps * 2);
-    while (steps.length < opts.budget.maxSteps && calls < maxTurns) {
+    // When the checks are used up, the agent still gets up to three turns to write its conclusion.
+    let closing = 0;
+    while (calls < maxTurns) {
+      const concluding = steps.length >= opts.budget.maxSteps;
+      if (concluding && ++closing > 3) break;
+      if (concluding && closing === 1) {
+        messages.push({ role: "user", content: "You have used all your checks. Conclude now with submit_result, using only rows you have read. Say plainly what stays unproven, and ask one question if a human must decide." });
+      }
       const elapsed = Date.now() - t0;
       if (elapsed >= opts.budget.maxMs) {
         return { ok: false, status: "not_finished", reason: `Time budget reached (${opts.budget.maxMs} ms).`, steps, returnedRows, metrics: metrics(), maskedCount };
@@ -96,7 +103,7 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
         opts.modelConfig,
         opts.run,
         messages,
-        allTools,
+        concluding ? allTools.filter((t) => t.name === "submit_result") : allTools,
         opts.budget.maxMs - elapsed,
         opts.fakeTurnHandler ? (maskedMsgs) => opts.fakeTurnHandler!(maskedMsgs, steps.length) : undefined,
       );
@@ -204,9 +211,6 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
         });
       }
 
-      if (steps.length >= opts.budget.maxSteps && calls >= opts.budget.maxSteps) {
-        return { ok: false, status: "not_finished", reason: `Step budget reached (${opts.budget.maxSteps} steps).`, steps, returnedRows, metrics: metrics(), maskedCount };
-      }
     }
 
     return { ok: false, status: "not_finished", reason: `Step budget reached (${opts.budget.maxSteps} steps).`, steps, returnedRows, metrics: metrics(), maskedCount };

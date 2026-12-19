@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { Proposal } from "@/lib/types";
 import { useRoom, type Msg } from "./useRoom";
 
 /** Big-screen side. `create()` makes a room; `messages` are the customer's (untrusted) and the approved replies.
@@ -23,9 +22,9 @@ export function useHostRoom(onCustomerMessage?: (m: Msg) => void, enabled = true
     return () => window.clearTimeout(request);
   }, [create, enabled]);
   const live = useRoom(room?.room ?? "", (m) => { if (room && m.from === "customer") onCustomerMessage?.(m); });
-  const reply = useCallback(async (proposal: Proposal, actor: string) => {
+  const reply = useCallback(async (delivery: string) => {
     if (!room) return { ok: false, error: "Pas de conversation." };
-    const r = await fetch(`/api/channel/rooms/${room.room}/reply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hostKey: room.hostKey, proposal, actor }) });
+    const r = await fetch(`/api/channel/rooms/${room.room}/reply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hostKey: room.hostKey, delivery }) });
     const j = await r.json();
     return r.ok ? { ok: true as const } : { ok: false as const, error: (j.error as string) ?? "Envoi impossible." };
   }, [room]);

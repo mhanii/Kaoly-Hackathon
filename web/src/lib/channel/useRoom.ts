@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type Msg = { seq: number; from: "customer" | "agent"; text: string; at: number; untrusted: boolean; proposalId?: string };
+export type Msg = { seq: number; from: "customer" | "agent"; text: string; at: number; untrusted: boolean; proposalId?: string; invoice?: string };
 export type Status = "connecting" | "live" | "reconnecting" | "expired";
 
 /** Live messages of one room: SSE, with polling fallback and catch-up by sequence number after any drop. */

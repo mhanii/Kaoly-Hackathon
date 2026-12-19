@@ -1,0 +1,585 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Mail,
+  ShieldCheck,
+  RotateCcw,
+  ScanLine,
+  Square,
+  LockKeyhole,
+  X,
+  ChevronRight,
+  Files,
+} from "lucide-react";
+import { Button } from "@/components/ui";
+import Horse from "@/components/brand/Horse";
+import { QrCode } from "@/components/channel/QrCode";
+import { useHostRoom } from "@/lib/channel/useHostRoom";
+import type {
+  InvestigateCaseSummary,
+  InvestigateRequest,
+  InvestigateResultEvent,
+  InvestigateStepEvent,
+  PlanJob,
+} from "@/lib/types";
+import { useProduct, normalize, Filter } from "./common";
+import { equipment } from "./language";
+import { Scramble, maskParts } from "./Scramble";
+import { Trace, SourceRow } from "./Trace";
+import { Fixes } from "./Fixes";
+import { readInvestigation } from "./stream";
+import { prepareDocument } from "./prepare";
+import mail from "@/brevane/dispute.json";
+import "./investigation.css";
+
+type Directory = {
+  cases: InvestigateCaseSummary[];
+  mode: "ai" | "checklist";
+  modeLabel: string;
+};
+type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
+type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
+
+function CasePicker({ cases }: { cases: InvestigateCaseSummary[] }) {
+  const { t } = useProduct();
+  const [query, setQuery] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const options = cases.filter((c) =>
+    normalize([c.clientName, c.id, c.title].join(" ")).includes(
+      normalize(query),
+    ),
+  );
+  return (
+    <>
+      <button className="p-link" onClick={() => dialog.current?.showModal()}>
+        <Files size={16} />
+        {t("Changer de dossier", "Switch case")}
+        <ChevronDown size={15} />
+      </button>
+      <dialog
+        className="p-dialog i-picker"
+        ref={dialog}
+        aria-label={t("Dossiers", "Cases")}
+      >
+        <div>
+          <div className="p-between">
+            <Filter
+              label={t("Client ou référence", "Customer or reference")}
+              value={query}
+              set={setQuery}
+            />
+            <button
+              className="p-icon"
+              onClick={() => dialog.current?.close()}
+              aria-label={t("Fermer", "Close")}
+            >
+              <X />
+            </button>
+          </div>
+          {options.map((c) => (
+            <Link
+              href={`/case/${encodeURIComponent(c.id)}?investigate=1`}
+              prefetch={false}
+              key={c.id}
+              onClick={() => dialog.current?.close()}
+            >
+              <span>
+                <strong>{c.clientName}</strong>
+                <small>
+                  {c.title} · {c.id}
+                </small>
+              </span>
+              <ChevronRight size={15} />
+            </Link>
+          ))}
+          {!options.length && (
+            <p className="p-empty">{t("Aucun dossier.", "No matches.")}</p>
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function Phone({ host }: { host: ReturnType<typeof useHostRoom> }) {
+  const { t } = useProduct();
+  const { room, messages, status, create, error } = host;
+  const feed = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+  }, [messages.length]);
+  return (
+    <aside className="i-phone">
+      <div className="p-row">
+        <ScanLine size={19} />
+        <strong>{t("Jouez le client", "Be the customer")}</strong>
+      </div>
+      {error || status === "expired" ? (
+        <button className="p-link" onClick={create}>
+          {t("Rouvrir la conversation", "Reconnect to chat")}
+        </button>
+      ) : !room ? (
+        <small>{t("Connexion…", "Connecting…")}</small>
+      ) : (
+        <>
+          {!messages.length && (
+            <a
+              className="i-qr"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={room.url}
+            >
+              <QrCode value={room.url} size={172} />
+              <span>
+                {t(
+                  "Scannez pour écrire à la comptabilité.",
+                  "Scan to message accounting.",
+                )}
+              </span>
+            </a>
+          )}
+          {messages.length > 0 && (
+            <>
+              <div ref={feed} className="i-feed" role="log">
+                {messages.map((m) => (
+                  <p key={m.seq} data-sender={m.from}>
+                    {m.text}
+                    {m.invoice && (
+                      <a
+                        className="p-link"
+                        href={"/api/invoices/" + m.invoice}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t("Projet de facture · PDF", "Draft invoice · PDF")}
+                      </a>
+                    )}
+                  </p>
+                ))}
+              </div>
+              <details>
+                <summary>{t("Afficher le QR code", "Show QR code")}</summary>
+                <a target="_blank" rel="noopener noreferrer" href={room.url}>
+                  <QrCode value={room.url} size={172} />
+                </a>
+              </details>
+            </>
+          )}
+          <small role="status" data-live={status === "live"}>
+            {status === "live"
+              ? t("En direct", "Live")
+              : t("Connexion…", "Connecting…")}
+          </small>
+        </>
+      )}
+    </aside>
+  );
+}
+
+type Props = { id: string; customer?: string; job?: PlanJob };
+export default function Investigation({ id, customer, job }: Props) {
+  const { t, lang, date } = useProduct();
+  const lead = id === mail.id || id === mail.invoices[0].id;
+  const [directory, setDirectory] = useState<Directory>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [mask, setMask] = useState<Prepared>();
+  const [showMask, setShowMask] = useState(false);
+  const [result, setResult] = useState<InvestigateResultEvent>();
+  const [steps, setSteps] = useState<InvestigateStepEvent[]>([]);
+  const [mode, setMode] = useState<string>();
+  const [answer, setAnswer] = useState("");
+  const [error, setError] = useState("");
+  const controller = useRef<AbortController | null>(null);
+  const host = useHostRoom(undefined, lead);
+  const received = host.messages.filter((m) => m.from === "customer").at(-1);
+  const current = directory?.cases.find((c) => c.id === id);
+  const sender = customer ?? current?.clientName ?? "";
+  const source = lead
+    ? mail.body
+    : job
+      ? t(job.equipment?.label ?? "", equipment(job.equipment?.label ?? "")) +
+        " · " +
+        job.slot
+      : (current?.title ?? "");
+  const busy =
+    phase === "preparing" || phase === "masking" || phase === "running";
+  const question = result?.question;
+  useEffect(() => {
+    const abort = new AbortController();
+    fetch("/api/investigate", { signal: abort.signal, cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data: Directory = await r.json();
+        if (!Array.isArray(data.cases)) throw Error();
+        if (!abort.signal.aborted) setDirectory(data);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setFailed(true);
+      });
+    return () => {
+      abort.abort();
+      controller.current?.abort();
+    };
+  }, [retry]);
+
+  async function investigate(humanAnswer?: InvestigateRequest["humanAnswer"]) {
+    controller.current?.abort();
+    const ctrl = new AbortController();
+    controller.current = ctrl;
+    const timeout = window.setTimeout(() => ctrl.abort("deadline"), 55000);
+    setPhase("running");
+    setSteps([]);
+    setMode(undefined);
+    setError("");
+    setResult(undefined);
+    try {
+      const payload: InvestigateRequest = { caseId: id, lang, humanAnswer };
+      const res = await fetch("/api/investigate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      });
+      await readInvestigation(res, (e) => {
+        if (ctrl.signal.aborted) return;
+        if (e.event === "error") throw Error();
+        if (e.event === "start") setMode(e.data.modeLabel);
+        if (e.event === "step") setSteps((s) => [...s, e.data]);
+        if (e.event === "result") {
+          if (e.data.caseId !== id) throw Error();
+          setResult(e.data);
+          setMode(e.data.modeLabel);
+          setPhase("done");
+          setAnswer("");
+        }
+      });
+    } catch {
+      if (ctrl.signal.aborted && ctrl.signal.reason !== "deadline") return;
+      setError(
+        t(
+          "Enquête interrompue. Aucun changement appliqué.",
+          "Investigation interrupted. Nothing changed.",
+        ),
+      );
+      setPhase("error");
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+  async function begin() {
+    if (busy) return;
+    setError("");
+    setPhase("preparing");
+    setShowMask(false);
+    setSteps([]);
+    setResult(undefined);
+    setMode(undefined);
+    try {
+      const prepared = await prepareDocument(sender, source);
+      setMask(prepared);
+      setPhase("masking");
+    } catch {
+      setPhase("error");
+      setError(
+        t(
+          "Masquage indisponible. Enquête bloquée.",
+          "Masking unavailable. Investigation blocked.",
+        ),
+      );
+    }
+  }
+  function stop() {
+    controller.current?.abort();
+    setPhase("idle");
+    setSteps([]);
+    setMode(undefined);
+  }
+  const privacy = mask && phase === "masking";
+  function startMasked() {
+    setShowMask(true);
+    void investigate();
+  }
+  const available = !!current;
+  const showRaw = mask && showMask;
+  const title = lead
+    ? t("Encore des frais de déplacement ?", "Another travel charge?")
+    : t("Enquête", "Investigation");
+  const ready = phase === "idle" || phase === "error";
+  return (
+    <main className="product i-case" data-phase={phase}>
+      <nav className="p-between">
+        <Link
+          className="p-link"
+          href={job ? `/case/${job.id}?investigate=0` : "/queue?group=billing"}
+        >
+          <ArrowLeft size={16} />
+          {job
+            ? t("Intervention", "Visit")
+            : t("File de facturation", "Billing queue")}
+        </Link>
+        {directory && <CasePicker cases={directory.cases} />}
+      </nav>
+      <h1>{title}</h1>
+      <div className={"i-layout" + (lead ? " i-with-phone" : "")}>
+        <article className="i-paper fil-card">
+          <header className="i-letter">
+            <div className="p-between">
+              <span className="p-row">
+                <Mail size={17} />
+                {lead ? t("Comptabilité · Lyon", "Lyon accounting") : id}
+              </span>
+              {(lead || current || job) && (
+                <time>
+                  {date(lead ? mail.date : (job?.date ?? current!.date), true)}
+                  {lead && " · " + mail.date.slice(11, 16)}
+                </time>
+              )}
+            </div>
+            <div className="i-sender">
+              {privacy ? (
+                <Scramble
+                  parts={[{ from: sender, to: mask.sender }]}
+                  onDone={mask.body.masked ? undefined : startMasked}
+                />
+              ) : showRaw ? (
+                mask.sender
+              ) : (
+                sender
+              )}
+            </div>
+            {lead && <div className="i-subject">{mail.subject}</div>}
+            <blockquote lang={lead ? "fr" : lang}>
+              {privacy ? (
+                <Scramble
+                  parts={maskParts(source, mask.body)}
+                  onDone={mask.body.masked ? startMasked : undefined}
+                />
+              ) : showRaw ? (
+                mask.body.text
+              ) : lead ? (
+                <>
+                  <mark>{source.split(" ")[0]}</mark>
+                  {source.slice(source.indexOf(" "))}
+                </>
+              ) : (
+                source
+              )}
+            </blockquote>
+            {lead && lang === "en" && (
+              <p>
+                Another travel charge when we have a contract. Please correct
+                it.
+              </p>
+            )}
+            {received && (
+              <small className="i-incoming">
+                {received.text === source
+                  ? t(
+                      "Message reçu du téléphone",
+                      "Message received from phone",
+                    )
+                  : t(
+                      "Le message du téléphone diffère. L’enquête utilise le courriel d’origine.",
+                      "Phone message differs. This investigation uses the original email.",
+                    )}
+              </small>
+            )}
+          </header>
+          <div className="i-guard">
+            <ShieldCheck size={18} />
+            {privacy ? (
+              <>
+                <span role="status">
+                  {t("Masquage des données…", "Masking details…")}
+                </span>
+                <button className="p-link" onClick={startMasked}>
+                  {t("Passer", "Skip")}
+                </button>
+              </>
+            ) : mask ? (
+              <button
+                className="p-link"
+                role="switch"
+                aria-checked={showMask}
+                onClick={() => setShowMask(!showMask)}
+              >
+                {mask.count} {t("masqué(s)", "masked")} ·{" "}
+                {t("Texte masqué", "Masked document")}
+                <span className="i-switch" />
+              </button>
+            ) : (
+              t(
+                "Les noms sont masqués avant lecture par l’IA.",
+                "Names are masked before the AI reads.",
+              )
+            )}
+          </div>
+          {ready && (
+            <div className="i-start">
+              <Horse state={error ? "blocked" : "idle"} size={86} />
+              <div>
+                {error ? (
+                  <p role="alert">{error}</p>
+                ) : failed ? (
+                  <p>
+                    {t(
+                      "Service d’enquête indisponible.",
+                      "Investigation service unavailable.",
+                    )}
+                  </p>
+                ) : directory && !available ? (
+                  <p>
+                    {t(
+                      "Aucune enquête pour cette référence.",
+                      "No investigation for this reference.",
+                    )}
+                  </p>
+                ) : (
+                  <strong>
+                    {lead
+                      ? t("Pourquoi « encore » ?", "Why “again”?")
+                      : t("Vérifier les sources", "Check the sources")}
+                  </strong>
+                )}
+                {directory && <small>{directory.modeLabel}</small>}
+              </div>
+              {failed ? (
+                <Button
+                  onClick={() => {
+                    setFailed(false);
+                    setRetry(retry + 1);
+                  }}
+                >
+                  {t("Réessayer", "Retry")}
+                </Button>
+              ) : (
+                <Button disabled={!available} onClick={begin}>
+                  {t("Enquêter", "Investigate")}
+                  <ArrowRight size={17} />
+                </Button>
+              )}
+            </div>
+          )}
+          {!ready && !privacy && (
+            <div className="i-mode p-between">
+              <span role="status">
+                {phase === "preparing"
+                  ? t("Préparation…", "Preparing…")
+                  : (mode ?? directory?.modeLabel)}
+              </span>
+              {phase === "running" && (
+                <button className="p-link" onClick={stop}>
+                  <Square size={13} />
+                  {t("Arrêter", "Stop")}
+                </button>
+              )}
+              {phase === "done" && (
+                <button className="p-link" onClick={begin}>
+                  <RotateCcw size={15} />
+                  {t("Relancer", "Run again")}
+                </button>
+              )}
+            </div>
+          )}
+          <Trace
+            steps={steps}
+            result={result}
+            running={phase === "running"}
+            lead={lead}
+          />
+          {result && (
+            <>
+              <div className="i-story" data-blocked={result.contradiction}>
+                <h2>{result.headline}</h2>
+                {result.story !== result.headline && <p>{result.story}</p>}
+                {result.claims.length > 0 && (
+                  <details>
+                    <summary>
+                      <ChevronDown size={16} />
+                      {t("Voir les preuves", "Check the evidence")} ·{" "}
+                      {result.claims.length}
+                    </summary>
+                    {result.claims.map((claim) => (
+                      <div key={claim.id}>
+                        <strong>{claim.text}</strong>
+                        {claim.rowIds.map((rowId) => {
+                          const row = steps
+                            .flatMap((s) => s.rows)
+                            .find((r) => r.rowId === rowId);
+                          return row ? (
+                            <SourceRow key={rowId} row={row} />
+                          ) : (
+                            <code key={rowId}>{rowId}</code>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+              {question && !question.answered ? (
+                <section className="i-question">
+                  <div className="p-row">
+                    <LockKeyhole size={19} />
+                    {t("À vous de trancher", "Your decision needed")}
+                  </div>
+                  <h2>{question.prompt}</h2>
+                  <p>{question.impact}</p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (answer.trim())
+                        void investigate({
+                          questionId: question.id,
+                          answer: answer.trim(),
+                        });
+                    }}
+                  >
+                    {question.options?.map((opt) => (
+                      <button
+                        className="fil-btn secondary"
+                        key={opt}
+                        type="button"
+                        aria-pressed={answer === opt}
+                        onClick={() => setAnswer(opt)}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                    {!question.options?.length && (
+                      <textarea
+                        maxLength={300}
+                        required
+                        placeholder={t("Votre réponse", "Your answer")}
+                        aria-label={t("Réponse", "Answer")}
+                        value={answer}
+                        onChange={(e) => setAnswer(e.target.value)}
+                      />
+                    )}
+                    <Button disabled={!answer.trim()} type="submit">
+                      {t("Continuer", "Continue")}
+                      <ArrowRight size={16} />
+                    </Button>
+                  </form>
+                </section>
+              ) : (
+                <Fixes result={result} host={host} />
+              )}
+            </>
+          )}
+        </article>
+        {lead && <Phone host={host} />}
+      </div>
+    </main>
+  );
+}
