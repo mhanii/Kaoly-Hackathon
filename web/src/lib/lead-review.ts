@@ -5,6 +5,7 @@ import type {
   Proposal,
 } from "./types.ts";
 import { proposalId, signProposal } from "./sign.ts";
+import { refundChoices, refundPrompt } from "./refund-question.ts";
 
 // Keep the checklist concise. Never edit or supplement a model result.
 const focus = mail.invoices[0];
@@ -19,7 +20,11 @@ const options = {
   ],
 };
 export function coverageChoice(answer: string) {
-  return Math.max(options.en.indexOf(answer), options.fr.indexOf(answer));
+  return Math.max(
+    refundChoices.findIndex((choice) => choice.answer === answer),
+    options.en.indexOf(answer),
+    options.fr.indexOf(answer),
+  );
 }
 export function reviewHistory(
   result: InvestigateResultEvent,
@@ -69,18 +74,13 @@ export function reviewHistory(
     `Suspendre les relances pour ${money(sum(false))} et vérifier le remboursement de ${money(sum(true))} déjà réglés.`,
     `Pause reminders on ${money(sum(false))} and review ${money(sum(true))} already paid for a possible refund.`,
   );
+  const answer = refundChoices[choice]?.answer;
   const question = {
     id: questionId,
-    prompt: t(
-      "Le bon mentionne un « problème d’utilisation ». Faut-il appliquer la couverture Premium ?",
-      "The job sheet says “usage problem”. Should Premium still cover this visit?",
-    ),
-    impact: t(
-      `${note.id} · Le contrat ne précise aucune exclusion pour ce motif. Sans votre avis, aucun remboursement.`,
-      `${note.id} · The terms list no such exclusion. No refund without a human review.`,
-    ),
-    options: options.en,
-    ...(choice >= 0 ? { answered: options.en[choice] } : {}),
+    prompt: refundPrompt,
+    impact: `${note.id} mentions a usage problem. The contract lists no such exclusion. No money moves here.`,
+    options: refundChoices.map((option) => option.answer),
+    ...(answer ? { answered: answer } : {}),
   };
   const signed = (base: Proposal, edits: Partial<Proposal>, key: string) => {
     const draft = {
@@ -92,59 +92,58 @@ export function reviewHistory(
     if (!signature) throw Error("Missing signature");
     return signProposal(rest);
   };
-  const proposals =
-    choice < 0
-      ? []
-      : [
-          signed(
-            correction,
-            {
-              title: t(
-                "Préparer un avoir sur les deux impayés",
-                "Prepare a credit for both unpaid invoices",
-              ),
-              why: t(
-                `Déplacement, main-d’œuvre et pièces couverts par ${ct.id}.`,
-                `${ct.id} covers travel, labour and parts.`,
+  const proposals = !answer
+    ? []
+    : [
+        signed(
+          correction,
+          {
+            title: t(
+              "Préparer un avoir sur les deux impayés",
+              "Prepare a credit for both unpaid invoices",
+            ),
+            why: t(
+              `Déplacement, main-d’œuvre et pièces couverts par ${ct.id}.`,
+              `${ct.id} covers travel, labour and parts.`,
+            ),
+          },
+          "correction",
+        ),
+        signed(
+          correction,
+          {
+            title: t(
+              "Suspendre les relances et vérifier les remboursements",
+              "Pause reminders and review the paid invoices",
+            ),
+            why: story + " " + answer + ` · ${note.id}.`,
+            lines: undefined,
+            amountHt: undefined,
+            evidence,
+            rule: {
+              id: "R-DISPUTE-REVIEW",
+              text: t(
+                "Vérification humaine avant tout avoir.",
+                "A person must review any credit.",
               ),
             },
-            "correction",
-          ),
-          signed(
-            correction,
-            {
-              title: t(
-                "Suspendre les relances et vérifier les remboursements",
-                "Pause reminders and review the paid invoices",
-              ),
-              why: story + " " + options.en[choice] + ` · ${note.id}.`,
-              lines: undefined,
-              amountHt: undefined,
-              evidence,
-              rule: {
-                id: "R-DISPUTE-REVIEW",
-                text: t(
-                  "Vérification humaine avant tout avoir.",
-                  "A person must review any credit.",
-                ),
-              },
-            },
-            "review",
-          ),
-          signed(
-            reply,
-            {
-              title: t("Répondre au client", "Reply to the customer"),
-              why: t(
-                "Réponse en français. Les champs seront remplis après validation.",
-                "Details are filled in after approval.",
-              ),
-              message:
-                "Hello {{customer.name}},\n\nYou were right. Your {{contract.plan}} contract covers travel. We’re correcting invoice {{invoice.number}} and reviewing the other visits you were billed for. We’re sorry for the mistake.\n\nAccounting · {{company.name}}",
-            },
-            "reply",
-          ),
-        ];
+          },
+          "review",
+        ),
+        signed(
+          reply,
+          {
+            title: t("Répondre au client", "Reply to the customer"),
+            why: t(
+              "Réponse en français. Les champs seront remplis après validation.",
+              "Details are filled in after approval.",
+            ),
+            message:
+              "Hello {{customer.name}},\n\nYou were right. Your {{contract.plan}} contract covers travel. We’re correcting invoice {{invoice.number}} and reviewing the other visits you were billed for. We’re sorry for the mistake.\n\nAccounting · {{company.name}}",
+          },
+          "reply",
+        ),
+      ];
   return {
     ...result,
     contradiction: true,
@@ -169,8 +168,8 @@ export function reviewHistory(
     story,
     proposals,
     question,
-    status: choice < 0 ? ("ask_human" as const) : ("complete" as const),
-    verdictStatus: choice < 0 ? ("ask_human" as const) : ("proven" as const),
+    status: !answer ? ("ask_human" as const) : ("complete" as const),
+    verdictStatus: !answer ? ("ask_human" as const) : ("proven" as const),
     draftTemplates: [],
   };
 }

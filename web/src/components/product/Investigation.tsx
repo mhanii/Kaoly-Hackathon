@@ -26,6 +26,11 @@ import { canUseTool } from "@/lib/access/titles";
 import { ActorPicker, Tools } from "./ActorPicker";
 import { recordBrain } from "@/lib/store";
 import { useHostRoom } from "@/lib/channel/useHostRoom";
+import {
+  isRefundQuestion,
+  refundChoices,
+  refundPrompt,
+} from "@/lib/refund-question";
 import type {
   InvestigateCaseSummary,
   InvestigateRequest,
@@ -53,46 +58,45 @@ type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
 type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
 type ModelInput = { seen: string; masked: number };
 
-/** Show only whole sentences. Never trim a qualification or turn a decimal into two amounts. */
-function Conclusion({ result }: { result: InvestigateResultEvent }) {
-  const headline = result.headline.trim();
-  const text = result.story.trim();
-  const sentences =
-    text === headline
-      ? []
-      : text
-          .split(/(?<=[.!?])(?<!\b(?:excl|incl|approx|no)\.)\s+(?=[A-Z0-9“€])|\n+/)
-          .map((s) => s.trim())
-          .filter((s) => s && s !== headline);
-  const shown: string[] = [];
-  for (const sentence of sentences) {
-    if (shown.length === 3 || sentence.length > 175) break;
-    shown.push(sentence);
-  }
-  const longHeading = headline.length > 140;
+function Conclusion({
+  result,
+  steps,
+}: {
+  result: InvestigateResultEvent;
+  steps: InvestigateStepEvent[];
+}) {
+  // Keep decimals and VAT labels intact. The complete finding stays with the proof.
+  const headline = result.headline.trim() || result.story.trim();
+  const [first, ...rest] = headline.split(
+    /(?<=[.!?])(?<!\b(?:excl|incl|approx|no)\.)\s+(?=[A-Z0-9“€])|\n+/,
+  );
+  const story = result.story.trim();
+  const rows = steps.flatMap((step) => step.rows);
   return (
     <>
-      <h2>
-        {longHeading
-          ? result.question && !result.question.answered
-            ? "A decision is needed"
-            : result.contradiction
-              ? "The records disagree"
-              : "Investigation findings"
-          : headline}
-      </h2>
-      {shown.map((line, i) => (
-        <p key={i}>{line}</p>
-      ))}
-      {(longHeading || sentences.length > shown.length) && (
+      <h2>{first}</h2>
+      {(rest.length > 0 ||
+        (story && story !== headline) ||
+        result.claims.length > 0) && (
         <details>
           <summary>
             <ChevronDown size={16} />
-            Full conclusion
+            Show proof
           </summary>
-          {longHeading && <p>{headline}</p>}
-          {sentences.slice(shown.length).map((line, i) => (
-            <p key={i}>{line}</p>
+          {rest.length > 0 && <p>{rest.join(" ")}</p>}
+          {story && story !== headline && <p>{story}</p>}
+          {result.claims.map((claim) => (
+            <div key={claim.id}>
+              <strong>{claim.text}</strong>
+              {claim.rowIds.map((rowId) => {
+                const row = rows.find((r) => r.rowId === rowId);
+                return row ? (
+                  <SourceRow key={rowId} row={row} />
+                ) : (
+                  <code key={rowId}>{rowId}</code>
+                );
+              })}
+            </div>
           ))}
         </details>
       )}
@@ -355,6 +359,10 @@ export default function Investigation({ id, customer, job, email }: Props) {
   const busy =
     phase === "preparing" || phase === "masking" || phase === "running";
   const question = result?.question;
+  const refund = isRefundQuestion(id, question, steps);
+  const choices = refund
+    ? refundChoices
+    : question?.options?.map((option) => ({ label: option, answer: option }));
   useEffect(() => {
     if (loading) return;
     const abort = new AbortController();
@@ -454,7 +462,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
               ruleId: "B-coverage",
               summary: e.data.question?.answered
                 ? "LY25-4997 · " + e.data.question.answered
-                : "M033418 · " + t("Décision enregistrée", "Decision recorded"),
+                : "M033418 · " + humanAnswer.answer,
             });
           }
           setResult(e.data);
@@ -518,7 +526,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
   useEffect(() => {
     if (!result && phase !== "running") return;
     const focus = window.document.querySelector(
-      result?.question?.answered ? ".i-story" : ".i-trace, .i-await",
+      result?.question?.answered ? ".i-story" : ".i-trace, .i-await, .i-story",
     );
     if (focus && focus.getBoundingClientRect().top > 80)
       focus.scrollIntoView({
@@ -775,30 +783,52 @@ export default function Investigation({ id, customer, job, email }: Props) {
                 )}
               </div>
             )}
-            {ready && <Tools title={role} />}
-            {ready && job && (
-              <dl className="i-remit">
-                <div>
-                  <dt>Reads</dt>
-                  <dd>Schedule, job sheets, calls and van stock</dd>
-                </div>
-                <div>
-                  <dt>Checks</dt>
-                  <dd>
-                    {job.kind === "revisite"
-                      ? "Was this part already fitted?"
-                      : "Does the visit match the service history?"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Drafts</dt>
-                  <dd>Next steps for dispatch</dd>
-                </div>
-                <div>
-                  <dt>Never does</dt>
-                  <dd>Cancel a visit without approval</dd>
-                </div>
-              </dl>
+            {ready && (
+              <details className="i-capabilities">
+                <summary>
+                  <ChevronDown size={16} />
+                  What can Churro do?
+                </summary>
+                <Tools title={role} />
+                {(lead || job) && (
+                  <dl className="i-remit">
+                    <div>
+                      <dt>Reads</dt>
+                      <dd>
+                        {lead
+                          ? "Emails, invoices, job sheets and contracts"
+                          : "Schedule, job sheets, calls and van stock"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Checks</dt>
+                      <dd>
+                        {lead
+                          ? "Were the visits covered?"
+                          : job?.kind === "revisite"
+                            ? "Was this part already fitted?"
+                            : "Does the visit match the service history?"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Drafts</dt>
+                      <dd>
+                        {lead
+                          ? "Invoice corrections and a reply"
+                          : "Next steps for dispatch"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Never does</dt>
+                      <dd>
+                        {lead
+                          ? "Issue a refund"
+                          : "Cancel a visit without approval"}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+              </details>
             )}
             {!ready && !privacy && (
               <div className="i-mode p-between">
@@ -837,7 +867,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
             {result && (
               <>
                 <div className="i-story" data-blocked={result.contradiction}>
-                  <Conclusion result={result} />
+                  <Conclusion result={result} steps={steps} />
                   {question?.answered && (
                     <Link className="p-link" href="/brain#coverage">
                       {t("Décision mémorisée", "Remembered decision")} ·{" "}
@@ -866,39 +896,24 @@ export default function Investigation({ id, customer, job, email }: Props) {
                       )}
                     </p>
                   )}
-                  {result.claims.length > 0 && (
-                    <details>
-                      <summary>
-                        <ChevronDown size={16} />
-                        {t("Voir les preuves", "Check the evidence")} ·{" "}
-                        {result.claims.length}
-                      </summary>
-                      {result.claims.map((claim) => (
-                        <div key={claim.id}>
-                          <strong>{claim.text}</strong>
-                          {claim.rowIds.map((rowId) => {
-                            const row = steps
-                              .flatMap((s) => s.rows)
-                              .find((r) => r.rowId === rowId);
-                            return row ? (
-                              <SourceRow key={rowId} row={row} />
-                            ) : (
-                              <code key={rowId}>{rowId}</code>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </details>
-                  )}
                 </div>
                 {question && !question.answered ? (
                   <section className="i-question">
-                    <div className="p-row">
-                      <LockKeyhole size={19} />
-                      {t("À vous de trancher", "Your decision needed")}
-                    </div>
-                    <h2>{question.prompt}</h2>
-                    <p>{question.impact}</p>
+                    <h2>{refund ? refundPrompt : question.prompt}</h2>
+                    {refund ? (
+                      <details>
+                        <summary>
+                          <ChevronDown size={16} />
+                          Why ask?
+                        </summary>
+                        {question.prompt !== refundPrompt && (
+                          <p>{question.prompt}</p>
+                        )}
+                        <p>{question.impact}</p>
+                      </details>
+                    ) : (
+                      <p>{question.impact}</p>
+                    )}
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -909,18 +924,18 @@ export default function Investigation({ id, customer, job, email }: Props) {
                           });
                       }}
                     >
-                      {question.options?.map((opt) => (
+                      {choices?.map((opt) => (
                         <button
                           className="fil-btn secondary"
-                          key={opt}
+                          key={opt.answer}
                           type="button"
-                          aria-pressed={answer === opt}
-                          onClick={() => setAnswer(opt)}
+                          aria-pressed={answer === opt.answer}
+                          onClick={() => setAnswer(opt.answer)}
                         >
-                          {opt}
+                          {opt.label}
                         </button>
                       ))}
-                      {!question.options?.length && (
+                      {!choices?.length && (
                         <textarea
                           maxLength={300}
                           required
@@ -945,7 +960,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
           {(lead || steps.length > 0) && (
             <div className="i-rail">
               {lead && <Phone host={host} />}
-              <Steps steps={steps} />
+              <Steps steps={steps} running={phase === "running"} />
             </div>
           )}
         </div>

@@ -12,7 +12,8 @@ import { groups } from "./queue.ts";
 import { signProposal, verifyProposal } from "./sign.ts";
 import { runInvestigation } from "./agent/investigate.ts";
 import { applyGate } from "./agent/gate.ts";
-import { reviewHistory } from "./lead-review.ts";
+import { coverageChoice, reviewHistory } from "./lead-review.ts";
+import { isRefundQuestion, refundChoices } from "./refund-question.ts";
 import { fill } from "./privacy/fill.ts";
 import type { InvestigateStepEvent, Proposal } from "./types.ts";
 
@@ -60,6 +61,26 @@ test("a covered disputed charge opens its source history, asks once and requires
     assert.equal(review.mode, "checklist");
     assert.ok(review.question);
     assert.equal(review.proposals.length, 0);
+    assert.equal(review.question.prompt, "Two were already paid. Refund them?");
+    assert.equal(isRefundQuestion(review.caseId, review.question, steps), true);
+    assert.equal(isRefundQuestion(review.caseId, review.question, []), false);
+    assert.equal(isRefundQuestion("another-case", review.question, steps), false);
+    const other = { ...review.question, prompt: "Does this visit qualify?" };
+    assert.equal(isRefundQuestion(review.caseId, other, steps), false);
+    const live = { ...other, prompt: "Refund both paid service invoices?" };
+    assert.equal(isRefundQuestion(review.caseId, live, steps), true);
+    assert.equal(refundChoices.length, 3);
+    for (const [index, option] of refundChoices.entries()) {
+      const choice = coverageChoice(option.answer);
+      assert.equal(choice, index);
+      const next = reviewHistory(result, steps, "en", choice);
+      assert.equal(next.question?.answered, option.answer);
+      assert.equal(next.proposals.length, 3);
+      assert.ok(next.proposals.every(verifyProposal));
+      assert.ok(next.proposals[1].why.includes(option.answer));
+    }
+    assert.equal(coverageChoice("unknown"), -1);
+    assert.equal(reviewHistory(result, steps, "en", 99).proposals.length, 0);
     // Four service invoices, plus the annual contract invoices the agent also labels.
     const service = ["LY-F2026-03811", "LY-F2026-04205", "LY-F2025-01279", "LY-F2025-03662"];
     assert.deepEqual(

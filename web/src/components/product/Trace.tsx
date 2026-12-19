@@ -86,12 +86,7 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
   const stations: AgentSystem[] = Array.from(
     new Set(steps.map((step) => step.system)),
   );
-  const stop = result?.question && !result.question.answered;
-  const issue =
-    lead &&
-    stop &&
-    steps.find((s) => s.rows.some((r) => r.rowId === "LY25-4997"));
-  const active = steps.find((s) => s.n === selected) ?? (issue || steps.at(-1));
+  const active = steps.find((s) => s.n === selected) ?? steps.at(-1);
   const at = active ? stations.indexOf(active.system) : 0;
   const track = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement>(null);
@@ -107,6 +102,12 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
         : "smooth",
     });
   }, [at, stations.length]);
+  if (result)
+    return lead ? (
+      <section className="i-trace">
+        <InvoiceClash steps={steps} result={result} />
+      </section>
+    ) : null;
   if (!active)
     return running ? (
       <div className="i-await">
@@ -130,10 +131,7 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
             className="i-runner"
             style={{ left: `${((at + 0.5) * 100) / stations.length}%` }}
           >
-            <Horse
-              size={68}
-              state={stop ? "blocked" : running ? "thinking" : "found"}
-            />
+            <Horse size={68} state={running ? "thinking" : "found"} />
           </div>
           {stations.map((system, index) => {
             const [Icon, title] = mapping[system] ?? mapping.crm;
@@ -161,32 +159,33 @@ export function Trace({ steps, result, running, lead }: TraceProps) {
         </div>
       </div>
       {lead && <InvoiceClash steps={steps} result={result} />}
-      {(running || chosen || !result) && (
-        <div className="i-lookup" key={active.n}>
-          <div className="p-between">
-            <strong>{active.why}</strong>
-            {chosen && (
-              <button className="p-link" onClick={() => setSelected(null)}>
-                {running ? t("Direct", "Live") : t("Fermer", "Close")}
-              </button>
-            )}
-          </div>
-          <p>{active.found}</p>
-          {active.rows.slice(0, chosen ? undefined : 3).map((row, i) => (
-            <SourceRow row={row} key={row.rowId + i} />
-          ))}
-          {!chosen && active.rows.length > 3 && (
-            <button className="p-link" onClick={() => setSelected(active.n)}>
-              {t("Voir les lignes", "Show all rows")} · {active.rows.length}
+      <div className="i-lookup" key={active.n}>
+        <div className="p-between">
+          <strong>{active.why}</strong>
+          {chosen && (
+            <button className="p-link" onClick={() => setSelected(null)}>
+              {running ? t("Direct", "Live") : t("Fermer", "Close")}
             </button>
           )}
         </div>
-      )}
+        <p>{active.found}</p>
+        {active.rows.slice(0, chosen ? undefined : 3).map((row, i) => (
+          <SourceRow row={row} key={row.rowId + i} />
+        ))}
+        {!chosen && active.rows.length > 3 && (
+          <button className="p-link" onClick={() => setSelected(active.n)}>
+            {t("Voir les lignes", "Show all rows")} · {active.rows.length}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
 
-export function Steps({ steps }: Pick<TraceProps, "steps">) {
+export function Steps({
+  steps,
+  running,
+}: Pick<TraceProps, "steps" | "running">) {
   const { t } = useProduct();
   const mapping = systems(t);
   const list = useRef<HTMLOListElement>(null);
@@ -197,8 +196,11 @@ export function Steps({ steps }: Pick<TraceProps, "steps">) {
   }, [steps.length]);
   if (!steps.length) return null;
   return (
-    <section className="i-log" aria-label="Investigation steps">
-      <h2>Churro’s steps</h2>
+    <details className="i-log" open={running}>
+      <summary>
+        <ChevronDown size={16} />
+        Churro’s steps
+      </summary>
       <small>
         {steps.length} lookups ·{" "}
         {
@@ -228,7 +230,7 @@ export function Steps({ steps }: Pick<TraceProps, "steps">) {
           </li>
         ))}
       </ol>
-    </section>
+    </details>
   );
 }
 
@@ -331,23 +333,28 @@ function InvoiceClash({ steps, result }: Pick<TraceProps, "steps" | "result">) {
       </div>
       {prior?.paid && complaint?.date && reply?.date && (
         <section className="i-again">
-          <h3>Why “again”? · May 2025</h3>
           <blockquote>“We will get back to you.”</blockquote>
-          <ol>
-            <li>
-              <time>{date(complaint.date, true)}</time>Customer disputed the
-              charge<code>{complaint.rowId}</code>
-            </li>
-            <li>
-              <time>{date(prior.paid, true)}</time>Invoice paid
-              <code>{prior.id}</code>
-            </li>
-            <li>
-              <time>{date(reply.date, true)}</time>Accounting promised a reply
-              <code>{reply.rowId}</code>
-            </li>
-          </ol>
-          <p>No later reply found in the exported thread.</p>
+          <details>
+            <summary>
+              <ChevronDown size={16} />
+              Why “again”? · May 2025
+            </summary>
+            <ol>
+              <li>
+                <time>{date(complaint.date, true)}</time>Customer disputed the
+                charge<code>{complaint.rowId}</code>
+              </li>
+              <li>
+                <time>{date(prior.paid, true)}</time>Invoice paid
+                <code>{prior.id}</code>
+              </li>
+              <li>
+                <time>{date(reply.date, true)}</time>Accounting promised a reply
+                <code>{reply.rowId}</code>
+              </li>
+            </ol>
+            <p>No later reply found in the exported thread.</p>
+          </details>
         </section>
       )}
       {charges.length > 1 && (
