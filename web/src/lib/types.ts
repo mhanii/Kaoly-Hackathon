@@ -76,3 +76,5 @@ export type QueueGroup = {
   amountType: "visits" | "unpriced" | "refunds" | "annual" | "receivable";
   count: number; cases: QueueCase[];
 };
+
+export type * from "./agent/types.ts";
