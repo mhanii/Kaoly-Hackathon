@@ -118,6 +118,9 @@ main:before{background:radial-gradient(ellipse 58% 33% at 80% 114%,#ff9b4c,#de42
       <defs>
         <linearGradient id="scan" x2="0" y2="1"><stop stop-color="#ff9b44" stop-opacity="0"/><stop offset="1" stop-color="#ff9b44" stop-opacity=".66"/></linearGradient>
         <g id="lock" class="pen"><rect x="-17" y="-4" width="34" height="24" rx="5"/><path d="M-10-4v-8a10 10 0 0 1 20 0v8M0 5v6"/></g>
+        <g id="calendar" class="pen"><rect x="-22" y="-20" width="44" height="42" rx="5"/><path d="M-22-6H22M-11-25v10m22-10v10M-9 7l6 6 12-13"/></g>
+        <g id="phone" class="pen"><path d="M-22-20l10-3 7 15-6 5q5 11 14 14l5-6 15 7-3 10C-3 25-25 3-22-20Z"/></g>
+        <g id="box" class="pen"><path d="M0-25l22 12v26L0 25l-22-12v-26ZM-22-13 0 0l22-13M0 0v25M-11-19l22 13"/></g>
         <g id="envelope" class="pen"><rect x="-30" y="-21" width="60" height="42" rx="5"/><path d="M-29-17L0 4 29-17"/></g>
         <g id="contract" class="pen"><path d="M-20 25v-50H9l12 12v24M9-25v13h12m-31 9H8M-10 5H3m-24 20H1m2-5 6 6 17-18"/></g>
         <g id="sheet" class="pen"><rect x="-22" y="-23" width="44" height="48" rx="3"/><path d="M-21-9H21M-21 3H21M-21 14H21M-7-9v34"/></g>
@@ -409,11 +412,15 @@ const captions=[
   "Brévane bought a Lyon branch. The two systems still disagree.",
   "Personal data is masked before the AI reads it.",
   "The original stays in your vault.",
-  "One word sends Churro looking for earlier charges.",
+  "Churro connects records across Paris and Lyon.",
   "The maintenance contract covers travel.",
   "Lyon billed the customer anyway.",
   "Three more charges surface in the records.",
   "Two unpaid. Two already paid.",
+  "A technician checks parts, not invoices.",
+  "A dispatcher can confirm or cancel a visit.",
+  "An accountant reviews corrections up to €3,000.",
+  "The director decides on refunds and rules.",
   "The contract is silent on misuse.",
   "The director’s answer applies to this case.",
   "Preview: 328 cases would change hands.",
@@ -427,9 +434,9 @@ const captions=[
   "churro.ai"
 ];
 const acts=['The email','The investigation','Your rules'];
-const actStarts=[0,3,8];
+const actStarts=[0,3,12];
 let playing=false;
-const chapters = ["The complaint","Masking","The vault","Again","The contract","The disputed invoice","Four invoices","What’s at stake","The missing rule","A human decision","Preview","Version 2","Undo","No change","Next","The draft","Approval","The phone rings","churro.ai"];
+const chapters = ["The complaint","Masking","The vault","Again","The contract","The disputed invoice","Four invoices","What’s at stake","Technician","Dispatcher","Accountant","Director","The missing rule","A human decision","Preview","Version 2","Undo","No change","Next","The draft","Approval","The phone rings","churro.ai"];
 const last = chapters.length-1, nav = document.querySelector("nav");
 const stops = chapters.map((name,start) => {
   const button = document.createElement("button");
@@ -528,13 +535,13 @@ function compose(phone,box){
   // Screen coordinates are in design units. The thread follows the hooves,
   // even as the mail shrinks into the route and the receipts fan out.
   const route=phone?[
-    [185,590,157],[185,590,157],[185,590,148],[65,407,133],[181,407,143],
-    [308,419,105],[81,567,92],[184,500,158],[129,491,192],
+    [185,590,157],[185,590,157],[185,590,148],[65,407,133],[206,399,138],
+    [308,401,105],[81,567,92],[184,500,158],[49,570,113],[139,570,120],[230,570,120],[319,570,113],[129,491,192],
     [129,491,174],[185,581,135],[277,581,144],[83,581,144],[185,585,172],[185,585,169],
     [185,533,139],[185,533,143],[54,430,94],[185,426,257]
   ]:[
-    [949,492,330],[920,552,226],[898,567,223],[165,434,276],[464,434,196],
-    [1032,434,253],[600,558,142],[600,520,240],[336,480,310],
+    [949,492,330],[920,552,226],[898,567,223],[165,434,276],[695,425,185],
+    [1085,425,219],[600,558,142],[600,520,240],[173,545,278],[199,545,305],[192,545,285],[196,545,286],[336,480,310],
     [336,480,290],[964,518,288],[972,518,292],[963,518,264],[983,505,367],[973,511,313],
     [937,483,296],[937,483,306],[324,436,239],[600,420,367]
   ];
@@ -554,23 +561,24 @@ function compose(phone,box){
   canvas.style.width=canvas.style.height=side+'px';
   paints.push(t=>{
     const [x,y,s]=interpolate(t);
-    const running=(t>1.04&&t<1.89)||(t>2.32 && t<5.72)||(t>6.17 && t<7.7)||(t>9.2 && t<9.84)||(t>16.34 && t<16.95);
+    const running=(t>1.04&&t<1.89)||(t>2.32 && t<5.72)||(t>6.17 && t<7.7)||(t>13.2 && t<13.84)||(t>20.34 && t<20.95);
     let state=running?'thinking':'idle', ms=t*1180;
     if(t<.25 || (t>1.89&&t<2.32))state='listening';
     if(t>=5.72&&t<6.17){state='found';ms=(t-5.72)*1050}
-    if(t>=7.7&&t<8.64){state='blocked';ms=(t-7.7)*1330}
-    if(t>=8.64&&t<=9.2){state='found';ms=(t-8.64)*900}
-    if(t>=12.62&&t<13.59){state='blocked';ms=(t-12.62)*1050}
-    if(t>=13.6&&t<14.3){state='approved';ms=(t-13.6)*1000}
-    if(t>=10.56&&t<=11.34){state='approved';ms=(t-10.56)*900}
-    if(t>=15.56&&t<=16.34){state='approved';ms=(t-15.56)*900}
-    if(t>=16.95)state=t>17.16&&t<17.88?'thinking':'listening';
+    if(t>=7.7&&t<11.7)state=t%1>.15&&t%1<.84?'thinking':'listening';
+    if(t>=11.7&&t<12.64){state='blocked';ms=(t-11.7)*1330}
+    if(t>=12.64&&t<=13.2){state='found';ms=(t-12.64)*900}
+    if(t>=16.62&&t<17.59){state='blocked';ms=(t-16.62)*1050}
+    if(t>=17.6&&t<18.3){state='approved';ms=(t-17.6)*1000}
+    if(t>=14.56&&t<=15.34){state='approved';ms=(t-14.56)*900}
+    if(t>=19.56&&t<=20.34){state='approved';ms=(t-19.56)*900}
+    if(t>=20.95)state=t>21.16&&t<21.88?'thinking':'listening';
     Horse.draw(canvas,state,ms);
     const left=(box.width-W*scale)/2+(x-s/2)*scale;
     const top=(box.height-H*scale)/2+(y-s*48/56)*scale;
-    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98||t>9.85&&t<16.48?' translateX(100%) scaleX(-1)':'');
+    canvas.style.transform=move(Math.round(left),Math.round(top),s*scale/side)+(t<1.32||t>2.36&&t<2.98||t>13.85&&t<20.48?' translateX(100%) scaleX(-1)':'');
     $('glow').style.transform=move((x-C)*scale*.68,(y-H*.76)*scale*.68);
-    track.style.opacity=(1-phase(t,16.3,17)*.65)*(.45+.55*phase(t,2.38,3));
+    track.style.opacity=(1-phase(t,20.3,21)*.65)*(.45+.55*phase(t,2.38,3));
   });
 
   // Act I. The email has a structured sender but no phone or contact in its body.
@@ -626,28 +634,35 @@ function compose(phone,box){
   layer(3,3,text(C,p(198,231),'“Encore”',p(62,122),'accent display',660)+
     path(p('M93 212 Q185 206 277 212','M412 253 Q600 239 788 253'),4)+
     text(C,p(244,300),'“Again.”',p(19,29),'muted'));
-  sub(3,'Churro checks the records.',p(580,620));
-  const stations=[['envelope','Inbox'],['contract','Contracts'],['sheet','Job sheets'],['receipt','EBP']];
+
+  // Paris and Lyon sit on two receding shelves. Only sources used in the
+  // investigation light up; calls and stock remain in the landscape.
+  const stations=[['calendar','Schedule'],['phone','Calls'],['box','Stock'],['contract','Contracts'],['sheet','Job sheets'],['receipt','Invoices']];
+  const railY=p(449,493);
+  layer(3,5,repeat(5,i=>'<path d="M0 '+(railY+i*p(32,29))+'H'+W+'" stroke="#ffffff19"/>')+
+    repeat(21,i=>'<path d="M'+i*W/20+' '+railY+'l'+(i-10)*p(5,13)+' 126" stroke="#ffffff14"/>'),()=>'', 'back');
+  ['Paris','Lyon'].forEach((name,i)=>layer(3,5,label(p(90,302)+i*W/2,railY-10,name.toUpperCase(),'accent',p(12,16))));
   stations.forEach(([symbol,name],i)=>{
-    const x=p(45+i*93,150+i*300);
-    const station=(color,kind)=>icon(symbol,0,0,p(.62,.91),color)+text(0,p(46,66),name,p(15,24),kind,580);
-    const pose=t=>move(x+(1-phase(t,2.38,3))*W*.55,p(471,500)+phase(t,5.11,5.65)*120);
-    const unlit=layer(2.85,5,station('#aaa59e','muted'),pose);
-    const lit=layer(2.85,5,station(orange,'accent'),pose);
+    const x=W*(i+.5)/6, y=railY+p(49,54), width=p(54,164),h=p(54,61);
+    const active=layer(3,5,rect(-width/2,-h/2+6,width,h,'#6e2b0c',p(6,11))+rect(-width/2,-h/2,width,h,orange,p(6,11))+icon(symbol,0,0,p(.52,.72),black));
+    const dim=layer(3,5,rect(-width/2,-h/2+6,width,h,'#161414',p(6,11))+rect(-width/2,-h/2,width,h,'#272321',p(6,11),'#705039')+icon(symbol,0,0,p(.52,.72),'#e1d4c8'));
+    layer(3,5,lines(x,y+p(54,72),phone&&name==='Job sheets'?'Job|sheets':name,p(12,22),'muted',550));
     paints.push(t=>{
-      if(t<2.35||t>5.6)return;
-      const f=phase(interpolate(Math.max(3,t))[0],x-p(50,100),x);
-      unlit.style.opacity*=1-f;
-      lit.style.opacity*=f;
+      if(t<2.3||t>5.7)return;
+      const f=i<3?0:phase(t,3.35+(i-3)*.53,3.95+(i-3)*.51);
+      const enter=1-phase(t,2.37+i*.04,2.72+i*.04);
+      const tilt=(i-2.5)*enter*9;
+      active.style.opacity*=f;dim.style.opacity*=1-f;
+      active.style.transform=dim.style.transform=move(x,y+enter*74-9*f)+' rotate('+tilt+'deg)';
     });
   });
   title(4,p('Travel is|covered.','Travel is covered.'));
   layer(4,4,label(C,p(173,150),'CT-LY-1444   /   PREMIUM')+
     text(C,p(219,208),'Travel · Labour · Parts',p(27,46),'display',580)+
     text(C,p(255,251),'All five machines',p(18,26),'muted'));
-  sub(4,'Active since 1 May 2023.',p(580,620));
+
   title(5,p('The disputed|invoice.','The disputed invoice.'));
-  sub(5,'The customer only mentioned this one.',p(580,620));
+
 
   // Keep the original receipt in view as three more peel out from behind it.
   title(6,p('One invoice|becomes four.','One invoice becomes four.'));
@@ -673,30 +688,58 @@ function compose(phone,box){
   title(7,p('Pause the|reminders.','Pause the reminders.'));
   ['Unpaid','Paid'].forEach((state,i)=>{
     const x=p(C,i?922:278),y=p(169+i*105,218);
-    layer(7,7,label(0,0,state.toUpperCase())+
+    layer(7,7,label(0,0,'2 '+state.toUpperCase())+
       text(0,p(48,105),i?'€515.30':'€405.66',p(49,96),'number',620)+
       text(0,p(74,155),i?'Review for refund':'Do not collect',p(18,28),'muted'),
       t=>move(x,y+40*(1-phase(t,6.4,7))));
   });
   sub(7,'Including VAT.',p(553,605));
 
+  // One actor per stop. Cells snap on or lock in place; a scrub picks the same set.
+  const jobs=['Technician','Dispatcher','Accountant','Director'];
+  const tools=[['Job sheets',15],['Stock',11],['Schedule',11],['Calls',10],['Invoices',12],['Contracts',12],['Email',12],['Rules',12]];
+  const cardX=p(C,758), cardY=p(218,305), tileW=p(169,363), tileH=p(47,72);
+  layer(8,11,lines(C,p(57,80),'Same agent. Different tools.',p(27,62),'display',610)+
+    label(C,p(94,126),'NEXT   /   ACCESS BY JOB TITLE','accent',p(11,15)));
+  const jobX=i=>p(48+91*i,155+293*i),jobY=p(142,185);
+  jobs.forEach((name,i)=>{
+    layer(8,11,text(jobX(i),jobY,name,p(15,30),'muted',550));
+    layer(8+i,8+i,rect(-p(45,134),-p(23,40),p(90,268),p(35,60),orange,30)+text(0,0,name,p(15,30),'dark',640),()=>move(jobX(i),jobY));
+  });
+  tools.forEach(([tool,mask],i)=>{
+    const x=cardX+(i%2-.5)*(tileW+p(10,20)),y=cardY+Math.floor(i/2)*(tileH+p(6,11));
+    const half=tileW/2,unit=p(.41,.63);
+    const chip=on=>rect(-half,-tileH/2,tileW,tileH,on?ivory:'#191716',p(8,13),on?'none':'#4e4640')+
+      icon(on?'check':'lock',-half+p(22,38),0,on?unit*1.84:unit,on?'#ad4400':'#a49d96')+
+      text(-half+p(44,75),p(6,10),tool,p(18,30),on?'left dark':'left muted',570);
+    const off=layer(8,11,chip(false),()=>move(x,y));
+    const on=layer(8,11,chip(true));
+    paints.push(t=>{
+      if(t<7.32||t>11.68)return;
+      const time=Math.min(3,Math.max(0,t-8+.11-(i%4)*.055));
+      const floor=Math.floor(time),v=phase(time-floor,.24,.79);
+      const f=mix((mask>>floor)&1,(mask>>Math.min(3,floor+1))&1,v);
+      off.style.opacity*=1-f;on.style.opacity*=f;
+      on.style.transform=move(x,y+12*(1-f),1-.13*(1-f)+.06*Math.sin(f*Math.PI));
+    });
+  });
   // A missing exclusion is a question, not an invitation to invent policy.
-  title(8,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
-  title(9,p('The director|decides.','The director decides.'));
-  const gateX=t=>p(252,533)+W*.55*(1-phase(t,7.28,7.96)-phase(t,9.18,9.77)),gateY=p(491,480);
-  layer(7.83,9.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
+  title(12,p('Does Premium|cover a usage issue?','Does Premium cover a usage issue?'),p(34,62));
+  title(13,p('The director|decides.','The director decides.'));
+  const gateX=t=>p(252,533)+W*.55*(1-phase(t,11.28,11.96)-phase(t,13.18,13.77)),gateY=p(491,480);
+  layer(11.83,13.23,rect(-6,-112,12,112,ivory,3)+rect(-18,-6,36,6,ivory,1)+rect(-11,-107,22,22,orange,3),
     t=>move(gateX(t),gateY,p(.69,1)));
-  layer(7.83,9.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
-    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,8.58,8.98)}deg)`);
+  layer(11.83,13.23,rect(-4,-10,120,20,ivory,3)+repeat(5,i=>rect(i*22+6,-10,12,20,orange)),
+    t=>move(gateX(t),gateY-p(66,96),p(.69,1))+` rotate(${-90*phase(t,12.58,12.98)}deg)`);
   const qx=p(C,856),qy=p(180,198);
-  layer(8,9,label(qx,qy,'LY25-4997   /   €289.20')+
+  layer(12,13,label(qx,qy,'LY25-4997   /   €289.20')+
     text(qx,qy+p(42,66),'“problème d’utilisation”',p(29,43),'display',590)+
     text(qx,qy+p(69,106),'“usage issue”',p(17,24),'muted',460));
-  sub(8,'The contract doesn’t say. Churro asks.',p(555,590));
+  sub(12,'The contract doesn’t say. Churro asks.',p(555,590));
   const decision=(wide,words,checked)=>rect(-wide/2,-26,wide,52,checked?orange:ivory,26)+
     (checked?icon('check',-wide/2+28,0,.9,black):'')+text(checked?11:0,8,words,22,'dark',640);
-  layer(8.83,9,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
-  sub(9,'Next: save as a standing rule.',p(555,590));
+  layer(12.83,13,decision(278,'Yes, it’s covered.',true),()=>move(qx,qy+p(117,177),p(.82,1)));
+  sub(13,'Next: save as a standing rule.',p(555,590));
 
   // Act III. Replayed from interpret/preview/apply/undo on the default brain.
   // Undo is a new revision, never a silent return to version one.
@@ -720,21 +763,21 @@ function compose(phone,box){
       });
     });
   }
-  title(10,p('Write a rule|in plain words.','Write a rule in plain words.'));
-  typeRule(10,'DIRECTOR   /   COMPANY BRAIN','Send Lyon disputes|to Paris accounting');
+  title(14,p('Write a rule|in plain words.','Write a rule in plain words.'));
+  typeRule(14,'DIRECTOR   /   COMPANY BRAIN','Send Lyon disputes|to Paris accounting');
   const owners=['Lyon','Paris'];
   const branchX=i=>p(82+206*i,201+i*420);
   const branchY=p(366,447);
-  title(11,p('Approved.','Approved.'));
-  title(12,p('Undo.','Undo.'));
-  layer(10,12,owners.map((o,i)=>rect(branchX(i)-p(76,160),branchY-p(65,82),p(152,320),p(121,162),'#171411',14,'#62442f')+
+  title(15,p('Approved.','Approved.'));
+  title(16,p('Undo.','Undo.'));
+  layer(14,16,owners.map((o,i)=>rect(branchX(i)-p(76,160),branchY-p(65,82),p(152,320),p(121,162),'#171411',14,'#62442f')+
     text(branchX(i),branchY-p(35,39),o,p(20,29),'muted',520)).join(''));
-  const transfer=t=>phase(t,10.16,10.95)-phase(t,11.16,11.95);
+  const transfer=t=>phase(t,14.16,14.95)-phase(t,15.16,15.95);
   // The points form a current, not one point per record. Counts conserve 328.
-  const stream=layer(10,12,repeat(52,i=>rect(0,0,5+i%4,5+i%4,i%3?orange:'#ffd38c',1)));
-  const balances=[0,1].map(i=>layer(10,12,text(branchX(i),branchY+p(34,52),i?'0':'328',p(58,91),'number',610)).firstChild);
+  const stream=layer(14,16,repeat(52,i=>rect(0,0,5+i%4,5+i%4,i%3?orange:'#ffd38c',1)));
+  const balances=[0,1].map(i=>layer(14,16,text(branchX(i),branchY+p(34,52),i?'0':'328',p(58,91),'number',610)).firstChild);
   paints.push(t=>{
-    if(t<9.3||t>12.7)return;
+    if(t<13.3||t>16.7)return;
     const f=transfer(t), count=Math.round(f*328);
     balances[0].textContent=328-count;balances[1].textContent=count;
     Array.from(stream.children).forEach((el,i)=>{
@@ -743,24 +786,24 @@ function compose(phone,box){
       el.style.transform=move(mix(branchX(0),branchX(1),u),branchY-arc*(p(33,53)+(i*17%53)));
     });
   });
-  layer(11,12,label(p(C,408),p(155,172),'LYON DISPUTES   /   ACCOUNTING')+
+  layer(15,16,label(p(C,408),p(155,172),'LYON DISPUTES   /   ACCOUNTING')+
     path(p('M68 214H302','M177 251H639'),2)+
     ['v1 · Lyon','v2 · Paris','v3 · Undo'].map((name,i)=>{
       const x=p(68+i*117,177+231*i),y=p(214,251);
       return rect(x-7,y-7,14,14,orange)+text(x,y+p(36,54),name,p(16,26),'',570);
     }).join(''));
-  layer(11,12,rect(-13,-13,26,26,'none',3,ivory),t=>move(p(185,408)+p(117,231)*phase(t,11.12,11.96),p(214,251)));
-  title(13,p('A request|that stops here.','A request that stops here.'));
-  typeRule(13,'TECHNICIAN   /   REQUEST','Let the agent email|customers their full IBAN');
-  layer(13,13,rect(-1,-5,4,p(101,130),'#ff8553')+
+  layer(15,16,rect(-13,-13,26,26,'none',3,ivory),t=>move(p(185,408)+p(117,231)*phase(t,15.12,15.96),p(214,251)));
+  title(17,p('A request|that stops here.','A request that stops here.'));
+  typeRule(17,'TECHNICIAN   /   REQUEST','Let the agent email|customers their full IBAN');
+  layer(17,17,rect(-1,-5,4,p(101,130),'#ff8553')+
     text(18,p(10,21),'No rule changed.',p(22,35),'left accent',610)+
     lines(18,p(46,69),'“Which single rule should change,|and to what value?”',p(17,27),'left',460),t=>{
-      const k=phase(t,12.69,13);
+      const k=phase(t,16.69,17);
       return move(p(15,64)+Math.sin(k*18)*9*(1-k),p(312,381));
     });
-  title(14,p('A safer draft.','A safer draft.'));
+  title(18,p('A safer draft.','A safer draft.'));
   const ax=p(C,412),ay=p(262,310);
-  layer(14,14,rect(-p(174,331),-p(127,148),p(348,662),p(254,296),'#1c1916',18,'#775038')+
+  layer(18,18,rect(-p(174,331),-p(127,148),p(348,662),p(254,296),'#1c1916',18,'#775038')+
     label(0,p(-83,-93),'NEXT   /   PROPOSED CHECK')+
     text(0,p(-37,-31),'Use a masked IBAN',p(24,38),'display',520)+
     text(0,p(17,39),'[IBAN]',p(34,49),'code accent',650)+
@@ -768,36 +811,36 @@ function compose(phone,box){
   // Only an approved template gets the invoice reference back. Its field
   // comes from fill() above, not from generated free text.
   const [greeting,field,stop]=example.reply;
-  title(15,p('Ready for|review.','Ready for review.'));
-  title(16,p('A human|approves.','A human approves.'));
+  title(19,p('Ready for|review.','Ready for review.'));
+  title(20,p('A human|approves.','A human approves.'));
   const dx=p(C,376),dy=p(263,326),dw=p(352,680),dh=p(240,342);
   const px=p(209,686),py=p(264,298),pw=p(225,305),ph=p(340,364);
   const replyPos=t=>{
-    const f=phase(t,16.14,16.71);
+    const f=phase(t,20.14,20.71);
     const arc=p(44,125)*Math.sin(f*Math.PI);
-    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,16.14,16.48));
+    return move(mix(dx,px,f),mix(dy,py,f)-arc,1-.82*phase(t,20.14,20.48));
   };
-  layer(15,16.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
+  layer(19,20.18,rect(-dw/2,-dh/2,dw,dh,ivory,16)+
     icon('envelope',p(-142,-287),p(-90,-124),p(.45,.69),'#a93b08')+
     label(p(-116,-247),p(-85,-118),'BRÉVANE   /   REPLY','left sub')+
     rect(-dw*.44,p(-68,-91),dw*.88,1,'#d6d1ca')+
     lines(0,p(-38,-34),greeting.text.trim().replace(' la facture',p('|la facture',' la facture')),p(21,32),'dark',570),
     replyPos);
-  shutters(15,t=>replyPos(t)+move(0,p(17,20)),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
+  shutters(19,t=>replyPos(t)+move(0,p(17,20)),dw*.87,p(20,30),`{{${field.variable}}}${stop.text}`,field.text+stop.text,true);
   const buttonY=p(77,107);
-  layer(15,15,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
-    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,15.1,15.27))));
-  layer(15.75,16,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
-  layer(15,15.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,15,15.27)*24,dy+buttonY+16-phase(t,15,15.27)*15,p(.74,1)));
-  sub(15,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
-  sub(16,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
+  layer(19,19,decision(226,'Approve reply',false)+rect(-113,-26,226,52,'none',26,'#635e54'),
+    t=>move(dx,dy+buttonY,p(.83,1)*(1-.06*phase(t,19.1,19.27))));
+  layer(19.75,20,decision(226,'Approved',true),t=>replyPos(t)+move(0,buttonY,p(.83,1)));
+  layer(19,19.02,icon('pointer',0,0,1,black),t=>move(dx+p(64,88)-phase(t,19,19.27)*24,dy+buttonY+16-phase(t,19,19.27)*15,p(.74,1)));
+  sub(19,p('Invoice corrections and a refund|review await approval.','Invoice corrections and a refund review await approval.'));
+  sub(20,p('Approval logged. The system|fills in the invoice number.','Approval logged. The system fills in the invoice number.'));
 
-  title(17,'The phone rings.');
+  title(21,'The phone rings.');
   const ring=t=>{
-    const f=phase(t,16.33,17);
+    const f=phase(t,20.33,21);
     return move(px,py+45*(1-f),.6+.4*f)+` rotate(${Math.sin(f*23)*7*(1-f)}deg)`;
   };
-  layer(17,17,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
+  layer(21,21,rect(-pw/2,-ph/2,pw,ph,'#0d0d0c',36,'#878581')+
     rect(-pw/2+6,-ph/2+6,pw-12,ph-12,'#24211e',31,'#413d36')+
     rect(-39,-ph/2+14,78,17,'#080807',10)+rect(-44,ph/2-19,88,4,'#acaaa5',2)+
     icon('envelope',0,p(-99,-106),p(.74,.91),orange)+
@@ -806,17 +849,17 @@ function compose(phone,box){
     lines(0,p(7,16),greeting.text.trim().replace(', ',',|').replace(' la facture','|la facture')+'|'+field.text+stop.text,p(18,23),'dark',570),ring);
   for(const side of [-1,1])for(let k=0;k<3;k++){
     const r=p(14,28)+k*p(9,17);
-    layer(16.84+k*.13,17.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
-      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,16.55,17)*.28));
+    layer(20.84+k*.13,21.2,path(`M0 -${r} Q${side*r} 0 0 ${r}`,p(2,4)),
+      t=>move(px+side*(pw/2+p(8,20)+k*p(7,16)),py-p(47,20),.72+phase(t,20.55,21)*.28));
   }
-  sub(17,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(467,515),p(17,23));
-  title(18,p('It finds the truth,|whoever it favours.','It finds the truth, whoever it favours.'),p(35,62));
-  layer(18,18,repeat(28,i=>rect(0,0,5+i%7,5+i%7,i%2?orange:'#ffbb6b')),
+  sub(21,p('“We’re correcting invoice|LY-F2026-03811.”','“We’re correcting invoice LY-F2026-03811.”'),p(467,515),p(17,23));
+  title(22,p('It finds the truth,|whoever it favours.','It finds the truth, whoever it favours.'),p(35,62));
+  layer(22,22,repeat(28,i=>rect(0,0,5+i%7,5+i%7,i%2?orange:'#ffbb6b')),
     ()=>'', 'back');
   const sparks=$('back').lastElementChild;
   paints.push(t=>{
-    if(t<17.25)return;
-    const f=phase(t,17.25,18);
+    if(t<21.25)return;
+    const f=phase(t,21.25,22);
     Array.from(sparks.children).forEach((e,i)=>{
       const a=i*2.4, d=f*(.65+.35*(i%4)/3);
       e.style.transform=move(C+Math.cos(a)*W*.43*d,p(288,274)+Math.sin(a)*p(148,151)*d);
@@ -862,7 +905,7 @@ function interrupt(){
 function go(beat){
   interrupt();
   const from=position, to=Math.max(0,Math.min(last,beat)), then=performance.now();
-  const scrambles=[1,10,13,16].includes(Math.ceil(Math.max(from,to)));
+  const scrambles=[1,14,17,20].includes(Math.ceil(Math.max(from,to)));
   const ms=reduced.matches||Math.abs(from-to)>1.1?0:scrambles?2000:1100;
   destination=to;
   function glide(now){
