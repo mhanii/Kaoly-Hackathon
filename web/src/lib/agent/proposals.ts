@@ -289,7 +289,7 @@ export function analyzeCaseDeterministic(
       makeEvidence(invTarget.id, returnedRows, invTarget.file, `${eurEn(primary.charged)} excl. VAT`),
       ...(primary.sheet ? [makeEvidence(primary.sheet.id, returnedRows, "interventions_lyon", translateSourceText(primary.sheet.observations))] : []),
       ...(primary.visit ? [makeEvidence(primary.visit.id, returnedRows, "interventions_idf", translateSourceText(primary.visit.report))] : []),
-      ...(primary.contract ? [makeEvidence(primary.contract.contrat_id, returnedRows, "contrats_maintenance", `${primary.contract.formule} (${primary.contract.statut === "actif" ? "active" : primary.contract.statut})`)] : []),
+      ...(primary.contract ? [makeEvidence(primary.contract.contrat_id, returnedRows, "contrats_maintenance", `${term(primary.contract.formule)} (${term(primary.contract.statut)})`)] : []),
       ...(emailObj ? [makeEvidence(emailObj.id, returnedRows, "courriels", translateSourceText(emailObj.body))] : []),
     ];
 
@@ -384,8 +384,8 @@ export function analyzeCaseDeterministic(
       storyParts.push(
         `Lyon EBP billed ${eurEn(primary.charged)} excl. VAT on ${invTarget.id} (${primary.sheet?.id ?? ""}), whereas 2026 rules give ${eurEn(primary.expected.totalHt)} excl. VAT (overcharged by ${eurEn(primary.delta)} excl. VAT). ` +
         (essentielPartial
-          ? `Note: customer claims Essentiel covers labour — Essentiel covers travel (€69.00) only; labour (${eurEn(primary.expected.totalHt)} excl. VAT) remains billed.`
-          : `Active contract ${primary.contract?.contrat_id ?? ""} (${primary.contract?.formule ?? ""}) applies.`),
+          ? `Note: customer claims Essential covers labour — Essential covers travel (€69.00) only; labour (${eurEn(primary.expected.totalHt)} excl. VAT) remains billed.`
+          : `Active contract ${primary.contract?.contrat_id ?? ""} (${term(primary.contract?.formule ?? "")}) applies.`),
       );
       claims.push(claim("c-overcharge", storyParts[storyParts.length - 1], [invTarget.id, ...(primary.sheet ? [primary.sheet.id] : []), ...(primary.contract ? [primary.contract.contrat_id] : []), ...(emailObj ? [emailObj.id] : [])], returnedRows));
 

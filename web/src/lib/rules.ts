@@ -61,6 +61,7 @@ export type PriceResult = {
 export function priceVisit(i: PriceInput): PriceResult {
   const r = RATES[i.agency];
   const plan = i.contract?.active ? i.contract.plan : null;
+  const tier = plan === "Confort" ? "Comfort" : plan === "Essentiel" ? "Essential" : plan;
   const isReturn = i.kind === "revisite";
   const lines: Line[] = [];
   const covered: string[] = [];
@@ -69,16 +70,16 @@ export function priceVisit(i: PriceInput): PriceResult {
     if (coveredBy) covered.push(coveredBy);
   };
   if (i.clientAbsent) {
-    add(`Travel · ${r.label}`, 1, r.travel, plan ? `${plan}: customer absent, no charge` : isReturn ? "Return visit: never charge for travel twice" : undefined);
+    add(`Travel · ${r.label}`, 1, r.travel, plan ? `${tier}: customer absent, no charge` : isReturn ? "Return visit: never charge for travel twice" : undefined);
   } else {
     // Travel: included in every plan; a return trip is never billed again.
     add(`Travel · ${r.label}`, 1, r.travel,
-      isReturn ? "Return visit: never charge for travel twice" : plan ? `${plan}: travel included` : undefined);
+      isReturn ? "Return visit: never charge for travel twice" : plan ? `${tier}: travel included` : undefined);
     // Labour: Confort and Premium include it; on a return, only out-of-contract customers pay it.
     const h = billableHours(i.minutes);
     add(`Labour (${h} h)`, h, r.hour,
-      plan === "Confort" || plan === "Premium" ? `${plan}: labour included`
-        : isReturn && plan ? `${plan}: return labour included` : undefined);
+      plan === "Confort" || plan === "Premium" ? `${tier}: labour included`
+        : isReturn && plan ? `${tier}: return labour included` : undefined);
     // Parts: only Premium includes them.
     for (const p of i.parts) add(p.label, p.qty, p.sellHt, plan === "Premium" ? "Premium: parts included" : undefined);
   }
@@ -294,7 +295,7 @@ export const RULES = {
   part_missing: { id: "R-PIECE-ABSENTE", text: "If neither warehouse nor van has the part, order it before scheduling a return." },
   contract_expired: { id: "R-CONTRAT-ECHU", text: "Confirm or bill the visit if the contract is no longer active." },
   invoice: { id: "R-FACTURE-2026", text: "2026 rates without a contract: fixed travel charge, labour rounded up to half hours (one hour minimum), parts at catalogue prices. Never bill travel twice." },
-  invoice_block: { id: "R-CONTRAT-COUVERTURE", text: "All plans cover travel and return labour. Confort and Premium cover initial labour. Premium also includes parts. Never bill travel twice." },
+  invoice_block: { id: "R-CONTRAT-COUVERTURE", text: "All plans cover travel and return labour. Comfort and Premium cover initial labour. Premium also includes parts. Never bill travel twice." },
   close: { id: "R-CLOTURE", text: "Close the job when the technician confirms the fault is fixed." },
   quote: { id: "R-DEVIS-REMPLACEMENT", text: "Draft a quote when the technician recommends replacing the unit." },
   order: { id: "R-COMMANDE-PIECE", text: "Reserve or order the required part once the catalogue reference is confirmed." },
@@ -345,7 +346,7 @@ export function proposalsFromFacts(job: PlanJob, ctx: ThreadCtx, facts: Facts, c
   const out: ProposalDraft[] = [];
   const byRef = new Map(catalogue.map((c) => [c.ref, c]));
   const contract = ctx.contract && job.contract ? { plan: ctx.contract.plan, active: ctx.contract.active } : null;
-  const contractEv: Evidence[] = ctx.contract ? [{ file: "contrats_maintenance", rowId: ctx.contract.id, quote: `${ctx.contract.plan}, ${ctx.contract.status}` }] : [];
+  const contractEv: Evidence[] = ctx.contract ? [{ file: "contrats_maintenance", rowId: ctx.contract.id, quote: `${ctx.contract.plan === "Confort" ? "Comfort" : ctx.contract.plan === "Essentiel" ? "Essential" : ctx.contract.plan}, ${ctx.contract.status}` }] : [];
   if (facts.missing.some(q => q.includes("catalogue"))) return [];
   const knownParts = facts.parts.filter((p) => p.ref && byRef.get(p.ref));
   const unknownParts = facts.parts.filter((p) => !p.ref);

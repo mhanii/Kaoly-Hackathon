@@ -104,7 +104,7 @@ export function email(body: string) {
     return "Hello, I don’t understand this invoice. Our contract covers labour.";
   const plan = body.match(/sous contrat (Essentiel|Confort|Premium)/);
   if (plan)
-    return `Hello, we have a ${plan[1]} contract. Travel and labour are included. Please send us a credit note.`;
+    return `Hello, we have a ${term(plan[1])} contract. Travel and labour are included. Please send us a credit note.`;
   const reminder = amounts(body).match(
     /facture (\S+) du (\d+)\/(\d+)\/(\d+) d'un montant de (€[\d,.]+ excl. VAT)/,
   );
@@ -136,7 +136,7 @@ export function dispatch(s: string) {
       /^Pièce (\S+) reçue, retour planifié avec client \(origine /,
       "Part $1 received. Return scheduled with customer (original job ",
     )
-    .replace("Visite préventive contractuelle", "Contract maintenance")
+    .replace("Visite préventive contractuelle", "Contract maintenance").replace(" - Confort)"," - Comfort)").replace(" - Essentiel)"," - Essential)")
     .replace(
       "Technicien en route ou sur site (export 01/12 09:30).",
       "Technician travelling or on site (1 Dec 2026 export at 09:30).",

@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   if (error) return error;
 
   let raw: unknown;
-  try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
+  try { raw = await readJson(req, 100_000); } catch { return fail("Unreadable request."); }
 
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return fail(zodMessage(parsed.error));
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
   const { proposal, auditEntry } = parsed.data;
   const customer = resolveCustomer(proposal.threadId);
   if (!customer) {
-    return fail("Dossier inconnu : impossible d'écrire dans Odoo.", 404);
+    return fail("Unknown case. Nothing written to Odoo.", 404);
   }
 
   const result = await syncApprovedProposalToOdoo({
