@@ -21,6 +21,7 @@ import { agentForProposalKind } from "@/components/desk/agents";
 import { Agent, branch, useProduct, useRuleRefresh, type T } from "./common";
 import { equipment, part, fieldRule } from "./language";
 import { OdooDraftButton } from "./OdooDraftButton";
+import "./BrainQueue.css";
 import "./case.css";
 
 type Props = {
@@ -500,7 +501,7 @@ export default function Case({
   const note = thread && notes[thread.id];
   if (!job && !item)
     return (
-      <main className="product p-empty">
+      <main className="product c-page p-empty">
         <h2>
           {t(
             "Hors file selon les règles actuelles",
@@ -513,7 +514,7 @@ export default function Case({
       </main>
     );
   return (
-    <main className="product c-case">
+    <main className="product c-page c-case">
       <div className="p-between">
         <Link
           className="p-link"

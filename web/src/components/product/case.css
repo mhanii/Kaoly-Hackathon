@@ -412,3 +412,31 @@
     font-size: 14px;
   }
 }
+
+/* Dark workspace: the case page uses the same colours as the queue and Churro's screen. */
+.c-page .fil-card {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.c-page .c-rule {
+  background: #1e1d1a;
+}
+.c-page .c-rule[data-block="true"] {
+  background:
+    repeating-linear-gradient(-45deg, #ff986e66 0px 4px, transparent 4px 9px)
+      left / 9px 100% no-repeat,
+    #2a1812;
+}
+.c-page .c-rule[data-block="true"] * {
+  color: #ffb497;
+}
+.c-page .fil-btn.secondary {
+  background: transparent;
+  border-color: var(--line);
+  border-radius: 99px;
+  color: var(--ink);
+}
+.c-page .fil-btn.secondary:not(:disabled):hover {
+  background: var(--tint);
+}

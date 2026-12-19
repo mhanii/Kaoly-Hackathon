@@ -1085,3 +1085,69 @@ a.ticket-source:hover span {
     display: none;
   }
 }
+
+.team-row {
+  overflow: hidden;
+  margin-block: 48px 72px;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.team-track {
+  display: flex;
+  width: max-content;
+  animation: team-left 44s linear infinite;
+}
+.team-track ul {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  padding: 0 24px 0 0;
+  list-style: none;
+}
+.team-track li {
+  width: clamp(236px, 23vw, 330px);
+}
+.team-track a {
+  display: grid;
+  gap: 6px;
+  color: #fbfaf6;
+  text-decoration: none;
+}
+.team-track img {
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  margin-bottom: 14px;
+  transition: transform 0.35s ease;
+}
+.team-track a:hover img {
+  transform: translateY(-6px);
+}
+.team-track strong {
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+.team-track span {
+  color: #c5c3bb;
+  font-size: 16px;
+}
+.team-row:hover .team-track,
+.team-row:focus-within .team-track {
+  animation-play-state: paused;
+}
+@keyframes team-left {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-row {
+    overflow-x: auto;
+  }
+  .team-track {
+    animation: none;
+  }
+  .team-track ul + ul {
+    display: none;
+  }
+}
