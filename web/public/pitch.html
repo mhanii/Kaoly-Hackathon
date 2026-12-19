@@ -124,6 +124,21 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 #theatre video,#theatre img{width:100%;height:100%;object-fit:contain;display:block}
 #theatre button{position:absolute;z-index:2;right:20px;top:20px;width:52px;height:52px;border-radius:50%;background:#fcfaf5;color:#111;font-size:26px;display:grid;place-items:center}
 
+/* Real-time stage: the words stay HTML, everything else is 3D. */
+#stage{position:absolute;inset:0;width:100%;height:100%;display:none}
+.three #stage{display:block}
+.three main:before,.three #world,.three #horse,.three .sign,.three .sum,.three .fact,.three .window,.three #media,.three #o1 h2{display:none!important}
+.three section{transform:none!important;pointer-events:none;visibility:hidden}.three section button,.three section a{pointer-events:auto}
+.three .line,.three .offer h2,.three .offer p,.three #say{transform:none!important}
+.three #loss .line,.three #clash .line,.three #today .line{font-size:calc(var(--u)*5.6);top:calc(var(--u)*5.6)}
+.three #clash #rule{font-size:calc(var(--u)*2.5);top:calc(var(--u)*12.3)}
+.three #o1 p:not(.note){font-size:calc(var(--u)*4.7);font-weight:580;letter-spacing:-.06em;top:calc(var(--u)*6)}
+.three #o2 h2{font-size:calc(var(--u)*8);top:calc(var(--u)*5)}.three #o2 p{top:calc(var(--u)*14)}
+.three #o3 h2{font-size:calc(var(--u)*6.2);top:calc(var(--u)*5)}
+.three #end .line{font-size:calc(var(--u)*5.8);top:calc(var(--u)*5.6)}
+.three .note{color:var(--paper)}
+.cap.afloat{display:none}.three .cap.afloat{display:block;position:absolute;left:0;top:0;right:auto;width:max-content;text-align:center;pointer-events:none;z-index:3}
+
 @media(max-aspect-ratio:1/1){
   :root{--u:min(1vw,.476vh)}
   header{left:calc(50% - var(--u)*45);right:calc(50% - var(--u)*45);top:calc(var(--u)*5)}
@@ -172,9 +187,18 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
   .card{padding:calc(var(--u)*7) calc(var(--u)*6);border-top-width:6px}.card h2{font-size:calc(var(--u)*8)}.card li{font-size:calc(var(--u)*6)}
   .card dl{display:block}.card dt{padding-bottom:0}.card dd{border:0;padding-top:.1em}
 }
+@media(max-aspect-ratio:1/1){
+  .three #loss .line,.three #clash .line,.three #today .line{font-size:calc(var(--u)*10.4);top:calc(var(--u)*21);padding:0 calc(var(--u)*5);text-align:center}
+  .three #clash #rule{font-size:calc(var(--u)*5.6);top:calc(var(--u)*35)}
+  .three #o1 p:not(.note){font-size:calc(var(--u)*9.4);top:calc(var(--u)*21)}
+  .three #o2 h2{font-size:calc(var(--u)*13.5);top:calc(var(--u)*21)}.three #o2 p{top:calc(var(--u)*52)}
+  .three #o3 h2{font-size:calc(var(--u)*12);top:calc(var(--u)*21)}
+  .three #end .line{font-size:calc(var(--u)*12.6);top:calc(var(--u)*21)}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
 </style>
 <main>
+  <canvas id="stage" aria-hidden="true"></canvas>
   <canvas id="world" aria-hidden="true"></canvas>
   <header><div id="brand"><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 16 16"><path fill="#bb400f" d="M14 8h1v1H14Z"/><path fill="#de470c" d="M7 1h1v1H7ZM7 2h2v1H7ZM9 7h1v1H9ZM8 8h1v1H8ZM7 9h1v1H7ZM7 10h1v1H7ZM7 11h1v1H7ZM8 12h1v1H8ZM9 13h1v1H9ZM1 14h10v1H1Z"/><path fill="#ff6719" d="M8 3h4v1H8ZM6 4h4v1H6ZM6 5h6v1H6ZM5 6h8v1H5ZM4 7h5v1H4ZM10 7h4v1H10ZM4 8h4v1H4ZM11 8h2v1H11ZM3 9h4v1H3ZM3 10h4v1H3ZM2 11h5v1H2ZM1 12h7v1H1ZM1 13h8v1H1Z"/><path fill="#fc762f" d="M10 1h1v1H10ZM9 2h2v1H9ZM7 3h1v1H7ZM5 4h1v1H5ZM5 5h1v1H5ZM4 6h1v1H4ZM2 7h2v1H2ZM14 7h1v1H14ZM3 8h1v1H3ZM13 8h1v1H13ZM2 9h1v1H2ZM12 9h2v1H12ZM2 10h1v1H2ZM1 11h1v1H1Z"/><path fill="#ffc361" d="M4 3h3v1H4ZM3 4h2v1H3ZM2 6h2v1H2ZM1 7h1v1H1ZM1 9h1v1H1Z"/><path fill="#fff1d2" d="M11 4h1v1H11ZM12 5h1v1H12ZM13 6h1v1H13Z"/><path fill="#160e0c" d="M10 4h1v1H10Z"/></svg>churro.ai</div><small>Synthetic data</small></header>
   <section id="loss">
@@ -260,6 +284,8 @@ section{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--u)*100);margi
 </dialog>
 <dialog id="theatre" aria-label="Conversation"><button aria-label="Close" autofocus>×</button></dialog>
 <noscript>Enable JavaScript to follow Churro.</noscript>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/churro3d.js"></script>
 <script>
 'use strict';
 // Offline cut of brand/horse.js: one seekable horse, no autoplay or atlas.
@@ -558,6 +584,7 @@ function drawBrain(c,time,state){
   }
 }
 
+(async()=>{
 const $=id=>document.getElementById(id);
 // One road: the loss, then four places. Everything below is sampled from the scroll position,
 // so running backwards puts the signs up again and closes the gate.
@@ -671,7 +698,39 @@ function debris(x,y,t,seed,size=1){
   }
   ctx.globalAlpha=1;
 }
+// ---------- the real-time stage. Same steps, same words; the 2D world below
+// remains for machines without WebGL and for reduced motion.
+let stage=null,shelf=[];
+const words=[['#sells'],['#yet'],[],['#say'],['#two'],['#ask','#rule','#approve'],['#see .under'],['#o1 p','#o1 .note'],['#o2 h2','#o2 p'],['#o3 h2','#o3 .note','#o3 .under'],['#today .line'],['#end .line','#end .site']]
+  .map(list=>list.flatMap(q=>[...document.querySelectorAll(q)]));
+// When a line arrives late or leaves early, so that the picture can speak first.
+const cue={1:[.2,.34],3:[.8,.97],5:[.66,.88],6:[.86,.99],7:[.8,.97],9:[.72,.95],10:[.6,.85],11:[.72,.97]};
+function paint3(now){
+  const t=position,seen=stage.render(t,now);
+  words.forEach((list,i)=>{
+    const [p,q]=cue[i]??[.62,.92],o=i>t?phase(t,i-1+p,i-1+q):1-phase(t,i+(i===5?.1:.03),i+(i===5?.2:.18));
+    for(const el of list){el.style.opacity=o;el.style.visibility=o>.02?'visible':'hidden'}
+  });
+  main.style.setProperty('--L',seen.day*100+'%');
+  const yes=$('approve'),done=t>CLASH+.004;
+  if(yes.done!==done){yes.done=done;yes.textContent=done?'Approved ✓':'Approve'}
+  const near=t>TODAY-.25&&t<TODAY+.15;
+  shelf.forEach((item,i)=>{
+    const o=near?phase(t,TODAY-.06,TODAY)*(1-phase(t,TODAY+.02,TODAY+.12)):0,c=item.cap;
+    c.style.opacity=o;c.style.visibility=o>.02?'visible':'hidden';
+    if(o>.02){const [x,y]=stage.label(i);c.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'}
+    if(item.video&&!theatre.contains(item.media)){
+      if(near&&item.media.paused&&!item.media.ended)item.media.play().catch(()=>{});
+      else if(!near&&t<TODAY-.5||t>TODAY+.5){if(!item.media.paused)item.media.pause();if(item.media.currentTime)item.media.currentTime=0}
+    }
+  });
+  $('progress').style.transform='scaleX('+t/last+')';
+  const key=beats[Math.round(t)].key;
+  dots.forEach((el,i)=>i===key?el.setAttribute('aria-current','true'):el.removeAttribute('aria-current'));
+  sound.follow(t,now);
+}
 function paint(now=performance.now()){
+  if(stage)return paint3(now);
   const t=position,a=Math.min(last,Math.floor(t)),b=Math.min(last,a+1),u=t-a,time=reduced.matches?0:now;
   const A=beats[a],B=beats[b];
   // After the approval he leaps first, then the road moves on.
@@ -772,7 +831,8 @@ function paint(now=performance.now()){
 
 let ambient,painted=-100;
 function animate(now){
-  if(now-painted>=(position%1?14:32)){paint(now);painted=now}
+  if(stage){stage.pace(now);paint(now)}
+  else if(now-painted>=(position%1?14:32)){paint(now);painted=now}
   ambient=requestAnimationFrame(animate);
 }
 function wake(){
@@ -791,6 +851,7 @@ function resize(){
   unit=Math.max(420,height);
   document.body.style.height=height+last*unit+'px';
   scrollTo(0,position*unit);
+  stage?.resize(width,height);
   measure();paint();wake();
 }
 
@@ -841,6 +902,7 @@ addEventListener('keydown',e=>{
   const d={ArrowRight:1,ArrowDown:1,PageDown:1,' ':1,Enter:1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[e.key];
   if(d){if(!e.repeat)step(d)}
   else if(e.key==='0')go(0);
+  else if(e.key.toLowerCase()==='m')sound.toggle();
   else if(/^[1-4]$/.test(e.key))go(starts[e.key-1]);
   else if(e.key==='Home'||e.key==='End')go(e.key==='Home'?0:last);
   else return;
@@ -878,6 +940,51 @@ const slots=['call-1.mp4','call-2.mp4','email.png'].map(file=>{
     media.src='pitch/'+file;
   });
 });
+// The screens in the world answer to a click, like the cards in the flat version.
+main.addEventListener('click',e=>{
+  if(!stage||Math.abs(position-TODAY)>.05||e.target.closest('button,a'))return;
+  const item=stage.pick(e.clientX,e.clientY);if(item)show(item.media);
+});
+// ---------- sound, off until M. Synthesised: no files, no loops to fade out.
+const sound=(()=>{
+  let ac,out,on=false,before=0,hoof=0;
+  const noise=()=>{const b=ac.createBuffer(1,ac.sampleRate*.6,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b};
+  let hiss;
+  function hit(f,len,gain,cut){
+    const n=ac.currentTime,g=ac.createGain();g.gain.setValueAtTime(gain,n);g.gain.exponentialRampToValueAtTime(.0001,n+len);g.connect(out);
+    if(f){const o=ac.createOscillator();o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*.4,n+len);o.connect(g);o.start(n);o.stop(n+len)}
+    if(cut){const s=ac.createBufferSource(),q=ac.createBiquadFilter();s.buffer=hiss;q.type='lowpass';q.frequency.value=cut;s.connect(q).connect(g);s.start(n);s.stop(n+Math.min(.6,len))}
+  }
+  function light(){[261.6,329.6,392,523.3,784].forEach((f,i)=>{const n=ac.currentTime+i*.07,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.09,n+.25);g.gain.exponentialRampToValueAtTime(.0001,n+2.4);o.connect(g).connect(out);o.start(n);o.stop(n+2.5)})}
+  const marks=[[.665,()=>hit(70,.9,.9,500)],[2.2,()=>hit(150,.3,.5,2400)],[2.3,()=>hit(130,.3,.5,2400)],[2.41,()=>hit(115,.3,.5,2400)],[4.46,()=>hit(85,.5,.8,900)],[5.01,()=>hit(900,.05,.3,6000)],[5.04,()=>hit(160,.4,.5,3000)],[5.1,light],[5.52,()=>hit(60,.9,.35,300)],[6.78,()=>hit(1300,.8,.16,0)],[9.8,()=>hit(220,.5,.25,1800)]];
+  return {
+    toggle(){if(!ac){ac=new AudioContext();out=ac.createGain();out.connect(ac.destination);hiss=noise()}on=!on;ac.resume();out.gain.value=on?.6:0;if(on)hit(600,.06,.2,0);return on},
+    follow(t,now){
+      if(on&&t>before&&t-before<.4){
+        for(const [at,play] of marks)if(before<at&&t>=at)play();
+        if((t-before)>.001&&t%1>.06&&t%1<.8&&![0,4,9].includes(Math.floor(t))&&now-hoof>118){hoof=now+(hoof%2?0:40);hit(105,.07,.28,700)}
+      }
+      before=t;
+    }
+  };
+if(/[?&]probe\b/.test(location.search)){window.__seek=t=>{clearTimeout(settle);cancelAnimationFrame(glide);target=0;position=t;scrollTo(0,t*unit);if(stage)stage.pace=()=>{};paint()};window.__go=go;window.__stage=()=>stage;window.__pos=()=>position}
+})();
+addEventListener('resize',resize);
+reduced.addEventListener('change',resize);
+document.addEventListener('visibilitychange',wake);
+if(window.Churro3D&&window.THREE&&!reduced.matches&&!/[?&]2d\b/.test(location.search)){
+  try{
+    await document.fonts.load('700 40px Geist');
+    stage=Churro3D($('stage'),{base:'vendor/'});
+    document.body.classList.add('three');
+    [0,4300,1900,2600,1900,2000,3400,1700,1900,1900,2400,2400].forEach((ms,i)=>beats[i].ms=ms);
+  }catch(e){stage=null;document.body.classList.remove('three')}
+}
+$('stage').addEventListener('webglcontextlost',()=>{stage=null;document.body.classList.remove('three');places.forEach(el=>el.style.opacity='');resize()});
+history.scrollRestoration='manual';
+const asked=history.state?.beat??starts[location.hash.slice(1)-1];
+position=rest=Number.isInteger(asked)?Math.max(0,Math.min(last,asked)):0;
+resize();
 Promise.all([captions,...slots]).then(([words,...found])=>{
   for(const item of found.filter(Boolean)){
     const {name,video,media}=item;
@@ -896,20 +1003,21 @@ Promise.all([captions,...slots]).then(([words,...found])=>{
       media.append(track);
     }).catch(()=>{});
   }
+  if(stage){
+    shelf=found.filter(Boolean);
+    for(const item of shelf){const cap=item.media.closest('.slot').querySelector('.cap');item.cap=cap;main.append(cap);cap.classList.add('afloat')}
+    stage.setMedia(shelf);
+  }
   const n=$('media').children.length;
   if(n)$('today').classList.add('has',['one','two','three'][n-1]);
   $('media').style.setProperty('--w',[0,40,34,29.2][n]);$('media').style.setProperty('--wp',[0,86,80,62][n]);
   resize();
 });
 
-addEventListener('resize',resize);
-reduced.addEventListener('change',resize);
-document.addEventListener('visibilitychange',wake);
-history.scrollRestoration='manual';
-const asked=history.state?.beat??starts[location.hash.slice(1)-1];
-position=rest=Number.isInteger(asked)?Math.max(0,Math.min(last,asked)):0;
-resize();
 document.fonts.ready.then(resize);
+
+if(/[?&]probe\b/.test(location.search)){window.__seek=t=>{clearTimeout(settle);cancelAnimationFrame(glide);target=0;position=t;scrollTo(0,t*unit);if(stage)stage.pace=()=>{};paint()};window.__go=go;window.__stage=()=>stage;window.__pos=()=>position}
+})();
 </script>
 <!-- Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 
