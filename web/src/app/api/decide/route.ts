@@ -1,6 +1,10 @@
-import { currentBrain } from "@/lib/policy";
 import { z } from "zod";
-import { decide } from "@/lib/engine";
+import { decide, getJob, getQueue } from "@/lib/engine";
+import { CASE_BY_ID } from "@/lib/agent/data";
+import { actionForProposal, effectiveBranch } from "@/lib/access/policy";
+import { attachSessionCookies, enforcePermission, readSession, rejectForgedSession } from "@/lib/access/server";
+import { appendAudit, getBrainState, getDecision, saveDecision } from "@/lib/db/index";
+import type { Agency } from "@/lib/types";
 import { guard, fail, ok, readJson, zodMessage } from "../_util";
 
 const Evidence = z.object({ file: z.string().max(200), rowId: z.string().max(200), date: z.string().max(40).optional(), quote: z.string().max(2000) });
@@ -18,17 +22,79 @@ const Proposal = z.object({
 const Body = z.object({
   proposal: Proposal,
   decision: z.enum(["approve", "reject"]),
-  actor: z.string().trim().min(1).max(80),
-  seen: z.array(z.string().max(100)).max(2500),
+  // Accepted for backwards compatibility; ignored for permissions (server trusts ONLY the signed httpOnly cookie).
+  actor: z.string().trim().min(1).max(80).optional(),
+  seen: z.array(z.string().max(100)).max(2500).optional(),
 }).strict();
+
+function resolveBranch(threadId: string, ownerName: string): Agency | undefined {
+  const fromJob = getJob(threadId)?.agency;
+  if (fromJob) return fromJob;
+  const fromCase = CASE_BY_ID.get(threadId)?.agency;
+  if (fromCase) return fromCase;
+  if (threadId.startsWith("LY")) return "Vénissieux";
+  if (threadId.startsWith("FA") || threadId.startsWith("INT-IDF")) return "Gennevilliers";
+  for (const g of getQueue()) {
+    const hit = g.cases.find((c) => c.id === threadId);
+    if (hit) return hit.agency;
+  }
+  if (/lyon|v[ée]nissieux/i.test(ownerName)) return "Vénissieux";
+  if (/paris|gennevilliers/i.test(ownerName)) return "Gennevilliers";
+  return undefined;
+}
 
 const check = guard(90);
 export async function POST(req: Request) {
   const error = check();
   if (error) return error;
+  const session = readSession(req);
+  if (session.forged) return rejectForgedSession(session, "decide");
+
   let raw: unknown;
   try { raw = await readJson(req, 100_000); } catch { return fail("Requête illisible."); }
   const p = Body.safeParse(raw);
   if (!p.success) return fail(zodMessage(p.error));
-  return ok(decide(p.data,currentBrain(req).settings));
+
+  const brain = getBrainState(session.workspaceId);
+  const { proposal, decision } = p.data;
+  const rawBranch = resolveBranch(proposal.threadId, proposal.owner.name);
+  const branch = effectiveBranch(proposal, rawBranch, brain.settings);
+  const action = actionForProposal(proposal);
+  const assignedTechId = getJob(proposal.threadId)?.technician.id;
+
+  const gate = enforcePermission(
+    session,
+    action,
+    { branch, amountHt: proposal.amountHt ?? 0, assignedTechId, settings: brain.settings },
+    { threadId: proposal.threadId, proposalId: proposal.id, ruleId: proposal.rule.id },
+  );
+  if (!gate.ok) return gate.response;
+
+  const already = getDecision(session.workspaceId, proposal.id);
+  const seen = already ? [proposal.id] : [];
+  const entry = decide(
+    { proposal, decision, actor: session.actor.name, seen, skipGlobalReplay: true },
+    brain.settings,
+  );
+  if (entry.action === "approved" || entry.action === "rejected") {
+    const inserted = saveDecision(
+      session.workspaceId,
+      proposal,
+      decision,
+      session.actor,
+      branch === "all" ? null : branch,
+      entry.at,
+    );
+    if (!inserted) {
+      const dupEntry = {
+        ...entry,
+        action: "duplicate_blocked" as const,
+        summary: `Déjà décidé : « ${proposal.title} ». La deuxième décision est refusée.`,
+      };
+      const row = appendAudit(session.workspaceId, dupEntry, { actorId: session.actor.id, actorRole: session.actor.role });
+      return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
+    }
+  }
+  const row = appendAudit(session.workspaceId, entry, { actorId: session.actor.id, actorRole: session.actor.role });
+  return attachSessionCookies(ok(row), session.workspaceId, session.actor.id);
 }
