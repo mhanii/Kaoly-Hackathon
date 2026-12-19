@@ -3,7 +3,7 @@ import type { Proposal } from "./types";
 import queue from "@/brevane/queue.json";
 import { CASE_BY_ID, DATA } from "./agent/data";
 
-const money = new Intl.NumberFormat("fr-FR", {
+const money = new Intl.NumberFormat("en-GB", {
   style: "currency",
   currency: "EUR",
 }).format;
@@ -44,8 +44,8 @@ export async function invoicePdf(p: Proposal, at: string) {
     }
     return [...out, line];
   };
-  doc.setTitle("Projet de facture · Brévane");
-  doc.setAuthor("Brévane · démonstration");
+  doc.setTitle("Draft invoice · Brévane");
+  doc.setAuthor("Brévane · demo");
   const q = queue.find((r) => r.id === p.threadId && r.group === "billing");
   const c = CASE_BY_ID.get(p.threadId);
   const evidence = new Set(p.evidence.map((e) => e.rowId));
@@ -65,8 +65,8 @@ export async function invoicePdf(p: Proposal, at: string) {
   const plan = q?.plan ?? contract?.formule;
   const originalHt = q?.charged ?? original?.totalHt;
   const customer = q?.client ?? c?.clientName ?? p.threadId;
-  const date = new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
+  const date = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris", day: "numeric", month: "short", year: "numeric",
   }).format(new Date(at));
   const add = () => doc.addPage([595, 842]);
   let page = add();
@@ -97,9 +97,9 @@ export async function invoicePdf(p: Proposal, at: string) {
   const header = () => {
     page.drawRectangle({ x: 44, y: 773, width: 13, height: 13, color: orange });
     text("Brévane", 66, 772, 19, bold);
-    text("PROJET / brouillon", 551, 774, 13, bold, ink, true);
+    text("DRAFT", 551, 774, 13, bold, ink, true);
     text(
-      "Société exemple · 1 rue de la Démonstration, Lyon",
+      "Example company · 1 Demo Street, Lyon",
       44,
       751,
       10,
@@ -109,17 +109,17 @@ export async function invoicePdf(p: Proposal, at: string) {
     rule(727);
     text(
       credit
-        ? "Projet d’avoir"
+        ? "Draft credit note"
         : p.kind === "block_invoice"
-          ? "Facture rectificative"
-          : "Projet de facture",
+          ? "Corrected invoice"
+          : "Draft invoice",
       44,
       682,
       28,
       bold,
     );
     text(date, 551, 685, 12, normal, muted, true);
-    text("Référence : " + reference, 44, 656, 12, normal, muted);
+    text("Reference: " + reference, 44, 656, 12, normal, muted);
     y = 612;
     for (const line of linesOf(customer, 507, bold, 16)) {
       text(line, 44, y, 16, bold);
@@ -127,7 +127,7 @@ export async function invoicePdf(p: Proposal, at: string) {
     }
     if (plan) {
       text(
-        ["Contrat", plan, q?.contract ?? contract?.contrat_id]
+        ["Contract", plan, q?.contract ?? contract?.contrat_id]
           .filter(Boolean)
           .join(" · "),
         44,
@@ -140,7 +140,7 @@ export async function invoicePdf(p: Proposal, at: string) {
     }
     if (credit && plan === "Premium") {
       text(
-        "Déplacements, main-d’œuvre et pièces inclus dans le contrat.",
+        "Travel, labour and parts are covered by the contract.",
         44,
         y,
         11,
@@ -151,7 +151,7 @@ export async function invoicePdf(p: Proposal, at: string) {
     }
     if (!credit && originalHt != null && p.kind === "block_invoice") {
       text(
-        "Montant initial HT : " + money(originalHt),
+        "Original amount excl. VAT: " + money(originalHt),
         44,
         y,
         11,
@@ -161,10 +161,10 @@ export async function invoicePdf(p: Proposal, at: string) {
       y -= 20;
     }
     y -= 28;
-    text("DÉSIGNATION", 44, y, 10, bold, muted);
-    text("QTÉ", 369, y, 10, bold, muted, true);
-    text("P.U. HT", 457, y, 10, bold, muted, true);
-    text("TOTAL HT", 551, y, 10, bold, muted, true);
+    text("DESCRIPTION", 44, y, 10, bold, muted);
+    text("QTY", 369, y, 10, bold, muted, true);
+    text("UNIT PRICE", 457, y, 10, bold, muted, true);
+    text("EXCL. VAT", 551, y, 10, bold, muted, true);
     y -= 12;
     rule(y);
     y -= 24;
@@ -174,34 +174,34 @@ export async function invoicePdf(p: Proposal, at: string) {
     ? p.lines
     : [
         {
-          label: "Déplacement",
+          label: "Travel",
           qty: 1,
           unitHt: 0,
           totalHt: 0,
-          coveredBy: "Inclus dans le contrat",
+          coveredBy: "Covered by the contract",
         },
         {
-          label: "Main-d’œuvre",
+          label: "Labour",
           qty: 1,
           unitHt: q?.labour ?? 0,
           totalHt: q?.labour ?? 0,
-          ...(q?.labour === 0 ? { coveredBy: "Incluse dans le contrat" } : {}),
+          ...(q?.labour === 0 ? { coveredBy: "Covered by the contract" } : {}),
         },
         {
-          label: "Pièces",
+          label: "Parts",
           qty: 1,
           unitHt: Math.round((p.amountHt! - (q?.labour ?? 0)) * 100) / 100,
           totalHt: Math.round((p.amountHt! - (q?.labour ?? 0)) * 100) / 100,
           ...(plan === "Premium"
-            ? { coveredBy: "Incluses dans le contrat Premium" }
+            ? { coveredBy: "Covered by Premium" }
             : {}),
         },
       ];
   for (const row of rows) {
     const label = linesOf(
       row.label
-        .replace(/^Credit /, "Avoir · ")
-        .replace("overcharge", "trop-perçu"),
+        .replace(/^Credit /, "Credit · ")
+        .replace("overcharge", "overcharge"),
       267,
       bold,
       11,
@@ -212,7 +212,7 @@ export async function invoicePdf(p: Proposal, at: string) {
       header();
     }
     text(
-      p.lines?.length ? String(row.qty).replace(".", ",") : "—",
+      p.lines?.length ? String(row.qty) : "—",
       369,
       y,
       11,
@@ -251,7 +251,7 @@ export async function invoicePdf(p: Proposal, at: string) {
   y -= 14;
   page.drawRectangle({ x: 44, y: y - 31, width: 507, height: 57, color: pale });
   text(
-    credit ? "Total à créditer HT" : "Total du projet HT",
+    credit ? "Credit excl. VAT" : "Total excl. VAT",
     60,
     y - 8,
     15,
@@ -259,7 +259,7 @@ export async function invoicePdf(p: Proposal, at: string) {
   );
   text(money(p.amountHt!), 535, y - 9, 21, bold, ink, true);
   text(
-    "TVA et montant TTC à confirmer avant émission.",
+    "Confirm VAT and the total incl. VAT before issue.",
     44,
     y - 58,
     10,
@@ -270,7 +270,7 @@ export async function invoicePdf(p: Proposal, at: string) {
     page = p;
     rule(75);
     text(
-      "Document de démonstration · Ne vaut pas facture · Aucun paiement demandé",
+      "Demo document · Not an invoice · No payment requested",
       44,
       52,
       10,

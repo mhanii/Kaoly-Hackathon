@@ -11,6 +11,7 @@ import type { ApprovedDocument } from "@/lib/reply-document";
 import { Scramble, fillParts } from "./Scramble";
 import { replyTemplate } from "./template";
 import { useProduct } from "./common";
+import { OdooDraftButton } from "./OdooDraftButton";
 
 type Host = ReturnType<typeof useHostRoom>;
 export function Fixes({
@@ -58,7 +59,7 @@ function Fix({
   attachment?: string;
   attach: (token: string) => void;
 }) {
-  const { t, eur, owner } = useProduct();
+  const { t, eur, owner, date, time } = useProduct();
   const { decided, decide, journal } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -126,7 +127,10 @@ function Fix({
       }
     } catch (e) {
       setError(
-        e instanceof Error && e.message.startsWith("Document bloqué")
+        e instanceof Error &&
+          /^(Document blocked|Only |Your role|You cannot|Technicians can)/.test(
+            e.message,
+          )
           ? e.message
           : t(
               "Échec de la validation. Réessayez.",
@@ -155,11 +159,11 @@ function Fix({
       ))}
       {p.amountHt !== undefined && (
         <strong className="i-money">
-          {eur(p.amountHt)} <small>{t("HT", "before tax")}</small>
+          {eur(p.amountHt)} <small>{t("HT", "excl. VAT")}</small>
         </strong>
       )}
       {p.message && (
-        <blockquote lang="fr">
+        <blockquote lang="en">
           {document ? (
             <Scramble
               parts={fillParts(document.segments)}
@@ -205,10 +209,7 @@ function Fix({
                 "Ouvrir le projet d’avoir · PDF",
                 "Open draft credit note · PDF",
               )
-            : t(
-                "Ouvrir le projet de facture · PDF",
-                "Open draft invoice · PDF",
-              )}
+            : t("Open attached draft · PDF", "Open draft invoice · PDF")}
         </a>
       )}
       {!done && wantsReply && attachment && (
@@ -230,14 +231,20 @@ function Fix({
               <div>
                 <strong>
                   {done === "approve"
-                    ? t("Approuvé", "Approved")
-                    : t("Refusé", "Refused")}{" "}
+                    ? t("Approved", "Approved")
+                    : t("Rejected", "Refused")}{" "}
                   · {owner(log?.actor ?? p.owner.name)}
                 </strong>
+                {log && (
+                  <small>
+                    {date(log.at, true)} · {time(log.at)} · {p.rule.id} ·{" "}
+                    {p.evidence.map((e) => e.rowId).join(" · ")}
+                  </small>
+                )}
                 {p.message && (
                   <small>
                     {sending
-                      ? t("Envoi…", "Sending…")
+                      ? t("Sending…", "Sending…")
                       : sent
                         ? t("Remis au téléphone", "Delivered to phone")
                         : t("Aucun envoi", "Not sent")}
@@ -245,6 +252,7 @@ function Fix({
                 )}
               </div>
             </div>
+            <OdooDraftButton proposal={p} auditEntry={log} />
             {log && (
               <Link href={"/journal#" + log.id} className="p-link">
                 {t("Journal", "Audit log")}
@@ -279,7 +287,7 @@ function Fix({
       {document?.delivery && wantsReply && !sent && !sending && (
         <Button onClick={() => deliver(document.delivery!)}>
           <Send size={15} />
-          {t("Envoyer au téléphone", "Send to phone")}
+          {t("Send au téléphone", "Send to phone")}
         </Button>
       )}
     </article>

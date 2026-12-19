@@ -16,14 +16,15 @@ export function useRuleRefresh() {
   }, [router]);
 }
 export function useProduct() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
+  const lang = "en" as ReturnType<typeof useLang>["lang"];
   const router = useRouter();
-  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const locale = "en-GB";
   const eur = (n: number, round = false) =>
     n.toLocaleString(locale, {
       style: "currency",
       currency: "EUR",
-      ...(round || Number.isInteger(n)
+      ...(round
         ? { maximumFractionDigits: 0, minimumFractionDigits: 0 }
         : {}),
     });
@@ -128,9 +129,10 @@ export function Agent({ id }: { id: AgentId }) {
           </div>
           <dl>
             {[
-              [t("Peut lire", "Can read"), t(a.mayReadFr, a.mayReadEn)],
-              [t("Peut préparer", "Can draft"), t(a.mayDraftFr, a.mayDraftEn)],
-              [t("Interdit", "Never allowed"), t(a.canNeverFr, a.canNeverEn)],
+              ["READS", t(a.mayReadFr, a.mayReadEn)],
+              ["CHECKS", {dispatch: "Repeat jobs and part availability", billing: "Contract coverage and charges", reminders: "Payment history and overdue dates", renewals: "Expiry and renewal history", quotes: "Replacement advice and existing quotes", brain: "Rule changes and their impact"}[id]],
+              ["DRAFTS", t(a.mayDraftFr, a.mayDraftEn)],
+              ["NEVER DOES", t(a.canNeverFr, a.canNeverEn)],
             ].map(([key, value]) => (
               <div key={key}>
                 <dt>{key}</dt>

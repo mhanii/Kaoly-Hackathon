@@ -15,6 +15,23 @@ email = dict(conn.execute(
     ("M033418",),
 ).fetchone())
 invoice = email["subject"].split()[1]
+assert email["body"] == "Encore une facture de déplacement alors qu'on a un contrat. Merci de corriger."
+email["body"] = "Again. Another travel charge when we have a contract. Please correct it."
+email["subject"] = f"Invoice {invoice} — incorrect charge"
+prior = list(conn.execute("""
+    SELECT id, thread, date, corps FROM courriels
+    WHERE thread = (SELECT thread FROM courriels WHERE id='M018670')
+       OR objet LIKE '%LY-F2025-01279%'
+    ORDER BY date
+"""))
+assert [row["id"] for row in prior] == ["M018670", "M018671"]
+assert "Nous regardons avec l'agence de Lyon" in prior[1]["corps"]
+email["priorReply"] = {
+    "id": prior[1]["id"], "thread": prior[1]["thread"], "date": prior[1]["date"],
+    "mailbox": "Accounting", "matchedRef": "LY-F2025-01279",
+    "subject": "RE: Invoice LY-F2025-01279 — incorrect charge",
+    "body": "Hello,\nWe’re looking into this with the Lyon branch and will get back to you.\nAccounting",
+}
 rows = conn.execute("""
     SELECT [N° pièce] AS id, substr(Date_iso,1,10) AS date,
            [Total HT] AS net, [Total TTC] AS gross,

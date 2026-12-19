@@ -9,15 +9,17 @@ import {
   History,
   LockKeyhole,
   PencilLine,
+  ShieldCheck,
   Undo2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui";
-import Horse from "@/components/brand/Horse";
+import { AGENTS } from "@/components/desk/agents";
+import BrainGate from "./BrainGate";
 import { recordBrain, useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
-import type { Brain, Setting, Preview, Guidance } from "@/lib/brain";
-import { Agent, useProduct, useRuleRefresh } from "./common";
+import type { Brain, Change, Setting, Preview, Guidance } from "@/lib/brain";
+import { useProduct, useRuleRefresh } from "./common";
 import Autonomy, { parseAutonomy, type Request } from "./Autonomy";
 import BrainCore from "./BrainCore";
 import "./BrainQueue.css";
@@ -59,7 +61,19 @@ function useLabels() {
         return v + " accounting";
     }
   }
-  return { label, value };
+  function sentence(change: Change) {
+    switch (change.key) {
+      case "lyonDisputes":
+        return `Send Lyon disputes to ${change.value} accounting.`;
+      case "approvalLimit":
+        return `Invoices above ${eur(change.value)} go to the CFO.`;
+      case "reminderDays":
+        return `Review reminders after ${change.value} ${change.value === 1 ? "day" : "days"}.`;
+      case "renewalDays":
+        return `Review renewals ${value(change.key, change.value)}.`;
+    }
+  }
+  return { label, value, sentence };
 }
 function Transfers({
   preview,
@@ -71,7 +85,7 @@ function Transfers({
   reversed: boolean;
 }) {
   const { owner, eur, date } = useProduct();
-  const { label } = useLabels();
+
   const [expanded, setExpanded] = useState<string | null>(null);
   const routes = new Map<string, Preview["affected"]>();
   for (const row of preview.affected) {
@@ -85,8 +99,6 @@ function Transfers({
       {[...routes].map(([key, rows]) => {
         const { from, to } = rows[0];
         const n = rows.length;
-        const cols = Math.min(24, Math.ceil(Math.sqrt(n * 2)));
-        const height = Math.ceil(n / cols);
         const visible = routes.size === 1 ? 2 : 1;
         const open = expanded === key;
         const listId =
@@ -96,49 +108,10 @@ function Transfers({
           to?.replaceAll(" ", "-");
         return (
           <div key={key} className="b-route">
-            <span className="b-flow">
-              <strong>{owner(from)}</strong>
-              <svg viewBox="0 0 300 100" aria-hidden="true">
-                <path
-                  d={
-                    reversed
-                      ? "M300 50H10M20 40L10 50l10 10"
-                      : "M0 50H290M280 40l10 10-10 10"
-                  }
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <path className="b-door" d="M150 1V49" />
-                <path className="b-door" d="M150 99V51" />
-                {rows.map((row, i) => {
-                  const step = Math.min(16, 82 / height, 110 / cols);
-                  const x = 77 + ((i % cols) - cols / 2) * step;
-                  const y = 50 + (Math.floor(i / cols) - height / 2) * step;
-                  return (
-                    <rect
-                      key={row.id}
-                      width={step * 0.78}
-                      height={step * 0.78}
-                      x={x}
-                      y={y}
-                      style={{
-                        animationDelay:
-                          Math.round(
-                            (440 * (reversed ? i % cols : cols - (i % cols))) /
-                              cols +
-                              (80 * (i % 3)) / 3,
-                          ) + "ms",
-                      }}
-                    />
-                  );
-                })}
-              </svg>
-              <strong>{owner(to)}</strong>
-            </span>
             <div className="b-label">
               <span className="b-count">
-                {label[preview.change.key]} · {n} {n === 1 ? "case" : "cases"}
+                {owner(reversed ? to : from)} → {owner(reversed ? from : to)} ·{" "}
+                {n} {n === 1 ? "case" : "cases"}
               </span>
               {n > visible && (
                 <button
@@ -199,7 +172,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const coverage = journal.findLast((e) => e.ruleId === "B-coverage");
   useRuleRefresh();
   const { date, time, owner, router } = useProduct();
-  const { label, value } = useLabels();
+  const { label, value, sentence } = useLabels();
   const [autonomy, setAutonomy] = useState<Request>();
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -237,15 +210,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
   const stale = offer && offer.preview.version !== version;
   const city = s.lyonDisputes === "Paris" ? "Lyon" : "Paris";
   const limit = s.approvalLimit === 4000 ? 3000 : 4000;
-  const examples = {
-    lyonDisputes: "Send Lyon disputes to " + city + " accounting.",
-    approvalLimit: "Invoices above €" + limit + " go to the CFO.",
-    reminderDays:
-      "Review reminders after " + (s.reminderDays === 30 ? 7 : 30) + " days.",
-    renewalDays:
-      "Review renewals " +
-      (s.renewalDays === 90 ? 60 : 90) +
-      " days before expiry.",
+  const examples: Record<Setting, Change> = {
+    lyonDisputes: { key: "lyonDisputes", value: city },
+    approvalLimit: { key: "approvalLimit", value: limit },
+    reminderDays: {
+      key: "reminderDays",
+      value: s.reminderDays === 30 ? 7 : 30,
+    },
+    renewalDays: { key: "renewalDays", value: s.renewalDays === 90 ? 60 : 90 },
   };
   function edit(input: string) {
     setText(input);
@@ -256,7 +228,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
     setRestored(null);
   }
   function fill(key: Setting) {
-    edit(examples[key]);
+    edit(sentence(examples[key]));
     requestAnimationFrame(() => {
       field.current?.focus();
       field.current?.scrollIntoView({ block: "nearest" });
@@ -292,8 +264,10 @@ export default function BrainEditor({ state }: { state: Brain }) {
       if (data.entry) recordBrain(data.entry);
       if (body.action === "interpret") {
         if (data.state.version !== version) router.refresh();
-        if (data.kind === "change") setOffer(data);
-        else if (data.kind) setQuestion(data);
+        if (data.kind === "change") {
+          setText(sentence(data.preview.change));
+          setOffer(data);
+        } else if (data.kind) setQuestion(data);
       } else {
         setRevision({ base: state, result: data.state });
         edit("");
@@ -325,28 +299,28 @@ export default function BrainEditor({ state }: { state: Brain }) {
     </button>
   );
   return (
-    <main className="product b-brain">
+    <main className="product b-brain" data-impact={!!preview}>
       <header className="p-between p-heading">
         <div>
-          <h1>
+          <h1 aria-live="polite">
             {preview
               ? `${count} ${count === 1 ? "case" : "cases"} ${reversed ? "restored" : applied ? "moved" : "affected"}`
               : "Company brain"}
           </h1>
           <p>
-            {reversed
-              ? "The previous rule is back in effect."
-              : applied
-                ? "The new rule is active across the queue."
-                : preview
-                  ? "Preview only. No cases move until you approve the rule."
-                  : "Describe a rule change. See which cases would move before you approve."}
+            {preview
+              ? reversed
+                ? "The previous rule is back in effect."
+                : sentence(preview.change)
+              : "Describe a rule change. See which cases would move before you approve."}
           </p>
         </div>
-        <Agent id="brain" />
+        <span className="b-authority">
+          <ShieldCheck size={17} /> Director approves rule changes
+        </span>
       </header>
       {!preview && (
-        <div className="b-rules" role="group" aria-label={"Active rules"}>
+        <div className="b-rules" role="group" aria-label="Active rules">
           <BrainCore
             state={
               pending
@@ -374,7 +348,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
           reversed ? "undo" : applied ? "applied" : preview ? "preview" : "edit"
         }
       >
-        {!applied && !reversed && (
+        {!preview && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -383,17 +357,14 @@ export default function BrainEditor({ state }: { state: Brain }) {
             }}
           >
             <div className="b-sentence">
-              {offer && (
-                <Horse state={pending ? "thinking" : "found"} size={64} />
-              )}
               <textarea
                 ref={field}
                 rows={1}
                 maxLength={500}
                 required
                 disabled={!!pending}
-                aria-label={"Change a rule"}
-                placeholder={"What rule would you change?"}
+                aria-label="Change a rule"
+                placeholder="What rule would you change?"
                 value={text}
                 onChange={(e) => edit(e.target.value)}
                 onKeyDown={(e) => {
@@ -408,51 +379,33 @@ export default function BrainEditor({ state }: { state: Brain }) {
                 }}
               />
             </div>
-            {!preview && (
-              <div className="p-between b-submit">
-                {!text ? (
-                  <button
-                    type="button"
-                    className="p-link"
-                    onClick={() => fill("lyonDisputes")}
-                  >
-                    Try: {examples.lyonDisputes}
-                    <ArrowUpRight size={16} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="p-link"
-                    disabled={!!pending}
-                    onClick={() => edit("")}
-                  >
-                    <X size={15} />
-                    Clear
-                  </button>
-                )}
-                <Button type="submit" disabled={!text.trim() || !!pending}>
-                  {pending === "interpret" ? "Checking…" : "Preview impact"}
-                  <ArrowRight size={16} />
-                </Button>
-              </div>
-            )}
+            <div className="p-between b-submit">
+              {!text ? (
+                <button
+                  type="button"
+                  className="p-link"
+                  onClick={() => fill("lyonDisputes")}
+                >
+                  Try: {sentence(examples.lyonDisputes)}
+                  <ArrowUpRight size={16} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="p-link"
+                  disabled={!!pending}
+                  onClick={() => edit("")}
+                >
+                  <X size={15} />
+                  Clear
+                </button>
+              )}
+              <Button type="submit" disabled={!text.trim() || !!pending}>
+                {pending === "interpret" ? "Checking…" : "Preview impact"}
+                <ArrowRight size={16} />
+              </Button>
+            </div>
           </form>
-        )}
-        {reversed && (
-          <div className="p-row b-success" role="status">
-            <Horse state="approved" size={66} />
-            <h2>Rule restored · v{version}</h2>
-          </div>
-        )}
-        {applied && (
-          <div className="p-row b-success">
-            <Horse state="approved" size={66} />
-            <h2>Rule applied · v{version}</h2>
-            <Link href={"/journal#" + saved.id} className="p-link">
-              Audit log
-              <ArrowUpRight size={16} />
-            </Link>
-          </div>
         )}
         {question && (
           <p role="status" className="b-question">
@@ -486,18 +439,33 @@ export default function BrainEditor({ state }: { state: Brain }) {
                   </strong>
                 </div>
               )}
-              <Transfers
-                key={preview.version + key + reversed}
+              <BrainGate
                 preview={preview}
                 applied={applied}
                 reversed={reversed}
+                pending={!!pending}
               />
               {stale && <p role="alert">Rule changed. Please preview again.</p>}
               <div className="p-between b-actions">
+                <div className="b-phase" role="status">
+                  {applied || reversed ? (
+                    <>
+                      <Check size={18} />
+                      {reversed ? "Rule restored" : "Rule applied"} · v{version}
+                    </>
+                  ) : (
+                    "Preview only. No cases have moved."
+                  )}
+                </div>
                 {applied || reversed ? (
                   <>
                     {applied ? (
-                      undo
+                      <>
+                        <Link href={"/journal#" + saved.id} className="p-link">
+                          Audit log <ArrowUpRight size={16} />
+                        </Link>
+                        {undo}
+                      </>
                     ) : (
                       <Link href="/journal" className="p-link">
                         Audit log
@@ -510,6 +478,17 @@ export default function BrainEditor({ state }: { state: Brain }) {
                   </>
                 ) : (
                   <>
+                    <button
+                      className="p-link"
+                      disabled={!!pending}
+                      onClick={() => {
+                        edit(text);
+                        requestAnimationFrame(() => field.current?.focus());
+                      }}
+                    >
+                      <PencilLine size={16} />
+                      Edit
+                    </button>
                     <button
                       className="p-link"
                       disabled={!!pending}
@@ -529,6 +508,13 @@ export default function BrainEditor({ state }: { state: Brain }) {
                   </>
                 )}
               </div>
+
+              <Transfers
+                key={preview.version + key + reversed}
+                preview={preview}
+                applied={applied}
+                reversed={reversed}
+              />
             </div>
           )}
         </div>
@@ -538,7 +524,7 @@ export default function BrainEditor({ state }: { state: Brain }) {
         <h2>
           Active rules <span>v{version}</span>
         </h2>
-        {!applied && !preview && undo}
+        {!preview && undo}
       </div>
       {coverage && (
         <Link href="/case/M033418" id="coverage" className="p-link">
@@ -552,6 +538,24 @@ export default function BrainEditor({ state }: { state: Brain }) {
         Contracts, warranties and legal duties are locked. A source document is
         required.
       </p>
+      <details className="b-history">
+        <summary className="p-link">
+          <ShieldCheck size={16} />
+          Agent permissions
+          <ChevronDown size={15} />
+        </summary>
+        <div>
+          <p>
+            <strong>Can read:</strong> {AGENTS.brain.mayReadEn}
+          </p>
+          <p>
+            <strong>Can draft:</strong> {AGENTS.brain.mayDraftEn}
+          </p>
+          <p>
+            <strong>Never allowed:</strong> {AGENTS.brain.canNeverEn}
+          </p>
+        </div>
+      </details>
       {history.length > 0 && (
         <details className="b-history">
           <summary className="p-link">

@@ -17,7 +17,7 @@ export type SampleNote = {
 };
 
 /**
- * 1-tap realistic French field notes mapped to the 4 demo scenarios.
+ * 1-tap realistic English field notes mapped to the 4 demo scenarios.
  * Every part reference and job ID comes from data/brevane.db.
  */
 export const SAMPLE_NOTES: SampleNote[] = [
@@ -27,7 +27,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Fixed + cabinet replacement quote",
     hintFr: "Déclenche un brouillon de devis le jour même",
     hintEn: "Drafts a same-day replacement quote",
-    text: "Dépannage terminé sur l'armoire réfrigérée Glacéo, j'ai remplacé le thermostat THERM-UNI-100 en 45 minutes, tout est ok. Par contre le meuble est trop vieux, il faut remplacer l'armoire, prévoir un devis de remplacement.",
+    text: "Fixed the Glacéo cabinet in 45 minutes. Replaced thermostat THERM-UNI-100. Recommend replacing the old cabinet and preparing a quote.",
     recommendedJobId: "PLAN-2026-0145",
   },
   {
@@ -36,7 +36,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Missing part (unnamed)",
     hintFr: "Pose une question au lieu d'inventer une pièce",
     hintEn: "Asks a question instead of guessing a part",
-    text: "Je suis passé voir la machine à glaçons, elle fuit toujours. Il manque une pièce à commander pour revenir mais je n'ai pas la référence sur moi.",
+    text: "The ice machine is still leaking. We need to order a part for the return visit, but I don’t have its reference.",
     recommendedJobId: "PLAN-2026-0150",
   },
   {
@@ -45,7 +45,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Lyon contract visit (billing guard)",
     hintFr: "Bloque la surfacturation grâce aux règles du contrat",
     hintEn: "Blocks overcharging using contract rules",
-    text: "Intervention terminée sur la machine à glaçons sous contrat, thermostat THERM-UNI-100 remplacé en 40 minutes, tout fonctionne.",
+    text: "Fixed the ice machine under contract. Replaced thermostat THERM-UNI-100 in 40 minutes. Everything works.",
     recommendedJobId: "PLAN-2026-0097",
   },
   {
@@ -54,7 +54,7 @@ export const SAMPLE_NOTES: SampleNote[] = [
     labelEn: "Customer absent on arrival",
     hintFr: "Prépare un message client sans rien envoyer seul",
     hintEn: "Drafts a customer message without sending it",
-    text: "Client absent à mon arrivée sur place, porte close, personne ne répond.",
+    text: "Customer absent on arrival. The door was locked and nobody answered.",
     recommendedJobId: "PLAN-2026-0146",
   },
 ];

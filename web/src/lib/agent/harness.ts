@@ -58,6 +58,7 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
   let calls = 0;
   let costUsd = 0;
   let maskedCount = 0;
+  const seenCalls = new Set<string>();
 
   const submitTool: ChatToolDef = {
     name: "submit_result",
@@ -82,7 +83,7 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
   });
 
   try {
-    const maxTurns = Math.max(opts.budget.maxSteps + 4, opts.budget.maxSteps * 2);
+    const maxTurns = opts.name === "checker" ? 1 : Math.max(opts.budget.maxSteps + 4, opts.budget.maxSteps * 2);
     // When the checks are used up, the agent still gets up to three turns to write its conclusion.
     let closing = 0;
     while (calls < maxTurns) {
@@ -167,14 +168,24 @@ export async function runAgent<TOut>(opts: RunAgentOptions<TOut>): Promise<RunAg
           messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify({ error: "Invalid arguments" }) });
           continue;
         }
+        const { why: _omitWhy, ...cleanArgs } = parsedArgs.data;
+        void _omitWhy;
+        const sortedSig = `${tc.name}:${JSON.stringify(Object.keys(cleanArgs).sort().map((k) => [k, cleanArgs[k as keyof typeof cleanArgs]]))}`;
+        if (seenCalls.has(sortedSig)) {
+          messages.push({
+            role: "tool",
+            tool_call_id: tc.id,
+            content: JSON.stringify({ error: `Duplicate call ignored: you already ran ${tc.name} with these exact arguments. Use the rows you already received, try a different tool, or call submit_result.` }),
+          });
+          continue;
+        }
+        seenCalls.add(sortedSig);
         const out = opts.executeToolFn(tc.name as AgentToolName, parsedArgs.data, opts.contextCaseId);
         for (const r of out.rows) returnedRows.set(r.rowId, r);
 
         // Privacy invariant: mask every string inside tool outputs before the model sees them.
         const maskedRows = maskDeep(out.rows, opts.run);
         const maskedFound = maskDeep(out.found, opts.run);
-        const { why: _omitWhy, ...cleanArgs } = parsedArgs.data;
-        void _omitWhy;
 
         const stepEv: InvestigateStepEvent = {
           n: steps.length + 1,

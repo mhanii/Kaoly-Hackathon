@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChevronDown,
   Mail,
+  CalendarDays,
   ShieldCheck,
   RotateCcw,
   ScanLine,
@@ -19,6 +20,10 @@ import {
 import { Button } from "@/components/ui";
 import Horse from "@/components/brand/Horse";
 import { QrCode } from "@/components/channel/QrCode";
+import { useActor } from "@/lib/access/useActor";
+import { roleToTitle } from "@/lib/access/policy";
+import { canUseTool } from "@/lib/access/titles";
+import { ActorPicker, Tools } from "./ActorPicker";
 import { recordBrain } from "@/lib/store";
 import { useHostRoom } from "@/lib/channel/useHostRoom";
 import type {
@@ -31,11 +36,12 @@ import type {
 import { useProduct, normalize, Filter } from "./common";
 import { equipment } from "./language";
 import { Scramble, maskParts } from "./Scramble";
-import { Trace, SourceRow } from "./Trace";
+import { Trace, SourceRow, Steps } from "./Trace";
 import { Fixes } from "./Fixes";
 import { readInvestigation } from "./stream";
 import { prepareDocument } from "./prepare";
 import mail from "@/brevane/dispute.json";
+import "./BrainQueue.css";
 import "./investigation.css";
 
 type Directory = {
@@ -46,6 +52,53 @@ type Directory = {
 type Phase = "idle" | "preparing" | "masking" | "running" | "done" | "error";
 type Prepared = Awaited<ReturnType<typeof prepareDocument>>;
 type ModelInput = { seen: string; masked: number };
+
+/** Show only whole sentences. Never trim a qualification or turn a decimal into two amounts. */
+function Conclusion({ result }: { result: InvestigateResultEvent }) {
+  const headline = result.headline.trim();
+  const text = result.story.trim();
+  const sentences =
+    text === headline
+      ? []
+      : text
+          .split(/(?<=[.!?])\s+(?=[A-Z0-9“€])|\n+/)
+          .map((s) => s.trim())
+          .filter((s) => s && s !== headline);
+  const shown: string[] = [];
+  for (const sentence of sentences) {
+    if (shown.length === 3 || sentence.length > 175) break;
+    shown.push(sentence);
+  }
+  const longHeading = headline.length > 140;
+  return (
+    <>
+      <h2>
+        {longHeading
+          ? result.question && !result.question.answered
+            ? "A decision is needed"
+            : result.contradiction
+              ? "The records disagree"
+              : "Investigation findings"
+          : headline}
+      </h2>
+      {shown.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+      {(longHeading || sentences.length > shown.length) && (
+        <details>
+          <summary>
+            <ChevronDown size={16} />
+            Full conclusion
+          </summary>
+          {longHeading && <p>{headline}</p>}
+          {sentences.slice(shown.length).map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
 
 function ModelView({ inputs }: { inputs: ModelInput[] }) {
   const { t } = useProduct();
@@ -266,6 +319,9 @@ type Props = {
 };
 export default function Investigation({ id, customer, job, email }: Props) {
   const { t, lang, date } = useProduct();
+  const { actor, switchActor, loading, error: actorError, can } = useActor();
+  const [switching, setSwitching] = useState(false);
+  const role = roleToTitle(actor.role);
   const lead = id === mail.id || id === mail.invoices[0].id;
   const [directory, setDirectory] = useState<Directory>();
   const [failed, setFailed] = useState(false);
@@ -300,6 +356,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
     phase === "preparing" || phase === "masking" || phase === "running";
   const question = result?.question;
   useEffect(() => {
+    if (loading) return;
     const abort = new AbortController();
     fetch("/api/investigate?directory=1", {
       signal: abort.signal,
@@ -318,7 +375,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
       abort.abort();
       controller.current?.abort();
     };
-  }, [retry]);
+  }, [retry, loading]);
 
   async function investigate(humanAnswer?: InvestigateRequest["humanAnswer"]) {
     controller.current?.abort();
@@ -348,6 +405,12 @@ export default function Investigation({ id, customer, job, email }: Props) {
         body: JSON.stringify(payload),
         signal: ctrl.signal,
       });
+      if (res.status === 403) {
+        const denied = await res.json();
+        setError(denied.error ?? "Your role cannot investigate this case.");
+        setPhase("error");
+        return;
+      }
       if (res.status === 429) {
         setError(
           t(
@@ -386,7 +449,7 @@ export default function Investigation({ id, customer, job, email }: Props) {
               id: "B-coverage-" + Date.now().toString(36),
               threadId: "brain",
               at: new Date().toISOString(),
-              actor: "Management",
+              actor: actor.name,
               action: "approved",
               ruleId: "B-coverage",
               summary: e.data.question?.answered
@@ -453,9 +516,9 @@ export default function Investigation({ id, customer, job, email }: Props) {
     void investigate();
   }
   useEffect(() => {
-    if (!result) return;
+    if (!result && phase !== "running") return;
     const focus = window.document.querySelector(
-      result.question?.answered ? ".i-story" : ".i-trace",
+      result?.question?.answered ? ".i-story" : ".i-trace, .i-await",
     );
     if (focus && focus.getBoundingClientRect().top > 80)
       focus.scrollIntoView({
@@ -464,13 +527,38 @@ export default function Investigation({ id, customer, job, email }: Props) {
           ? "auto"
           : "smooth",
       });
-  }, [result]);
-  const available = !!current;
+  }, [result, phase]);
+  async function changeActor(next: string) {
+    if (switching || busy) return;
+    setSwitching(true);
+    stop();
+    setResult(undefined);
+    setError("");
+    setAnswer("");
+    try {
+      await switchActor(next);
+    } catch {
+      setError("Could not change reviewer. Try again.");
+    } finally {
+      setSwitching(false);
+    }
+  }
+  const denial = job
+    ? can("view_job", { branch: job.agency, assignedTechId: job.technician.id })
+        .reason
+    : (lead || email || current?.invoiceId) && !canUseTool(role, "get_invoices")
+      ? "Your role cannot see invoices."
+      : undefined;
+  const available = !!current && !switching && !loading && !actorError;
   const showMasked = mask && showMask;
   const inputs = result?.inputs ?? [];
   const title = lead
-    ? t("Encore des frais de déplacement ?", "Another travel charge?")
-    : t("Enquête", "Investigation");
+    ? "Another travel charge?"
+    : job
+      ? job.kind === "revisite"
+        ? "Is this return still needed?"
+        : "Check this visit"
+      : t("Enquête", "Investigation");
   const ready = phase === "idle" || phase === "error";
   return (
     <main className="product i-case" data-phase={phase}>
@@ -484,325 +572,384 @@ export default function Investigation({ id, customer, job, email }: Props) {
             ? t("Intervention", "Visit")
             : t("File de facturation", "Billing queue")}
         </Link>
-        {directory && <CasePicker cases={directory.cases} />}
+        <ActorPicker
+          id={actor.id}
+          disabled={busy || switching || loading || !directory}
+          change={changeActor}
+        />
+        {directory && !denial && <CasePicker cases={directory.cases} />}
       </nav>
-      <h1>{title}</h1>
-      <div className={"i-layout" + (lead ? " i-with-phone" : "")}>
-        <article className="i-paper fil-card">
-          <header className="i-letter">
-            <div className="p-between">
-              <span className="p-row">
-                <Mail size={17} />
-                {lead ? t("Comptabilité · Lyon", "Lyon accounting") : id}
-              </span>
-              {(lead || current || job) && (
-                <time>
-                  {date(lead ? mail.date : (job?.date ?? current!.date), true)}
-                  {lead && " · " + mail.date.slice(11, 16)}
-                </time>
-              )}
-            </div>
-            <div className="i-sender">
-              {privacy ? (
-                <Scramble
-                  parts={[{ from: sender, to: mask.sender }]}
-                  onDone={
-                    mask.body.masked || mask.heading.masked
-                      ? undefined
-                      : startMasked
-                  }
-                />
-              ) : showMasked ? (
-                mask.sender
-              ) : (
-                sender
-              )}
-            </div>
-            {subject && (
-              <div className="i-subject">
+      <h1>{denial ? "Case access" : title}</h1>
+      {actorError && <p role="alert">{actorError}</p>}
+      {denial ? (
+        <section className="i-paper fil-card i-denied">
+          <LockKeyhole size={28} />
+          <h2>{denial}</h2>
+          <Tools title={role} />
+          <Link className="p-link" href="/case/PLAN-2026-0087">
+            Open scheduled visit · PLAN-2026-0087 <ArrowRight size={17} />
+          </Link>
+        </section>
+      ) : (
+        <div
+          className={"i-layout" + (lead || steps.length ? " i-with-rail" : "")}
+        >
+          <article className="i-paper fil-card">
+            <header className="i-letter">
+              <div className="p-between">
+                <span className="p-row">
+                  {job ? (
+                    <>
+                      <CalendarDays size={19} aria-label="Planned visit" />
+                      Planned visit ·{" "}
+                    </>
+                  ) : (
+                    <Mail size={17} />
+                  )}
+                  {lead ? t("Comptabilité · Lyon", "Lyon accounting") : id}
+                </span>
+                {(lead || current || job) && (
+                  <time>
+                    {date(
+                      lead ? mail.date : (job?.date ?? current!.date),
+                      true,
+                    )}
+                    {lead && " · " + mail.date.slice(11, 16)}
+                  </time>
+                )}
+              </div>
+              <div className="i-sender">
                 {privacy ? (
                   <Scramble
-                    parts={maskParts(subject, mask.heading)}
+                    parts={[{ from: sender, to: mask.sender }]}
                     onDone={
-                      mask.heading.masked && !mask.body.masked
-                        ? startMasked
-                        : undefined
+                      mask.body.masked || mask.heading.masked
+                        ? undefined
+                        : startMasked
                     }
                   />
                 ) : showMasked ? (
-                  mask.heading.text
+                  mask.sender
                 ) : (
-                  subject
+                  sender
                 )}
               </div>
-            )}
-            <blockquote lang={lead || email ? "fr" : lang}>
+              {subject && (
+                <div className="i-subject">
+                  <span>Subject</span>{" "}
+                  {privacy ? (
+                    <Scramble
+                      parts={maskParts(subject, mask.heading)}
+                      onDone={
+                        mask.heading.masked && !mask.body.masked
+                          ? startMasked
+                          : undefined
+                      }
+                    />
+                  ) : showMasked ? (
+                    mask.heading.text
+                  ) : (
+                    subject
+                  )}
+                </div>
+              )}
+              <blockquote lang="en">
+                {privacy ? (
+                  <Scramble
+                    parts={maskParts(source, mask.body)}
+                    onDone={mask.body.masked ? startMasked : undefined}
+                  />
+                ) : showMasked ? (
+                  mask.body.text
+                ) : lead && source === mail.body ? (
+                  <>
+                    <mark>Again</mark>
+                    {source.slice(5)}
+                  </>
+                ) : (
+                  source
+                )}
+              </blockquote>
+              {job?.part && (
+                <p>
+                  {job.part.label} · <code>{job.part.ref}</code>
+                </p>
+              )}
+              {!received && <small>Translated from the source</small>}
+              {received && (
+                <small className="i-incoming">
+                  {received.text === source
+                    ? t(
+                        "Message reçu du téléphone",
+                        "Message received from phone",
+                      )
+                    : t(
+                        "Nouveau message reçu. Relancez l’enquête pour le traiter.",
+                        "New phone message. Run again to investigate it.",
+                      )}
+                </small>
+              )}
+            </header>
+            <div className="i-guard">
+              <ShieldCheck size={18} />
               {privacy ? (
-                <Scramble
-                  parts={maskParts(source, mask.body)}
-                  onDone={mask.body.masked ? startMasked : undefined}
-                />
-              ) : showMasked ? (
-                mask.body.text
-              ) : lead && source === mail.body ? (
                 <>
-                  <mark>{source.split(" ")[0]}</mark>
-                  {source.slice(source.indexOf(" "))}
+                  <span role="status">
+                    {t("Masquage des données…", "Masking details…")}
+                  </span>
+                  <button className="p-link" onClick={startMasked}>
+                    {t("Passer", "Skip")}
+                  </button>
                 </>
-              ) : (
-                source
-              )}
-            </blockquote>
-            {lead && source === mail.body && lang === "en" && (
-              <p>
-                Another travel charge when we have a contract. Please correct
-                it.
-              </p>
-            )}
-            {received && (
-              <small className="i-incoming">
-                {received.text === source
-                  ? t(
-                      "Message reçu du téléphone",
-                      "Message received from phone",
-                    )
-                  : t(
-                      "Nouveau message reçu. Relancez l’enquête pour le traiter.",
-                      "New phone message. Run again to investigate it.",
-                    )}
-              </small>
-            )}
-          </header>
-          <div className="i-guard">
-            <ShieldCheck size={18} />
-            {privacy ? (
-              <>
-                <span role="status">
-                  {t("Masquage des données…", "Masking details…")}
-                </span>
-                <button className="p-link" onClick={startMasked}>
-                  {t("Passer", "Skip")}
-                </button>
-              </>
-            ) : mask ? (
-              <button
-                className="p-link"
-                role="switch"
-                aria-checked={showMask}
-                onClick={() => setShowMask(!showMask)}
-              >
-                {mask.count} {t("masqué(s)", "masked")} ·{" "}
-                {t("Texte masqué", "Masked document")}
-                <span className="i-switch" />
-              </button>
-            ) : (
-              t(
-                "Les noms sont masqués avant lecture par l’IA.",
-                "Names are masked before the AI reads.",
-              )
-            )}
-            <ModelView inputs={inputs} />
-          </div>
-          {ready && (
-            <div className="i-start">
-              <Horse state={error ? "blocked" : "idle"} size={86} />
-              <div>
-                {error ? (
-                  <p role="alert">{error}</p>
-                ) : failed ? (
-                  <p>
-                    {t(
-                      "Service d’enquête indisponible.",
-                      "Investigation service unavailable.",
-                    )}
-                  </p>
-                ) : directory && !available ? (
-                  <p>
-                    {t(
-                      "Aucune enquête pour cette référence.",
-                      "No investigation for this reference.",
-                    )}
-                  </p>
-                ) : (
-                  <strong>
-                    {lead && /encore/i.test(source)
-                      ? t("Pourquoi « encore » ?", "Why “again”?")
-                      : t("Vérifier les sources", "Check the sources")}
-                  </strong>
-                )}
-                {directory && (
-                  <small>
-                    {directory.mode === "checklist"
-                      ? t(
-                          "Vérification par règles, sans IA",
-                          directory.modeLabel,
-                        )
-                      : directory.modeLabel}
-                  </small>
-                )}
-              </div>
-              {failed ? (
-                <Button
-                  onClick={() => {
-                    setFailed(false);
-                    setRetry(retry + 1);
-                  }}
+              ) : mask ? (
+                <button
+                  className="p-link"
+                  role="switch"
+                  aria-checked={showMask}
+                  onClick={() => setShowMask(!showMask)}
                 >
-                  {t("Réessayer", "Retry")}
-                </Button>
+                  {mask.count} {t("masqué(s)", "masked")} ·{" "}
+                  {t("Texte masqué", "Masked document")}
+                  <span className="i-switch" />
+                </button>
               ) : (
-                <Button disabled={!available} onClick={begin}>
-                  {t("Enquêter", "Investigate")}
-                  <ArrowRight size={17} />
-                </Button>
+                t(
+                  "Les noms sont masqués avant lecture par l’IA.",
+                  "Names are masked before the AI reads.",
+                )
               )}
+              <ModelView inputs={inputs} />
             </div>
-          )}
-          {!ready && !privacy && (
-            <div className="i-mode p-between">
-              <span role="status">
-                {phase === "preparing"
-                  ? t("Préparation…", "Preparing…")
-                  : (mode ?? directory?.modeLabel)?.replace(
-                      "fixed checklist, no AI",
-                      t(
-                        "Vérification par règles, sans IA",
-                        "fixed checklist, no AI",
-                      ),
-                    )}
-              </span>
-              {phase === "running" && (
-                <button className="p-link" onClick={stop}>
-                  <Square size={13} />
-                  {t("Arrêter", "Stop")}
-                </button>
-              )}
-              {phase === "done" && (
-                <button className="p-link" onClick={begin}>
-                  <RotateCcw size={15} />
-                  {t("Relancer", "Run again")}
-                </button>
-              )}
-            </div>
-          )}
-          <Trace
-            key={steps.length ? "active" : "empty"}
-            steps={steps}
-            result={result}
-            running={phase === "running"}
-            lead={lead}
-          />
-          {result && (
-            <>
-              <div className="i-story" data-blocked={result.contradiction}>
-                <h2>{result.headline}</h2>
-                {result.story !== result.headline && <p>{result.story}</p>}
-                {question?.answered && (
-                  <Link className="p-link" href="/brain#coverage">
-                    {t("Décision mémorisée", "Remembered decision")} ·{" "}
-                    {question.answered}
-                    <ArrowRight size={16} />
-                  </Link>
-                )}
-                {result.refused.length > 0 && (
-                  <details>
-                    <summary>
-                      <LockKeyhole size={16} />
-                      {t("Actions bloquées", "Blocked actions")} ·{" "}
-                      {result.refused.length}
-                    </summary>
-                    {result.refused.map((r, i) => (
-                      <p key={i}>{r.reason}</p>
-                    ))}
-                  </details>
-                )}
-                {result.droppedClaimsCount > 0 && (
-                  <p>
-                    {result.droppedClaimsCount}{" "}
-                    {t(
-                      "affirmations écartées faute de preuve",
-                      "claims dropped for lack of evidence",
-                    )}
-                  </p>
-                )}
-                {result.claims.length > 0 && (
-                  <details>
-                    <summary>
-                      <ChevronDown size={16} />
-                      {t("Voir les preuves", "Check the evidence")} ·{" "}
-                      {result.claims.length}
-                    </summary>
-                    {result.claims.map((claim) => (
-                      <div key={claim.id}>
-                        <strong>{claim.text}</strong>
-                        {claim.rowIds.map((rowId) => {
-                          const row = steps
-                            .flatMap((s) => s.rows)
-                            .find((r) => r.rowId === rowId);
-                          return row ? (
-                            <SourceRow key={rowId} row={row} />
-                          ) : (
-                            <code key={rowId}>{rowId}</code>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </details>
-                )}
-              </div>
-              {question && !question.answered ? (
-                <section className="i-question">
-                  <div className="p-row">
-                    <LockKeyhole size={19} />
-                    {t("À vous de trancher", "Your decision needed")}
-                  </div>
-                  <h2>{question.prompt}</h2>
-                  <p>{question.impact}</p>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (answer.trim())
-                        void investigate({
-                          questionId: question.id,
-                          answer: answer.trim(),
-                        });
+            {ready && (
+              <div className="i-start">
+                <Horse state={error ? "blocked" : "idle"} size={86} />
+                <div>
+                  {error ? (
+                    <p role="alert">{error}</p>
+                  ) : failed ? (
+                    <p>
+                      {t(
+                        "Service d’enquête indisponible.",
+                        "Investigation service unavailable.",
+                      )}
+                    </p>
+                  ) : directory && !available ? (
+                    <p>
+                      {t(
+                        "Aucune enquête pour cette référence.",
+                        "No investigation for this reference.",
+                      )}
+                    </p>
+                  ) : (
+                    <strong>
+                      {lead && /again/i.test(source)
+                        ? "Why “again”?"
+                        : t("Vérifier les sources", "Check the sources")}
+                    </strong>
+                  )}
+                  {directory && (
+                    <small>
+                      {directory.mode === "checklist"
+                        ? t(
+                            "Vérification par règles, sans IA",
+                            directory.modeLabel,
+                          )
+                        : directory.modeLabel}
+                    </small>
+                  )}
+                </div>
+                {failed ? (
+                  <Button
+                    onClick={() => {
+                      setFailed(false);
+                      setRetry(retry + 1);
                     }}
                   >
-                    {question.options?.map((opt) => (
-                      <button
-                        className="fil-btn secondary"
-                        key={opt}
-                        type="button"
-                        aria-pressed={answer === opt}
-                        onClick={() => setAnswer(opt)}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                    {!question.options?.length && (
-                      <textarea
-                        maxLength={300}
-                        required
-                        placeholder={t("Votre réponse", "Your answer")}
-                        aria-label={t("Réponse", "Answer")}
-                        value={answer}
-                        onChange={(e) => setAnswer(e.target.value)}
-                      />
-                    )}
-                    <Button disabled={!answer.trim()} type="submit">
-                      {t("Continuer", "Continue")}
+                    {t("Réessayer", "Retry")}
+                  </Button>
+                ) : (
+                  <Button disabled={!available} onClick={begin}>
+                    {t("Enquêter", "Investigate")}
+                    <ArrowRight size={17} />
+                  </Button>
+                )}
+              </div>
+            )}
+            {ready && <Tools title={role} />}
+            {ready && job && (
+              <dl className="i-remit">
+                <div>
+                  <dt>Reads</dt>
+                  <dd>Schedule, job sheets, calls and van stock</dd>
+                </div>
+                <div>
+                  <dt>Checks</dt>
+                  <dd>
+                    {job.kind === "revisite"
+                      ? "Was this part already fitted?"
+                      : "Does the visit match the service history?"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Drafts</dt>
+                  <dd>Next steps for dispatch</dd>
+                </div>
+                <div>
+                  <dt>Never does</dt>
+                  <dd>Cancel a visit without approval</dd>
+                </div>
+              </dl>
+            )}
+            {!ready && !privacy && (
+              <div className="i-mode p-between">
+                <span role="status">
+                  {phase === "preparing"
+                    ? t("Préparation…", "Preparing…")
+                    : (mode ?? directory?.modeLabel)?.replace(
+                        "fixed checklist, no AI",
+                        t(
+                          "Vérification par règles, sans IA",
+                          "fixed checklist, no AI",
+                        ),
+                      )}
+                </span>
+                {phase === "running" && (
+                  <button className="p-link" onClick={stop}>
+                    <Square size={13} />
+                    {t("Arrêter", "Stop")}
+                  </button>
+                )}
+                {phase === "done" && (
+                  <button className="p-link" onClick={begin}>
+                    <RotateCcw size={15} />
+                    {t("Relancer", "Run again")}
+                  </button>
+                )}
+              </div>
+            )}
+            <Trace
+              key={steps.length ? "active" : "empty"}
+              steps={steps}
+              result={result}
+              running={phase === "running"}
+              lead={lead}
+            />
+            {result && (
+              <>
+                <div className="i-story" data-blocked={result.contradiction}>
+                  <Conclusion result={result} />
+                  {question?.answered && (
+                    <Link className="p-link" href="/brain#coverage">
+                      {t("Décision mémorisée", "Remembered decision")} ·{" "}
+                      {question.answered}
                       <ArrowRight size={16} />
-                    </Button>
-                  </form>
-                </section>
-              ) : (
-                <Fixes result={result} host={host} />
-              )}
-            </>
+                    </Link>
+                  )}
+                  {result.refused.length > 0 && (
+                    <details>
+                      <summary>
+                        <LockKeyhole size={16} />
+                        {t("Actions bloquées", "Blocked actions")} ·{" "}
+                        {result.refused.length}
+                      </summary>
+                      {result.refused.map((r, i) => (
+                        <p key={i}>{r.reason}</p>
+                      ))}
+                    </details>
+                  )}
+                  {result.droppedClaimsCount > 0 && (
+                    <p>
+                      {result.droppedClaimsCount}{" "}
+                      {t(
+                        "affirmations écartées faute de preuve",
+                        "claims dropped for lack of evidence",
+                      )}
+                    </p>
+                  )}
+                  {result.claims.length > 0 && (
+                    <details>
+                      <summary>
+                        <ChevronDown size={16} />
+                        {t("Voir les preuves", "Check the evidence")} ·{" "}
+                        {result.claims.length}
+                      </summary>
+                      {result.claims.map((claim) => (
+                        <div key={claim.id}>
+                          <strong>{claim.text}</strong>
+                          {claim.rowIds.map((rowId) => {
+                            const row = steps
+                              .flatMap((s) => s.rows)
+                              .find((r) => r.rowId === rowId);
+                            return row ? (
+                              <SourceRow key={rowId} row={row} />
+                            ) : (
+                              <code key={rowId}>{rowId}</code>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </details>
+                  )}
+                </div>
+                {question && !question.answered ? (
+                  <section className="i-question">
+                    <div className="p-row">
+                      <LockKeyhole size={19} />
+                      {t("À vous de trancher", "Your decision needed")}
+                    </div>
+                    <h2>{question.prompt}</h2>
+                    <p>{question.impact}</p>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (answer.trim())
+                          void investigate({
+                            questionId: question.id,
+                            answer: answer.trim(),
+                          });
+                      }}
+                    >
+                      {question.options?.map((opt) => (
+                        <button
+                          className="fil-btn secondary"
+                          key={opt}
+                          type="button"
+                          aria-pressed={answer === opt}
+                          onClick={() => setAnswer(opt)}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                      {!question.options?.length && (
+                        <textarea
+                          maxLength={300}
+                          required
+                          placeholder={t("Votre réponse", "Your answer")}
+                          aria-label={t("Réponse", "Answer")}
+                          value={answer}
+                          onChange={(e) => setAnswer(e.target.value)}
+                        />
+                      )}
+                      <Button disabled={!answer.trim()} type="submit">
+                        {t("Continuer", "Continue")}
+                        <ArrowRight size={16} />
+                      </Button>
+                    </form>
+                  </section>
+                ) : (
+                  <Fixes result={result} host={host} />
+                )}
+              </>
+            )}
+          </article>
+          {(lead || steps.length > 0) && (
+            <div className="i-rail">
+              {lead && <Phone host={host} />}
+              <Steps steps={steps} />
+            </div>
           )}
-        </article>
-        {lead && <Phone host={host} />}
-      </div>
+        </div>
+      )}
     </main>
   );
 }

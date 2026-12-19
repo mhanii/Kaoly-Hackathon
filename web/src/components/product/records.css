@@ -5,13 +5,13 @@
 .s-week {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  background: var(--grid);
+  border-bottom: 1px solid var(--line);
 }
 .s-week button {
   padding: 14px clamp(8px, 1.8vw, 25px);
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: white;
+  border-bottom: 3px solid transparent;
+  transition: background-color 160ms, border-color 160ms;
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
@@ -26,12 +26,21 @@
 }
 .s-week strong {
   text-align: right;
+  font-size: clamp(30px, 3vw, 48px);
+  letter-spacing: -0.06em;
+  font-weight: 450;
+  line-height: 1;
 }
-.s-week button:hover,
+.s-week button:hover {
+  background: var(--row-hover);
+}
 .s-week button[aria-pressed="true"] {
   border-color: var(--orange);
   color: var(--accent);
-  background: var(--tint);
+  background: linear-gradient(0deg, #fc762f24, transparent);
+}
+.s-week button[aria-pressed="true"] strong {
+  color: var(--accent);
 }
 .s-tools {
   margin: 24px 0 16px;
@@ -41,10 +50,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: white;
+  background: var(--surface);
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 99px;
   font-size: 14px;
 }
 .s-tools select {
@@ -52,7 +61,7 @@
   min-height: 44px;
   padding: 0 32px 0 36px;
   max-width: 100%;
-  border-radius: 10px;
+  border-radius: 99px;
 }
 .s-tools label svg {
   position: absolute;
@@ -75,6 +84,12 @@
   height: 9px;
   background: var(--orange);
 }
+.r-sheet.fil-card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
 .r-sheet > a {
   display: grid;
   align-items: center;
@@ -87,14 +102,11 @@
 .r-sheet > a + a {
   border-top: 1px solid var(--line);
 }
-.r-sheet > a:hover {
-  background: #fff9f4;
+.r-sheet > a:is(:hover, :focus-visible) {
+  background: var(--row-hover);
 }
-.r-sheet > a:first-child {
-  border-radius: 14px 14px 0 0;
-}
-.r-sheet > a:last-child {
-  border-radius: 0 0 14px 14px;
+.r-sheet > a:is(:hover, :focus-visible) :is(strong, svg) {
+  color: var(--accent);
 }
 .r-sheet > a:target,
 .r-sheet > a[aria-current="location"] {
@@ -129,6 +141,8 @@
 }
 .j-empty {
   margin: 6vh auto;
+  background: var(--grid);
+  padding-block: clamp(42px, 10svh, 110px);
 }
 .j-empty canvas {
   margin: auto auto 28px;
@@ -158,13 +172,12 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
-    border-radius: 10px;
     font-size: 13px;
     text-align: center;
     padding: 12px 6px;
   }
   .s-week strong {
-    font-size: 16px;
+    font-size: clamp(22px, 6vw, 32px);
   }
   .s-tools .p-row {
     width: 100%;

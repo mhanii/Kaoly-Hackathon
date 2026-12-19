@@ -8,6 +8,7 @@ import { PixelIcon, type PixelIconName } from "@/components/brand/Icons";
 import { useSession } from "@/lib/store";
 import type { AuditEntry } from "@/lib/types";
 import { useProduct, type T } from "./common";
+import "./BrainQueue.css";
 import "./records.css";
 const icon: Record<AuditEntry["action"], PixelIconName> = {
   approved: "approve",
@@ -50,9 +51,9 @@ function summary(e: AuditEntry, t: T) {
     "R-REMIND": t("Relance de paiement", "Payment reminder"),
   };
   if (e.ruleId === "R-RETOUR-FAIT")
-    return /Annuler/.test(e.summary)
+    return /Cancel/i.test(e.summary)
       ? t("Annulation du retour", "Cancel return visit")
-      : /Prévenir/.test(e.summary)
+      : /Customer message|Notify|Reply/i.test(e.summary)
         ? t("Confirmation client", "Customer confirmation")
         : t("Blocage de facture", "Invoice hold");
   return labels[e.ruleId ?? ""] ?? e.summary;
@@ -108,7 +109,7 @@ export default function AuditLog({
     }
   }
   return (
-    <main className="product">
+    <main className="product q-desk">
       <header className="p-between p-heading">
         <h1>{t("Journal", "Audit log")}</h1>
         <div className="p-row">
@@ -200,7 +201,7 @@ export default function AuditLog({
                       ? t("Cerveau de l’entreprise", "Company brain")
                       : (clients[e.threadId] ?? e.threadId)}
                   </strong>
-                  <small>{summary(e, t)}</small>
+                  <small>{summary(e, t)}{e.ruleId && ` · ${e.ruleId}`}</small>
                 </span>
                 <span>{owner(e.actor)}</span>
                 <span>

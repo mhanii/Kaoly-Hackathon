@@ -38,7 +38,7 @@ export function stageReplies(result: InvestigateResultEvent) {
     // the salutation variable. Never silently change a model-written draft.
     const template =
       result.mode === "checklist" && !copy["contact.name"]
-        ? draft.template.replace(/^Bonjour \{\{contact.name\}\},/, "Bonjour,")
+        ? draft.template.replace(/^Hello \{\{contact.name\}\},/, "Hello,")
         : draft.template;
     const { signature, ...original } = p;
     if (!signature) throw Error("Missing signature");
@@ -91,7 +91,7 @@ export function resolveReply(p: Proposal) {
     "invoice.amount":
       bill?.totalTtc == null
         ? undefined
-        : new Intl.NumberFormat("fr-FR", {
+        : new Intl.NumberFormat("en-GB", {
             style: "currency",
             currency: "EUR",
           }).format(bill.totalTtc),

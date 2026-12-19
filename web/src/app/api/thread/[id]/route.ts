@@ -9,8 +9,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const error = check();
   if (error) return error;
   const { id } = await ctx.params;
-  if (!Id.safeParse(id).success) return fail("Identifiant d'intervention invalide.");
+  if (!Id.safeParse(id).success) return fail("Invalid job ID.");
   const t = getThread(id);
-  if (!t) return fail("Cette intervention n'existe pas.", 404);
+  if (!t) return fail("Job not found.", 404);
   return ok({ ...t, proposals: getProposals(id) });
 }

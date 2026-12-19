@@ -43,6 +43,7 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  -v kaoly-app-data:/data \
   --memory 768m \
   --network "$PROXY_NETWORK" \
   --env-file "$HOME/kaoly/.env" \
@@ -196,6 +197,7 @@ start_live() {
   docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
+    -v kaoly-app-data:/data \
     --memory 768m \
     --network "$PROXY_NETWORK" \
     --env-file "$ENV_FILE" \
