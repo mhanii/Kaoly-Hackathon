@@ -98,6 +98,45 @@ test("email replies use the checked invoice, never missing rows, foreign targets
   assert.ok(verifyProposal(result.proposals[0]));
 });
 
+test("accountant invoice decisions need their own checked evidence, even when another invoice passes", async t => {
+  const oldEnv = process.env;
+  process.env = { ...oldEnv, FAKE_MODEL: "", MISTRAL_API_KEY: "", GEMINI_API_KEY: "", DEEPSEEK_API_KEY: "mock" };
+  t.after(() => { process.env = oldEnv; });
+  const invoice = "LY-F2026-03811", paid = "LY-F2025-01279";
+  const submitted = {
+    status: "complete", verdictStatus: "proven", verdict: "overcharged_multi", contradiction: true,
+    headline: "Billing review", story: "All invoices are incorrect.", claims: [], actions: [],
+    invoiceVerdicts: [
+      { invoiceId: invoice, verdict: "proven_wrong", reason: "Unpaid invoice.", rowIds: [invoice] },
+      { invoiceId: paid, verdict: "correct", reason: "No payment.", rowIds: [paid] },
+      { invoiceId: "LY-F2025-03662", verdict: "correct", reason: "Wrong source.", rowIds: [invoice] },
+      { invoiceId: "LY-F2026-04205", verdict: "correct", reason: "Missing job.", rowIds: ["LY-F2026-04205", "missing"] },
+    ],
+  };
+  const calls = [
+    { name: "get_invoices", args: {} },
+    { name: "submit_result", args: submitted },
+    { name: "submit_result", args: { verdicts: [
+      { claimId: "claim-2", verdict: "reject", reason: "Payment recorded." },
+      { claimId: "claim-1", verdict: "accept", reason: "Payment pending." },
+    ] } },
+  ];
+  t.mock.method(globalThis, "fetch", async () => {
+    const turn = calls.shift()!;
+    return Response.json({
+      choices: [{ message: { tool_calls: [{
+        id: "t", type: "function", function: { name: turn.name, arguments: JSON.stringify(turn.args) },
+      }] } }],
+      usage: { prompt_tokens: 300, completion_tokens: 100, total_tokens: 400 },
+    });
+  });
+  const result = await runInvestigation({ caseId: "M033418", title: "accountant" });
+  assert.deepEqual(result.invoiceVerdicts, submitted.invoiceVerdicts.slice(0, 1));
+  assert.equal(result.droppedClaimsCount, 3);
+  assert.equal(result.verdictStatus, "not_proven");
+  assert.equal(calls.length, 0);
+});
+
 for (const scenario of ["accepted", "rejected", "invalid verdict", "bad coverage", "model failure", "shared row"] as const) {
   test(`investigation review: ${scenario}`, async t => {
     const oldEnv = process.env;
