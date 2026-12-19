@@ -25,6 +25,12 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Database, human answers and run records live on a volume owned by the app user.
+RUN mkdir -p /data && chown nextjs:nodejs /data
+ENV DATABASE_PATH=/data/app.db
+ENV INVESTIGATE_MEMORY_PATH=/data/answers.json
+ENV INVESTIGATE_RUNS_PATH=/data/runs.json
+
 USER nextjs
 EXPOSE 3000
 
