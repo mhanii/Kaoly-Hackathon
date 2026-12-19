@@ -1,0 +1,10 @@
+import type { MaskResult, PrivacyView, Run } from "./index";
+const nope = (): never => { throw new Error("not implemented yet"); };
+export const newRun = (): Run => nope();
+export const mask = (_t: string, _r: Run): MaskResult => nope();
+export const maskDeep = <T>(_v: T, _r: Run): T => nope();
+export const unmask = (_t: string, _r: Run): string => nope();
+export const minimise = <T extends Record<string, unknown>>(_r: T[], _c: readonly string[]): Partial<T>[] => nope();
+export const view = (_t: string, _r: Run): PrivacyView => nope();
+export const throughGateway = async (_p: string, _r: Run, _s: (m: string) => Promise<string>): Promise<{ answer: string; answerMasked: string; masked: number }> => nope();
+export const isBlockedContact = (_v: string): boolean => nope();
