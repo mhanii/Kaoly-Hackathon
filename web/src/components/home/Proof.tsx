@@ -1,40 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from "motion/react";
+import { useRef, useState, type ReactNode } from "react";
+import { motion, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  ChevronRight,
-  FileSpreadsheet,
-  LockKeyhole,
-  NotebookTabs,
-  X,
-} from "lucide-react";
+import { useProduct, useRuleRefresh } from "@/components/product/common";
+import { PixelIcon } from "@/components/brand/Icons";
+import { ArrowRight, ArrowUpRight, Check, ChevronRight, X } from "lucide-react";
 import type { QueueCase, QueueGroup, QueueId } from "@/lib/types";
 import { useSession, type Decision } from "@/lib/store";
 import { useLang } from "@/components/ui";
 import { Horse } from "@/components/brand/Horse";
 
 type Totals = Pick<QueueGroup, "id" | "count" | "amount">;
-const money = (n: number, lang: string) =>
-  new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-IE", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
-  }).format(n);
-
 function Lift({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+
   const { scrollYProgress } = useScroll({
     target: frame,
     offset: ["start end", "center center"],
@@ -43,18 +23,21 @@ function Lift({ children }: { children: ReactNode }) {
   const scale = useTransform(scrollYProgress, [0, 0.94], [0.91, 1]);
   return (
     <div ref={frame} className="foyer-lift">
-      <motion.div
-        className="foyer-ticket"
-        style={reduced ? undefined : { rotateX, scale }}
-      >
+      <motion.div className="foyer-ticket" style={{ rotateX, scale }}>
         {children}
       </motion.div>
     </div>
   );
 }
 
-function BillingCase({ item }: { item: QueueCase }) {
-  const { lang, t } = useLang();
+function BillingCase({
+  item,
+  product,
+}: {
+  item: QueueCase;
+  product: ReturnType<typeof useProduct>;
+}) {
+  const { t, owner, eur, time } = product;
   const { decided, decide, journal } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -109,18 +92,18 @@ function BillingCase({ item }: { item: QueueCase }) {
         <div className="ticket-sources">
           <h2>{item.client}</h2>
           <div className="ticket-source">
-            <FileSpreadsheet size={20} />
+            <PixelIcon name="source" size={19} />
             <div>
               <span>
                 {t("Facture EBP", "EBP invoice")} · <code>{invoice.rowId}</code>
               </span>
               <strong>
-                {money(due + (item.amount ?? 0), lang)} {t("HT", "excl. VAT")}
+                {eur(due + (item.amount ?? 0))} {t("HT", "excl. VAT")}
               </strong>
             </div>
           </div>
           <div className="ticket-source">
-            <LockKeyhole size={20} />
+            <PixelIcon name="rule" size={19} />
             <div>
               <span>
                 {t("Règle du contrat", "Contract rule")} · {contract?.quote}
@@ -149,12 +132,12 @@ function BillingCase({ item }: { item: QueueCase }) {
               }
             />
             {t("Contrôle facturation", "Billing guard")}{" "}
-            <span>/ {t("Projet de correction", "Draft correction")}</span>
+            <span>/ {t("Blocage proposé", "Draft invoice hold")}</span>
           </div>
           <div className="ticket-figure">
-            <s>{money(due + (item.amount ?? 0), lang)}</s>
+            <s>{eur(due + (item.amount ?? 0))}</s>
             <ArrowRight />
-            <strong>{money(due, lang)}</strong>
+            <strong>{eur(due)}</strong>
           </div>
           <p>
             {t(
@@ -170,7 +153,10 @@ function BillingCase({ item }: { item: QueueCase }) {
               </strong>
             ) : (
               <>
-                <span>{p.owner.name}</span>
+                <span>
+                  {t("Décision : ", "For approval · ")}
+                  {owner(p.owner.name)}
+                </span>
                 <div>
                   <button
                     className="fil-btn primary"
@@ -178,7 +164,7 @@ function BillingCase({ item }: { item: QueueCase }) {
                     onClick={() => act("approve")}
                   >
                     <Check size={16} />
-                    {t("Approuver", "Approve")}
+                    {t("Valider le blocage", "Approve hold")}
                   </button>
                   <button
                     className="fil-btn secondary"
@@ -198,16 +184,15 @@ function BillingCase({ item }: { item: QueueCase }) {
           </div>
         </div>
       </div>
-      <Link className="ticket-log" href="/journal">
-        <NotebookTabs size={18} />
+      <Link
+        className="ticket-log"
+        href={record ? `/journal#${record.id}` : "/journal"}
+      >
+        <PixelIcon name="log" size={17} />
         {t("Journal", "Audit log")}
         <span>
           {record
-            ? record.actor +
-              " · " +
-              new Date(record.at).toLocaleTimeString(lang) +
-              " · " +
-              record.inputHash
+            ? owner(record.actor) + " · " + time(record.at)
             : t("En attente de décision", "Awaiting a decision")}
         </span>
         <ArrowUpRight size={17} />
@@ -230,20 +215,9 @@ export function Proof({
   groups: Totals[];
   item?: QueueCase;
 }) {
-  const { lang, t } = useLang();
-  const router = useRouter();
-  useEffect(() => {
-    const refresh = () => router.refresh();
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === "lefil:brain:updated") refresh();
-    };
-    window.addEventListener("lefil-brain", refresh);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("lefil-brain", refresh);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [router]);
+  useRuleRefresh();
+  const product = useProduct();
+  const { t, eur } = product;
   const text = {
     reminders: [
       t("Impayés sans relance", "Overdue without reminders"),
@@ -268,42 +242,56 @@ export function Proof({
   };
   return (
     <>
-      {item && (
+      {item ? (
         <section
           className="foyer-proof"
           id="proof"
           aria-label={t("Dossier Brévane", "Brévane case")}
         >
-          <BillingCase key={item.proposal.signature} item={item} />
+          <BillingCase
+            key={item.proposal.signature}
+            item={item}
+            product={product}
+          />
         </section>
+      ) : (
+        <NoProof />
       )}
-      <section id="cases" className="foyer-cases foyer-width">
-        <div>
-          <h2>
-            {t("Deux agences.", "Two branches.")}
-            <br />
-            {t("Cinq blocages.", "Five bottlenecks.")}
-          </h2>
-          <p>Brévane &nbsp; / &nbsp; Paris + Lyon</p>
-        </div>
-        <div>
-          {order.map((id) => {
-            const group = groups.find((g) => g.id === id);
-            if (!group) return null;
-            const priced = group.amount !== null && id !== "dispatch";
-            return (
-              <Link className="foyer-leak" key={id} href={"/queue?group=" + id}>
-                <span>{text[id][0]}</span>
-                <div>
-                  <strong>
-                    {priced ? money(group.amount!, lang) : group.count}
-                  </strong>
-                  <small>{text[id][1]}</small>
-                </div>
-                <ArrowUpRight size={20} />
-              </Link>
-            );
-          })}
+      <section id="cases" className="foyer-ledger">
+        <div className="foyer-cases foyer-width">
+          <div>
+            <h2>
+              {t("Deux agences.", "Two branches.")}
+              <br />
+              {t("Cinq blocages.", "Five bottlenecks.")}
+            </h2>
+            <p>Brévane &nbsp; / &nbsp; Paris + Lyon</p>
+          </div>
+          <div>
+            {order.map((id) => {
+              const group = groups.find((g) => g.id === id);
+              if (!group) return null;
+
+              return (
+                <Link
+                  className="foyer-leak"
+                  key={id}
+                  href={"/queue?group=" + id}
+                >
+                  <span>{text[id][0]}</span>
+                  <div>
+                    <strong>
+                      {group.amount !== null && id !== "dispatch"
+                        ? eur(group.amount)
+                        : group.count}
+                    </strong>
+                    <small>{text[id][1]}</small>
+                  </div>
+                  <ArrowUpRight size={20} />
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </section>
     </>
@@ -313,11 +301,19 @@ export function Proof({
 export function NoProof() {
   const { t } = useLang();
   return (
-    <p className="foyer-width" id="proof">
-      {t(
-        "Dossiers indisponibles pour le moment.",
-        "Live cases temporarily unavailable.",
-      )}
-    </p>
+    <div className="foyer-proof" id="proof">
+      <div className="foyer-ticket foyer-unavailable">
+        <Horse state="blocked" size={60} />
+        <p>
+          {t(
+            "Dossier indisponible pour le moment.",
+            "Live case temporarily unavailable.",
+          )}
+        </p>
+        <Link href="/planning" className="fil-btn primary">
+          {t("Voir le planning", "View schedule")} <ArrowRight size={16} />
+        </Link>
+      </div>
+    </div>
   );
 }

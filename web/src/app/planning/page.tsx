@@ -22,7 +22,12 @@ export default function Page() {
       technician: technician.name,
       equipment: equipment?.label,
       kind,
-      checks: checks.map(({ kind, severity }) => ({ kind, severity })),
+      checks: checks.map(({ kind, severity, evidence }) => ({
+        kind,
+        severity,
+        conflicts:
+          kind === "double_booked" ? evidence.map((e) => e.rowId) : undefined,
+      })),
     }),
   );
   return <Schedule visits={visits} />;

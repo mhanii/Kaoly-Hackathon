@@ -8,7 +8,6 @@ import {
   ChevronDown,
   LockKeyhole,
   UserRound,
-  X,
   ShieldCheck,
   History,
 } from "lucide-react";
@@ -20,35 +19,17 @@ import type { Proposal, QueueCase, Thread, Evidence } from "@/lib/types";
 import type { Settings } from "@/lib/settings";
 import { agentForProposalKind } from "@/components/desk/agents";
 import { Agent, branch, useProduct, useRuleRefresh, type T } from "./common";
+import { equipment, part, fieldRule } from "./language";
 import "./case.css";
 
 type Props = {
   thread: Thread | null;
   item?: QueueCase;
+  conflicts: { id: string; client: string }[];
   initial: Proposal[];
   next: { id: string; pid: string }[];
   settings: Settings;
 };
-function equipment(name: string) {
-  return (
-    (
-      {
-        "Chambre froide positive": "Chilled room",
-        "Machine à glaçons": "Ice machine",
-        "Armoire réfrigérée": "Refrigerated cabinet",
-        "Vitrine réfrigérée": "Display fridge",
-        "Saladette / table réfrigérée": "Refrigerated prep table",
-        "Lave-vaisselle à capot": "Hood dishwasher",
-        "Chambre froide négative": "Walk-in freezer",
-        "Groupe de condensation": "Condensing unit",
-        "Hotte d'extraction": "Extractor hood",
-        "Four mixte": "Combi oven",
-        "Cellule de refroidissement": "Blast chiller",
-        "Fourneau / plaque": "Stove",
-      } as Record<string, string>
-    )[name] ?? name
-  );
-}
 function title(p: Proposal, t: T) {
   return t(
     p.title,
@@ -84,7 +65,9 @@ function Proof({
   p,
   item,
   thread,
+  cancelled,
 }: {
+  cancelled: boolean;
   p: Proposal;
   item?: QueueCase;
   thread: Thread | null;
@@ -132,7 +115,11 @@ function Proof({
             ))}
             <span>
               <small>{date(thread!.job.date)}</small>
-              <strong>{t("Retour prévu", "Return booked")}</strong>
+              <strong>
+                {cancelled
+                  ? t("Retour annulé", "Visit cancelled")
+                  : t("Retour prévu", "Return booked")}
+              </strong>
             </span>
           </span>
         ) : (
@@ -185,11 +172,25 @@ function explanation(
       "Même pièce posée, panne signalée résolue. Confirmer avec le client avant d’annuler.",
       "Same part fitted, fault marked resolved. Confirm with the customer before cancelling.",
     );
-  if (item?.groupId === "billing")
+  if (item?.groupId === "billing") {
+    const plan = p.evidence.find(
+      (e) => e.file === "contrats_maintenance",
+    )?.quote;
+    if (plan === "Premium")
+      return t(
+        "Premium couvre le déplacement, la main-d’œuvre et les pièces.",
+        "Premium covers travel, labour and parts.",
+      );
+    if (plan === "Confort")
+      return t(
+        "Confort couvre le déplacement et la main-d’œuvre. Vérifier les pièces.",
+        "Confort covers travel and labour. Check the parts charge.",
+      );
     return t(
-      "Déplacement et main-d’œuvre au retour inclus. Confort et Premium couvrent aussi la première intervention. Pièces incluses en Premium.",
-      "Travel and return labour are covered. Confort and Premium also cover initial labour. Premium covers parts.",
+      "Essentiel couvre le déplacement et la main-d’œuvre au retour.",
+      "Essentiel covers travel and labour on return visits.",
     );
+  }
   if (item?.groupId === "renewals")
     return t(
       "Fin estimée dans les " +
@@ -213,7 +214,7 @@ function explanation(
         s.reminderDays +
         (s.reminderDays === 1 ? " day." : " days."),
     );
-  return p.rule.text;
+  return t(p.rule.text, fieldRule(p));
 }
 function DecisionSlip({
   p,
@@ -221,7 +222,7 @@ function DecisionSlip({
   thread,
   settings,
   next,
-}: Omit<Props, "initial"> & { p: Proposal }) {
+}: Omit<Props, "initial" | "conflicts"> & { p: Proposal }) {
   const { t, eur, date, time, owner, router } = useProduct();
   const { decided, decide, journal } = useSession();
   const [pending, setPending] = useState<Decision | null>(null);
@@ -235,9 +236,23 @@ function DecisionSlip({
   );
   const cancel = p.kind === "cancel_visit";
   const billing = item?.groupId === "billing";
-  const blocked = cancel || p.kind === "block_invoice";
+  const stockBlock = p.rule.id === "R-PIECE-ABSENTE";
+  const blocked = cancel || p.kind === "block_invoice" || stockBlock;
+  const ruleTitle = stockBlock
+    ? t("Retour bloqué", "Dispatch blocked")
+    : cancel
+      ? done
+        ? t("Risque de doublon", "Possible repeat")
+        : t("Retour bloqué", "Dispatch blocked")
+      : blocked
+        ? t("Facturation bloquée", "Billing blocked")
+        : t("Règle appliquée", "Rule matched");
   const remaining = next.find((c) => !decided[c.pid]);
-  const agent = item?.groupId ?? agentForProposalKind(p.kind).id;
+  const agent =
+    item?.groupId ??
+    (p.kind === "customer_message" && p.rule.id !== "R-CONTRAT-ECHU"
+      ? "dispatch"
+      : agentForProposalKind(p.kind).id);
   async function act(d: Decision) {
     if (pending || done) return;
     setError("");
@@ -274,16 +289,12 @@ function DecisionSlip({
       ? t("Valider le blocage", "Approve hold")
       : t("Approuver", "Approve draft");
   return (
-    <article className="c-slip fil-card" data-done={done}>
-      <Proof p={p} item={item} thread={thread} />
+    <article className="c-slip fil-card" data-done={done} aria-busy={!!pending}>
+      <Proof p={p} item={item} thread={thread} cancelled={approved && cancel} />
       <div className="c-rule" data-block={blocked}>
         <div className="c-rule-title">
           {blocked ? <LockKeyhole size={17} /> : <ShieldCheck size={17} />}{" "}
-          {blocked
-            ? cancel
-              ? t("Retour bloqué", "Dispatch blocked")
-              : t("Facturation bloquée", "Billing blocked")
-            : t("Règle appliquée", "Rule matched")}
+          {ruleTitle}
         </div>
         <p>{explanation(p, item, settings, t)}</p>
       </div>
@@ -327,25 +338,35 @@ function DecisionSlip({
           {cancel && (
             <p>
               {thread!.job.part &&
-                t(
-                  thread!.job.part.label,
-                  thread!.job.part.label.replace(
-                    "Compresseur hermétique",
-                    "Hermetic compressor",
-                  ),
-                )}{" "}
+                t(thread!.job.part.label, part(thread!.job.part.label))}{" "}
               · {thread!.job.slot}
             </p>
           )}
           {billing && (
+            <>
+              <div className="c-amount">
+                <del>{eur(item.amount! + p.amountHt!)}</del>
+                <ArrowRight size={22} />
+                <strong>{eur(p.amountHt!)}</strong>
+              </div>
+              <small>
+                {t("Écart estimé HT : ", "Estimated difference before tax: ")}
+                {eur(item.amount!)} ·{" "}
+                {t("Aucun avoir émis", "No credit issued")}
+              </small>
+            </>
+          )}
+          {!item && !cancel && (
             <p>
-              {t("Montant estimé HT", "Estimated charge before tax")}:{" "}
-              <strong>{eur(p.amountHt!)}</strong> · {t("Écart", "Difference")}:{" "}
-              <strong>{eur(item.amount!)}</strong>.{" "}
-              {t("Aucun avoir émis.", "No credit issued.")}
+              {(stockBlock || p.rule.id === "R-PIECE-EN-STOCK") &&
+              thread?.job.part
+                ? t(
+                    p.why,
+                    part(thread.job.part.label) + " · " + thread.job.agency,
+                  )
+                : p.why}
             </p>
           )}
-          {!item && !cancel && <p>{p.why}</p>}
           {p.message && <blockquote lang="fr">{p.message}</blockquote>}
           {p.lines?.map((line, i) => (
             <div className="p-between c-price" key={i}>
@@ -368,7 +389,7 @@ function DecisionSlip({
           <div className="p-between c-receipt">
             <div>
               <strong>
-                {approved ? <Check size={18} /> : <X size={18} />}
+                <PixelIcon name={approved ? "approve" : "refuse"} size={18} />
                 {approved
                   ? t("Approuvé", "Approved")
                   : t("Refusé", "Refused")}{" "}
@@ -417,8 +438,8 @@ function DecisionSlip({
                         "After customer confirmation",
                       )
                     : t(
-                        "Validation uniquement, aucun envoi",
-                        "Approval only. Nothing sent.",
+                        "Décision au journal · aucun envoi",
+                        "Logged on review · nothing sent",
                       )}
                 </small>
               </div>
@@ -432,7 +453,9 @@ function DecisionSlip({
                 </Button>
                 <Button disabled={!!pending} onClick={() => act("approve")}>
                   <Check size={17} />
-                  {action}
+                  {pending === "approve"
+                    ? t("Validation…", "Approving…")
+                    : action}
                 </Button>
               </div>
             </div>
@@ -443,10 +466,18 @@ function DecisionSlip({
     </article>
   );
 }
-export default function Case({ thread, item, initial, next, settings }: Props) {
+export default function Case({
+  thread,
+  item,
+  initial,
+  next,
+  settings,
+  conflicts,
+}: Props) {
   const { t, name, date } = useProduct();
   useRuleRefresh();
-  const { proposals, events, notes } = useSession();
+  const { proposals, events, notes, removedJobs } = useSession();
+  const collisions = conflicts.filter((c) => !removedJobs.includes(c.id));
   const job = thread?.job;
   const list = thread ? [...initial, ...(proposals[thread.id] ?? [])] : initial;
   const note = thread && notes[thread.id];
@@ -500,13 +531,29 @@ export default function Case({ thread, item, initial, next, settings }: Props) {
           {job ? " · " + job.slot : ""}
         </p>
       </header>
-      {job?.checks
-        .filter((c) => c.kind === "double_booked")
-        .map((c) => (
-          <p role="alert" key={c.kind}>
-            {c.detail}
+      {job && !removedJobs.includes(job.id) && collisions.length > 0 && (
+        <aside className="c-note">
+          <strong>
+            {job.technician.name} · {t("Conflit horaire", "Double booking")}
+          </strong>
+          <p>
+            {t(
+              "Autres visites sur le même créneau :",
+              "Also booked at this time:",
+            )}
           </p>
-        ))}
+          {collisions.map((c) => (
+            <Link
+              className="p-link"
+              key={c.id}
+              href={"/case/" + encodeURIComponent(c.id)}
+            >
+              {c.client}
+              <ArrowRight size={16} />
+            </Link>
+          ))}
+        </aside>
+      )}
       {note && (
         <div className="c-note">
           <strong>

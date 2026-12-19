@@ -18,7 +18,16 @@ const icon: Record<AuditEntry["action"], PixelIconName> = {
   proposed: "source",
 };
 function summary(e: AuditEntry, t: T) {
-  if (e.threadId === "brain") return e.summary;
+  if (e.threadId === "brain")
+    return t(
+      e.summary
+        .replace("Undo", "Annulation")
+        .replace("Lyon disputes", "Litiges de Lyon")
+        .replace("CFO approval", "Validation DAF")
+        .replace("Reminder (days)", "Relance (jours)")
+        .replace("Renewal (days)", "Renouvellement (jours)"),
+      e.summary,
+    );
   if (e.action === "read")
     return e.model ?? t("Lecture par règles", "Rules reader");
   if (e.action === "duplicate_blocked")
@@ -67,10 +76,12 @@ export default function AuditLog({
     invalid_blocked: t("Bloqué", "Blocked"),
   };
   useEffect(() => {
-    if (location.hash)
-      document
-        .getElementById(location.hash.slice(1))
-        ?.scrollIntoView({ block: "center" });
+    // The client router uses pushState; Chrome does not update :target for it.
+    const row = location.hash && document.getElementById(location.hash.slice(1));
+    if (!row || !row.classList.contains("j-row")) return;
+    row.setAttribute("aria-current", "location");
+    row.scrollIntoView({ block: "center" });
+    return () => row.removeAttribute("aria-current");
   }, [journal.length]);
   function download() {
     const url = URL.createObjectURL(

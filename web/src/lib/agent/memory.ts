@@ -1,5 +1,9 @@
 // Persistent server-side store for human answers (with who, when, question) and replayable RunRecords.
+// Uses AsyncLocalStorage workspace context backed by SQLite when called from API routes; keeps JSON fallback for standalone tests.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, writeFileSync } from "node:fs";
+import type { Person } from "../access/policy.ts";
+import { getWorkspaceAnswersForCase, saveWorkspaceAnswer } from "../db/index.ts";
 import type { RunRecord } from "./types.ts";
 
 export type StoredHumanAnswer = {
@@ -10,6 +14,13 @@ export type StoredHumanAnswer = {
   who: string;
   when: string;
 };
+
+type WsContext = { workspaceId: string; actor: Person };
+const wsStore = new AsyncLocalStorage<WsContext>();
+
+export function runWithWorkspaceMemory<T>(ctx: WsContext, fn: () => T): T {
+  return wsStore.run(ctx, fn);
+}
 
 const MEM_PATH = process.env.INVESTIGATE_MEMORY_PATH || "/tmp/brevane-investigate-memory.json";
 const RUNS_PATH = process.env.INVESTIGATE_RUNS_PATH || "/tmp/brevane-investigate-runs.json";
@@ -60,6 +71,18 @@ export function saveHumanAnswer(
   who = "Operator",
   question = "",
 ): StoredHumanAnswer {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    const saved = saveWorkspaceAnswer(ctx.workspaceId, caseId, questionId, answer, ctx.actor);
+    return {
+      questionId: saved.questionId,
+      caseId: saved.caseId,
+      question: question.trim().slice(0, 300),
+      answer: saved.answer,
+      who: `${ctx.actor.name} (${saved.actorRole})`,
+      when: saved.createdAt,
+    };
+  }
   const map = loadMemory();
   const entry: StoredHumanAnswer = {
     questionId,
@@ -79,10 +102,36 @@ export function saveHumanAnswer(
 }
 
 export function getHumanAnswer(questionId: string): StoredHumanAnswer | undefined {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    const row = getWorkspaceAnswersForCase(ctx.workspaceId, "").find((r) => r.questionId === questionId);
+    if (row) {
+      return {
+        questionId: row.questionId,
+        caseId: row.caseId,
+        question: "",
+        answer: row.answer,
+        who: `${row.actorId} (${row.actorRole})`,
+        when: row.createdAt,
+      };
+    }
+    return undefined;
+  }
   return loadMemory().get(questionId);
 }
 
 export function getHumanAnswersForCase(caseId: string): StoredHumanAnswer[] {
+  const ctx = wsStore.getStore();
+  if (ctx) {
+    return getWorkspaceAnswersForCase(ctx.workspaceId, caseId).map((r) => ({
+      questionId: r.questionId,
+      caseId: r.caseId,
+      question: "",
+      answer: r.answer,
+      who: `${r.actorId} (${r.actorRole})`,
+      when: r.createdAt,
+    }));
+  }
   return [...loadMemory().values()].filter((x) => x.caseId === caseId || x.questionId.startsWith("global:"));
 }
 

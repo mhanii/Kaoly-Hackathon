@@ -18,7 +18,7 @@ type Visit = Pick<PlanJob, "id" | "date" | "slot" | "agency" | "kind"> & {
   city?: string;
   equipment?: string;
   technician: string;
-  checks: Pick<Check, "kind" | "severity">[];
+  checks: (Pick<Check, "kind" | "severity"> & { conflicts?: string[] })[];
 };
 export default function Schedule({ visits }: { visits: Visit[] }) {
   const { t, lang } = useProduct();
@@ -39,7 +39,15 @@ export default function Schedule({ visits }: { visits: Visit[] }) {
     revisite: t("Retour", "Return visit"),
     preventive: t("Entretien", "Maintenance"),
   };
-  const active = visits.filter((v) => !removedJobs.includes(v.id));
+  const active = visits
+    .filter((v) => !removedJobs.includes(v.id))
+    .map((v) => ({
+      ...v,
+      checks: v.checks.filter(
+        (c) =>
+          !c.conflicts || c.conflicts.some((id) => !removedJobs.includes(id)),
+      ),
+    }));
   const days = [...new Set(visits.map((v) => v.date))].sort();
   const filtered = active.filter(
     (v) =>

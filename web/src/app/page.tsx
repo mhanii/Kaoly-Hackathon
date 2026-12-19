@@ -11,14 +11,20 @@ import "@/components/home/home.css";
 async function LiveCase() {
   // The signing secret exists only at run time: never prerender this part.
   await connection();
-  if (!signingReady()) return <NoProof />;
   const { settings } = await readBrain();
+  if (!signingReady())
+    return (
+      <div id="cases">
+        <NoProof />
+      </div>
+    );
   const groups = getQueue(settings);
-  // Only one signed correction goes to the browser, never the full export.
+  // Only one signed invoice hold goes to the browser, never the full export.
   const item = groups
     .find((g) => g.id === "billing")
     ?.cases.find(
       (c) =>
+        c.proposal.kind === "block_invoice" &&
         c.proposal.amountHt === 0 &&
         c.proposal.evidence.some(
           (e) => e.file === "contrats_maintenance" && e.quote === "Premium",
@@ -35,10 +41,12 @@ async function LiveCase() {
 export default function Page() {
   return (
     <main className="foyer" id="top">
-      <Hero />
-      <Suspense fallback={<div className="foyer-proof" aria-busy="true" />}>
-        <LiveCase />
-      </Suspense>
+      <div className="foyer-runway">
+        <Hero />
+        <Suspense fallback={<div className="foyer-proof" aria-busy="true" />}>
+          <LiveCase />
+        </Suspense>
+      </div>
       <Agents />
     </main>
   );

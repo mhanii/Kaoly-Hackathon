@@ -142,6 +142,9 @@
   gap: 6px;
   font-weight: 540;
 }
+.q-short {
+  display: none;
+}
 .q-layout {
   display: grid;
   grid-template-columns: clamp(254px, 24vw, 288px) minmax(0, 1fr);
@@ -261,19 +264,42 @@
   }
   .q-rail {
     position: static;
-    flex-direction: row;
-    overflow: auto;
-    margin: 0 -6px 20px;
-    padding: 5px;
-    scrollbar-width: thin;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0 0 20px;
   }
   .q-rail a {
-    flex: none;
-    padding: 12px;
-    gap: 10px;
+    padding: 12px 4px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 11px;
   }
   .q-rail a > img {
-    width: 34px;
+    width: 32px;
+  }
+  .q-rail span:not(.q-short) {
+    display: none;
+  }
+  .q-short {
+    display: inline;
+  }
+  .q-rail .q-short {
+    font-size: clamp(11px, 2.85vw, 14px);
+    font-weight: 550;
+    letter-spacing: -0.02em;
+    color: var(--secondary);
+  }
+  .q-rail a[aria-current] .q-short {
+    color: var(--accent);
+  }
+  .q-rail b {
+    margin: 0;
+    font-size: 12px;
+  }
+  .q-rail a:hover {
+    border-color: var(--line);
   }
 }
 @media (max-width: 760px) {
@@ -339,10 +365,11 @@
     color: var(--muted);
   }
   .q-rail {
-    margin-bottom: 10px;
+    gap: 1px;
+    margin-bottom: 16px;
   }
   .q-rail a {
-    font-size: 14px;
+    padding: 8px 0;
   }
   .product small {
     font-size: 12px;

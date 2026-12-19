@@ -1,9 +1,12 @@
+import { signingReady } from "@/lib/sign";
+import { SigningUnavailable } from "@/components/product/Availability";
 import { Suspense } from "react";
 import { getQueue } from "@/lib/engine";
 import { readBrain } from "@/components/product/server";
 import Queue from "@/components/product/Queue";
 async function Content() {
   const brain = await readBrain();
+  if (!signingReady()) return <SigningUnavailable />;
   const groups = getQueue(brain.settings).map((g) => ({
     id: g.id,
     amount: g.amount,

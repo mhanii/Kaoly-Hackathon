@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useInView } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useLang } from "@/components/ui";
+import { useLang, Wordmark } from "@/components/ui";
 import { useGraphics } from "./Scene";
 import type { GalleryControls } from "./FlexCarousel";
 import dispatch from "./dispatch.webp";
@@ -17,6 +19,7 @@ import brain from "./brain.webp";
 const FlexCarousel = dynamic(() => import("./FlexCarousel"), { ssr: false });
 export function Agents() {
   const { t } = useLang();
+  const router = useRouter();
   const items = [
     {
       id: "dispatch",
@@ -76,74 +79,88 @@ export function Agents() {
   const [active, setActive] = useState(0);
   const controls = useRef<GalleryControls>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const near = useInView(stage, { once: true, margin: "300px" });
+  const near = useInView(stage, { once: true, margin: "850px" });
   const graphics = useGraphics();
+  const [staticOnly, setStaticOnly] = useState(false);
   const current = items[active];
+  const href = current.id === "brain" ? "/brain" : "/queue?group=" + current.id;
   const step = (by: number) => {
-    if (controls.current) controls.current.step(by);
-    else setActive((i) => (i + by + items.length) % items.length);
+    if (controls.current && stage.current?.querySelector("[data-painted]")) {
+      controls.current.step(by);
+    } else {
+      setStaticOnly(true);
+      setActive((i) => (i + by + items.length) % items.length);
+    }
   };
   return (
     <section className="foyer-agents" id="agents">
       <div className="foyer-width agent-top">
-        <h2>{t("Six agents. Une limite.", "Six agents. One limit.")}</h2>
-        <p>{t("Rien ne part sans vous.", "Nothing goes out without you.")}</p>
+        <h2>{t("L’équipe de Churro.", "Churro’s team.")}</h2>
+        <div className="agent-arrows">
+          <button
+            aria-label={t("Agent précédent", "Previous agent")}
+            onClick={() => step(-1)}
+          >
+            <ArrowLeft />
+          </button>
+          <button
+            aria-label={t("Agent suivant", "Next agent")}
+            onClick={() => step(1)}
+          >
+            <ArrowRight />
+          </button>
+        </div>
       </div>
       <div className="agent-stage" ref={stage}>
-        {near && graphics ? (
+        <div className="agent-strip" aria-hidden="true">
+          {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+            const item = items[(active + offset + items.length) % items.length];
+            return (
+              <Image
+                key={offset}
+                alt=""
+                src={item.src}
+                width={dispatch.width}
+                height={dispatch.height}
+                unoptimized
+                style={{
+                  transform: `translateY(${offset * offset * 1.5}%) rotate(${offset * 2.8}deg)`,
+                }}
+              />
+            );
+          })}
+        </div>
+        {near && graphics && !staticOnly && (
           <FlexCarousel
             ref={controls}
-            label={t("Agents", "Agents")}
+            label="Agents"
             items={items}
             onChange={setActive}
-            gap={18}
-            cardHeight={0.88}
-            intro="bloom"
-            radius={10}
+            focusOnClick={false}
+            onSelect={() => router.push(href)}
+            gap={14}
+            cardHeight={0.84}
+            intro="none"
+            radius={16}
             liquid={0.55}
-            dispersion={0.18}
-            lensWidth={0.65}
-            lensHeight={0.99}
-            tilt={55}
-          />
-        ) : (
-          <div
-            className="agent-static"
-            role="img"
-            aria-label={current.title}
-            style={{
-              backgroundImage: near ? "url(" + current.src + ")" : undefined,
-            }}
+            dispersion={0.09}
+            lensWidth={0.55}
+            lensHeight={1.14}
+            tilt={48}
           />
         )}
       </div>
       <div className="agent-controls foyer-width">
-        <button
-          aria-label={t("Agent précédent", "Previous agent")}
-          onClick={() => step(-1)}
-        >
-          <ArrowLeft />
-        </button>
         <div aria-live="polite">
-          <Link
-            href={
-              current.id === "brain" ? "/brain" : "/queue?group=" + current.id
-            }
-          >
+          <Link href={href}>
             {current.title} <ArrowUpRight size={20} />
           </Link>
           <p>{current.detail}</p>
         </div>
-        <button
-          aria-label={t("Agent suivant", "Next agent")}
-          onClick={() => step(1)}
-        >
-          <ArrowRight />
-        </button>
       </div>
       <footer className="foyer-width">
         <a href="#top" className="foyer-logo">
-          Le Fil
+          <Wordmark light />
         </a>
         <Link href="/brain">
           {t("Modifier une règle", "Change a company rule")}{" "}

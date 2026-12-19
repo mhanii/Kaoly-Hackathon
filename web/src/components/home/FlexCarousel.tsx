@@ -1,4 +1,4 @@
-// Adapted for Le Fil from React Bits (c) David Haz. License in web/CREDITS.md.
+// Adapted for churro.ai from React Bits (c) David Haz. License in web/CREDITS.md.
 'use client';
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -557,6 +557,7 @@ const FlexCarousel = ({
         if (!alive || !slots.includes(slot)) return;
         texture.image = image;
         texture.update();
+        slot.ready = 1;
         slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
         slot.aspect = slot.image[0] / slot.image[1];
         try {
@@ -753,7 +754,6 @@ const FlexCarousel = ({
       introState.running = introState.kind !== 'none';
       introState.done = !introState.running;
       introState.t = 0;
-      if (introState.done)
       if (introState.kind === 'spin') {
         const distance = m.loop * 1.6 + width;
         pos = goal + distance;
@@ -1043,6 +1043,10 @@ const FlexCarousel = ({
         lensUniforms.uStrength.value = effects.strength * (1 - focusEase);
         lensUniforms.uSceneAlpha.value = effects.sceneAlpha;
         renderer.render({ scene: lensMesh });
+        // Keep the full HTML ribbon in place until all six textures are on screen.
+        if (!canvas.hasAttribute('data-painted') && slots.every(slot => slot.loaded)) {
+          canvas.setAttribute('data-painted', '');
+        }
       }
 
       let nextHover = '';
