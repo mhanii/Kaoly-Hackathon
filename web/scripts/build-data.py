@@ -77,6 +77,12 @@ LY_TYPE = {"DEP": "depannage", "RETOUR": "revisite", "PREV": "preventive", "CTRL
            "INSTAL": "installation", "VISITE": "visite_devis"}
 
 
+def iso_day(value):
+    if value and re.fullmatch(r"\d{2}/\d{2}/\d{4}", value):
+        return "-".join(reversed(value.split("/")))
+    return value
+
+
 def ly_minutes(d):
     m = re.match(r"(\d+)h(\d+)", d or "")
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
@@ -282,7 +288,7 @@ for p in plan:
     ctx = dict(
         contract=contract,
         equipment=dict(id=eq["equipement_id"], type=eq["type"], brand=eq["marque"], model=eq["modele"],
-                       commissioned=eq["date_mise_en_service"], soldByBrevane=eq["vendu_par_brevane"] == "oui",
+                       commissioned=iso_day(eq["date_mise_en_service"]), soldByBrevane=eq["vendu_par_brevane"] == "oui",
                        contractId=eq["contrat_id"]) if eq else None,
         clientActive=cli.get("active", True),
         originId=p["intervention_origine"],
