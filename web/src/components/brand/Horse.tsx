@@ -14,7 +14,7 @@ declare global {
   interface Window {
     Horse: {
       draw(canvas: HTMLCanvasElement, state: HorseState, elapsedMs: number): void;
-      mount(canvas: HTMLCanvasElement, options?: {state?: HorseState; paused?: boolean}): Playback;
+      mount(canvas: HTMLCanvasElement, options?: { state?: HorseState; paused?: boolean }): Playback;
     };
   }
 }
@@ -30,7 +30,15 @@ type HorseProps = {
   style?: CSSProperties;
 };
 
-export function Horse({ state = "idle", size = 48, paused = false, elapsedMs, className, label, style }: HorseProps) {
+export function Horse({
+  state = "idle",
+  size = 48,
+  paused = false,
+  elapsedMs,
+  className,
+  label,
+  style,
+}: HorseProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playback = useRef<Playback | null>(null);
   useEffect(() => {
@@ -54,9 +62,14 @@ export function Horse({ state = "idle", size = 48, paused = false, elapsedMs, cl
     else playback.current?.play();
   }, [paused, state, elapsedMs]);
   return (
-    <canvas ref={canvas} className={className} role={label ? "img" : undefined}
-      aria-label={label} aria-hidden={!label}
-      style={{ width: size, height: size, ...style }} />
+    <canvas
+      ref={canvas}
+      className={className}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={!label}
+      style={{ width: size, height: size, ...style }}
+    />
   );
 }
 
